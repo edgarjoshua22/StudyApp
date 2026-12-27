@@ -9,6 +9,7 @@ import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
+import guided
 import llm  # task-aware model router (automatic best->cheapest fallback)
 from auth import verify_user
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
@@ -578,6 +579,7 @@ Rules:
 - Exactly one option is correct.
 - Tag each question with the single concept it tests: a 1-4 word term, idea, method, or named thing (like a glossary entry). Use consistent wording so questions on the same concept share the exact same tag.
 - Base every question and answer strictly on the material. Do not invent facts.
+- Spread the questions over the whole material, from its first part to its last.
 - Vary which option is the correct one.
 - Keep questions clear and concise.
 
@@ -619,12 +621,10 @@ Course material:
 
     clean = []
     for q in raw_questions:
-        choices = q.get("choices", [])
-        idx = q.get("correct_index", 0)
-        if not q.get("question") or not isinstance(choices, list) or len(choices) != 4:
+        picked = guided.clean_choice(q) if isinstance(q, dict) and q.get("question") else None
+        if not picked:
             continue
-        if not isinstance(idx, int) or idx < 0 or idx > 3:
-            idx = 0
+        choices, idx = picked
         clean.append(
             {
                 "question": q["question"],
@@ -799,12 +799,10 @@ Return ONLY valid JSON in exactly this shape, nothing else:
         return None, f"Could not parse quiz from model: {e}"
     clean = []
     for q in raw_questions:
-        choices = q.get("choices", [])
-        idx = q.get("correct_index", 0)
-        if not q.get("question") or not isinstance(choices, list) or len(choices) != 4:
+        picked = guided.clean_choice(q) if isinstance(q, dict) and q.get("question") else None
+        if not picked:
             continue
-        if not isinstance(idx, int) or idx < 0 or idx > 3:
-            idx = 0
+        choices, idx = picked
         clean.append(
             {
                 "question": q["question"],
@@ -898,94 +896,30 @@ Return ONLY a JSON object in exactly this shape (no prose, no markdown):
     return clean, [], None
 
 
-def _parse_lesson_obj(obj, sources):
-    """Shape a raw teaching object into {explanation, key_points, sources} or None."""
-    if not isinstance(obj, dict):
-        return None
-    explanation = (obj.get("explanation") or "").strip()
-    if not explanation:
-        return None
-    key_points = [str(k).strip() for k in (obj.get("key_points") or []) if str(k).strip()]
-    out = {"explanation": explanation, "key_points": key_points[:4]}
-    if sources:
-        out["sources"] = sources
-    return out
-
-
-def _teach_model_only(topic_name: str, ctx: str, level_line: str):
-    """Fallback: teach from the model's own knowledge (no grounding, no sources)."""
-    prompt = f"""You are a warm, encouraging tutor teaching a student about "{topic_name}"{ctx}.{level_line}
-Write a short lesson that genuinely TEACHES this in plain language — about 180-220 words. Start simple, build up, and add one concrete example or analogy if it helps something click. Do not ask questions; just explain clearly. Then list 3-4 key points worth remembering.
-
-Return ONLY valid JSON in exactly this shape, nothing else:
-{{ "explanation": "the lesson text (~200 words, plain and friendly)", "key_points": ["string", "string", "string"] }}"""
-    try:
-        response, _m = llm.generate(
-            "standard",
-            contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json"),
-        )
-    except Exception as e:
-        return None, f"The AI model could not be reached: {e}"
-    try:
-        parsed = json.loads((response.text or "").strip())
-    except Exception as e:
-        return None, f"Could not parse the lesson: {e}"
-    out = _parse_lesson_obj(parsed, [])
-    if not out:
-        return None, "The model did not return a usable lesson. Try again."
-    return out, None
-
-
-def _teach_from_text(source_text: str, title: str, level: str = ""):
-    """Teach one lesson from the student's own handout text (no outside facts)."""
-    level_line = f"\n{level}\n" if level else ""
-    prompt = f"""You are a warm, encouraging tutor. Teach the lesson "{title}" using ONLY the course material below.{level_line}
-Write a short lesson that genuinely TEACHES it in plain language, about 180-220 words. Start simple, build up, and add one concrete example from the material if it helps something click. Do not ask questions; just explain clearly. Then list 3-4 key points worth remembering. Do not add facts that are not in the material.
-
-Return ONLY valid JSON in exactly this shape, nothing else:
-{{ "explanation": "the lesson text (~200 words, plain and friendly)", "key_points": ["string", "string", "string"] }}
-
-Course material:
-{source_text}"""
-    try:
-        response, _m = llm.generate(
-            "standard",
-            contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json"),
-        )
-        out = _parse_lesson_obj(json.loads((response.text or "").strip()), [])
-    except Exception as e:
-        return None, f"The lesson could not be prepared: {e}"
-    if not out:
-        return None, "The model did not return a usable lesson. Try again."
-    return out, None
-
-
-def _teach_from_topic(topic_name: str, course: str = None, level: str = ""):
-    """Phase 4: generate a tight ~200-word teaching explainer for one lesson,
-    grounded in reputable educational sources (web search) so it teaches from real
-    material rather than the model's memory alone. Falls back to model knowledge if
-    grounding is unavailable. Returns ({explanation, key_points, sources}, error).
-    `course` gives context (the parent course topic); `level` adapts wording.
-    """
-    level_line = f"\n{level}\n" if level else ""
-    ctx = f' as part of a short course on "{course}"' if course else ""
-    prompt = f"""You are a warm, encouraging tutor teaching a student about "{topic_name}"{ctx}.{level_line}
-Research this from REPUTABLE educational sources — prefer universities and their open courseware (MIT OpenCourseWare, .edu / .ac.uk material), Khan Academy, established textbooks (OpenStax), and authoritative references (Britannica, government/scientific bodies). Avoid forums, SEO blogs, and low-quality sites. Base your explanation on what those sources actually say, and keep it accurate.
-
-Write a short lesson that genuinely TEACHES this in plain language — about 180-220 words. Start simple, build up, and add one concrete example or analogy if it helps something click. Do not ask questions; just explain clearly. Then list 3-4 key points worth remembering.
-
-Return ONLY a JSON object in exactly this shape (no prose, no markdown):
-{{ "explanation": "the lesson text (~200 words, plain and friendly)", "key_points": ["string", "string", "string"] }}"""
-
-    obj, sources, _err = _generate_grounded_json(prompt)
-    if obj is not None:
-        out = _parse_lesson_obj(obj, sources)
+def _teach(title: str, *, source_text=None, course=None, level: str = ""):
+    """Write one guided lesson (see guided.py), from the student's own handout text or,
+    without one, from reputable sources on the web. Returns (content, error)."""
+    if not source_text:
+        prompt = guided.lesson_prompt(title, course=course, level=level, research=True)
+        obj, sources, _err = _generate_grounded_json(prompt)
+        out = guided.clean_lesson(obj, from_handout=False, sources=sources)
         if out:
             return out, None
-    # Grounding unavailable or unusable — fall back to model-only knowledge.
-    return _teach_model_only(topic_name, ctx, level_line)
+    prompt = guided.lesson_prompt(title, source_text=source_text, course=course, level=level)
+    for _attempt in range(2):  # the AI sometimes breaks the shape; a second try usually fits
+        try:
+            response, _m = llm.generate(
+                "standard",
+                contents=prompt,
+                config=types.GenerateContentConfig(response_mime_type="application/json"),
+            )
+        except Exception as e:
+            _log.warning("lesson generation failed: %s", type(e).__name__)
+            return None, "Kit is busy right now. Try again in a minute."
+        out = guided.clean_lesson(_extract_json(response.text), from_handout=bool(source_text))
+        if out:
+            return out, None
+    return None, "Kit could not prepare this lesson. Try again."
 
 
 def _save_quiz(classroom_id, document_id, owner_id, title, clean, origin="manual"):
@@ -1753,9 +1687,8 @@ def _lessons_text(classroom_id: str, lesson_ids: str):
     parts = []
     for lesson in rows:
         t = _lesson_source_text(lesson)
-        if not t and isinstance(lesson.get("content"), dict):
-            c = lesson["content"]
-            t = c.get("explanation") or c.get("text") or json.dumps(c)[:3000]
+        if not t:
+            t = guided.taught_text(lesson.get("content"))
         if t:
             parts.append(f"## {lesson.get('title') or 'Lesson'}\n{t[:4000]}")
     return "\n\n".join(parts)[:12000]
@@ -2840,10 +2773,14 @@ def build_path(
         # Exam tile right after this exam's last covered topic (full builds only)
         if fresh_build and ex and last_order_for_exam.get(ex) == t["order_index"]:
             exam = exam_by_id.get(ex)
-            exam_chunk_ids = []
-            for tt in topics:
-                if topic_exam[tt["id"]] == ex:
-                    exam_chunk_ids += [c["id"] for c in chunks_by_topic.get(tt["id"], [])]
+            per_topic = [
+                [c["id"] for c in chunks_by_topic.get(tt["id"], [])]
+                for tt in topics
+                if topic_exam[tt["id"]] == ex
+            ]
+            # The first piece of every topic comes first, so the limit below drops no topic.
+            exam_chunk_ids = [ids[0] for ids in per_topic if ids]
+            exam_chunk_ids += [i for ids in per_topic for i in ids[1:]]
             erow = {
                 "user_id": owner_id,
                 "classroom_id": classroom_id,
@@ -2945,114 +2882,152 @@ def _lesson_source_text(lesson):
             chunks = [c for c in chunks if cs <= c["chunk_index"] <= ce]
     if not chunks:
         return None
-    return "\n\n".join(c["content"] for c in chunks)[:12000]
+    return "\n\n".join(c["content"] for c in chunks)
+
+
+def _taught_lessons(lesson):
+    """The teaching lessons a quiz node covers: itself, its unit, or its exam's topics."""
+
+    def lessons():
+        return (
+            supabase.table("lessons")
+            .select("*")
+            .eq("classroom_id", lesson["classroom_id"])
+            .eq("kind", "lesson")
+        )
+
+    kind = lesson.get("kind")
+    if kind == "exam":
+        chunks = (
+            supabase.table("document_chunks")
+            .select("topic_id")
+            .in_("id", lesson.get("chunk_ids") or [])
+            .execute()
+            .data
+        ) or []
+        topics = sorted({c["topic_id"] for c in chunks if c.get("topic_id")})
+        query = lessons().in_("topic_id", topics) if topics else None
+    elif kind == "review":
+        # The final quiz of an AI course sits in a unit of its own and covers them all.
+        whole_course = lesson.get("is_bridge") and not lesson.get("topic_id")
+        query = lessons() if whole_course else lessons().eq("unit_order", lesson["unit_order"])
+    else:
+        return [lesson]
+    if query is None:
+        return []
+    return query.order("unit_order").order("lesson_order").execute().data or []
+
+
+def _quiz_source(lesson, taught):
+    """What this node's questions may be about: what its lessons taught. A lesson that was
+    never opened has no text of its own yet, so its handout text stands in."""
+    parts = []
+    for one in taught:
+        text = guided.taught_text(one.get("content"))
+        if not text and not one.get("is_bridge"):
+            text = _lesson_source_text(one)
+        if text:
+            parts.append(text)
+    if not parts and not lesson.get("is_bridge"):
+        parts = [_lesson_source_text(lesson) or ""]
+    return "\n\n".join(parts).strip()
+
+
+def _lesson_topic(lesson) -> str:
+    if lesson.get("topic_id"):
+        rows = supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
+        if rows and rows[0].get("name"):
+            return rows[0]["name"]
+    return lesson.get("title") or "this topic"
+
+
+def _lesson_questions(lesson, taught, count, avoid=None):
+    """(questions, error) for a path node, from what was taught or else from its topic."""
+    level = _learner_level(_owner_of_classroom(lesson["classroom_id"]))
+    text = _quiz_source(lesson, taught)
+    if text:
+        return _questions_from_text(text, count, level=level, avoid=avoid)
+    if lesson.get("is_bridge"):
+        return _questions_from_topic(
+            _lesson_topic(lesson),
+            count,
+            level=level,
+            tag_concept=bool(lesson.get("topic_id")),  # no topic -> don't pollute mastery
+            avoid=avoid,
+        )
+    return None, "No processed material for this lesson yet."
+
+
+def _cached_lesson_quiz(lesson):
+    if not lesson.get("quiz_id"):
+        return None
+    q = supabase.table("quizzes").select("id,title").eq("id", lesson["quiz_id"]).execute().data
+    if not q:
+        return None  # deleted since -> made again
+    qq = (
+        supabase.table("quiz_questions")
+        .select("*")
+        .eq("quiz_id", lesson["quiz_id"])
+        .order("position")
+        .execute()
+        .data
+    ) or []
+    keys = (
+        "position",
+        "question",
+        "choices",
+        "correct_index",
+        "explanation",
+        "concept_key",
+        "concept_label",
+    )
+    return {
+        "quiz_id": q[0]["id"],
+        "title": q[0]["title"],
+        "show": _show_count(lesson.get("kind")),
+        "questions": [{k: r.get(k) for k in keys} for r in qq],
+    }
 
 
 def _ensure_lesson_quiz(lesson_id: str):
     """Return one lesson node's quiz, generating + caching it on first open.
 
+    A topic quiz or exam is made again once more of its lessons have cards than when its
+    questions were written. The old quiz stays in the database: past attempts point to it.
     Idempotent and side-effect-safe, so it can run from a background prewarm task
     as well as from the /lesson-quiz request. Returns a dict (may contain 'error')."""
     rows = supabase.table("lessons").select("*").eq("id", lesson_id).execute().data
     if not rows:
         return {"error": "Lesson not found."}
     lesson = rows[0]
+    cached = _cached_lesson_quiz(lesson)
+    covers_many = lesson.get("kind") in ("review", "exam")
+    if cached and not covers_many:
+        return cached
 
-    # Already generated once? Return the cached quiz instantly.
-    if lesson.get("quiz_id"):
-        q = supabase.table("quizzes").select("id,title").eq("id", lesson["quiz_id"]).execute().data
-        if q:
-            qq = (
-                supabase.table("quiz_questions")
-                .select("*")
-                .eq("quiz_id", lesson["quiz_id"])
-                .order("position")
-                .execute()
-                .data
-            ) or []
-            return {
-                "quiz_id": q[0]["id"],
-                "title": q[0]["title"],
-                "show": _show_count(lesson.get("kind")),
-                "questions": [
-                    {
-                        "position": r["position"],
-                        "question": r["question"],
-                        "choices": r["choices"],
-                        "correct_index": r["correct_index"],
-                        "explanation": r["explanation"],
-                        "concept_key": r.get("concept_key"),
-                        "concept_label": r.get("concept_label"),
-                    }
-                    for r in qq
-                ],
-            }
-        # The cached quiz row is gone (e.g. deleted) -> fall through and regenerate.
-
-    # Bridge node (a foundational gap your uploads skip): there is no source
-    # material, so generate the quiz from the topic itself using the model's own
-    # knowledge -- a "bridge" lesson, not RAG over your handouts.
-    if lesson.get("is_bridge"):
-        tname = lesson.get("title") or "this topic"
-        if lesson.get("topic_id"):
-            trow = (
-                supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
-            )
-            if trow and trow[0].get("name"):
-                tname = trow[0]["name"]
-        num_q = BANK_SIZE
-        clean, err = _questions_from_topic(
-            tname,
-            num_q,
-            level=_learner_level(_owner_of_classroom(lesson["classroom_id"])),
-            tag_concept=bool(lesson.get("topic_id")),  # no topic -> don't pollute mastery
-        )
-        if err:
-            return {"error": err}
-        owner_id = _owner_of_classroom(lesson["classroom_id"])
-        if not owner_id:
-            return {"error": "Classroom not found."}
-        try:
-            payload = _save_quiz(
-                lesson["classroom_id"],
-                lesson["document_id"],
-                owner_id,
-                lesson.get("title") or tname,
-                clean,
-                origin="lesson",
-            )
-        except Exception as e:
-            return {"error": f"Saving the quiz failed: {e}"}
-        supabase.table("lessons").update({"quiz_id": payload["quiz_id"]}).eq(
-            "id", lesson_id
-        ).execute()
-        return {**payload, "show": _show_count(lesson.get("kind"))}
-
-    source_text = _lesson_source_text(lesson)
-    if not source_text:
-        return {"error": "No processed material for this lesson yet."}
-    num_q = BANK_SIZE
-
-    clean, err = _questions_from_text(
-        source_text, num_q, level=_learner_level(_owner_of_classroom(lesson["classroom_id"]))
-    )
-    if err:
-        return {"error": err}
+    taught = _taught_lessons(lesson)
+    with_cards = sum(guided.has_cards(one.get("content")) for one in taught)
+    if cached and with_cards <= (lesson.get("content") or {}).get("taught", 0):
+        return cached
 
     owner_id = _owner_of_classroom(lesson["classroom_id"])
     if not owner_id:
         return {"error": "Classroom not found."}
-
+    clean, err = _lesson_questions(lesson, taught, BANK_SIZE)
+    if err:
+        return cached or {"error": err}
     title = lesson.get("title") or "Lesson"
     try:
         payload = _save_quiz(
             lesson["classroom_id"], lesson["document_id"], owner_id, title, clean, origin="lesson"
         )
     except Exception as e:
-        return {"error": f"Saving the quiz failed: {e}"}
-
-    # Cache the quiz on the lesson so reopening this node is instant next time
-    supabase.table("lessons").update({"quiz_id": payload["quiz_id"]}).eq("id", lesson_id).execute()
+        _log.warning("saving a lesson quiz failed: %s", type(e).__name__)
+        return cached or {"error": "The quiz could not be saved. Try again."}
+    change = {"quiz_id": payload["quiz_id"]}
+    if covers_many:
+        change["content"] = {"taught": with_cards}
+    supabase.table("lessons").update(change).eq("id", lesson_id).execute()
     return {**payload, "show": _show_count(lesson.get("kind"))}
 
 
@@ -3073,23 +3048,7 @@ def _top_up_lesson_bank(lesson_id: str):
     if need < 3:
         return
     avoid = [r["question"] for r in qq]
-    level = _learner_level(_owner_of_classroom(lesson["classroom_id"]))
-    if lesson.get("is_bridge"):
-        tname = lesson.get("title") or "this topic"
-        if lesson.get("topic_id"):
-            trow = (
-                supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
-            )
-            if trow and trow[0].get("name"):
-                tname = trow[0]["name"]
-        clean, err = _questions_from_topic(
-            tname, need, level=level, tag_concept=bool(lesson.get("topic_id")), avoid=avoid
-        )
-    else:
-        text = _lesson_source_text(lesson)
-        if not text:
-            return
-        clean, err = _questions_from_text(text, need, level=level, avoid=avoid)
+    clean, err = _lesson_questions(lesson, _taught_lessons(lesson), need, avoid=avoid)
     if err or not clean:
         return
     start = max((r["position"] for r in qq), default=-1) + 1
@@ -3125,25 +3084,43 @@ def _path_lessons_in_order(classroom_id: str):
 
 
 def _prewarm_lessons(classroom_id: str, after_lesson_id: str = None, count: int = 2):
-    """Generate quizzes for the next `count` not-yet-cached nodes so opening them
-    later is instant. Stops on the first failure (e.g. a quota cap) so it doesn't
-    burn through the whole model fallback chain. Returns how many it warmed."""
+    """Prepare the next `count` stops the student has not done yet, so they open at once:
+    the cards of a lesson, or the questions of a topic quiz whose lessons all have cards.
+    Stops on the first failure (e.g. a quota cap) so it doesn't burn through the whole
+    model fallback chain. Returns how many it warmed."""
     lessons = _path_lessons_in_order(classroom_id)
     if after_lesson_id:
         idx = next((i for i, lesson in enumerate(lessons) if lesson["id"] == after_lesson_id), -1)
         lessons = lessons[idx + 1 :] if idx >= 0 else lessons
+    owner_id = _owner_of_classroom(classroom_id)
+    done = {
+        r["lesson_id"]
+        for r in (
+            supabase.table("lesson_progress")
+            .select("lesson_id")
+            .eq("user_id", owner_id)
+            .execute()
+            .data
+        )
+        or []
+    }
     warmed = 0
-    for lesson in lessons:
-        if warmed >= count:
-            break
-        if lesson.get("quiz_id"):
-            continue  # already cached
-        # Re-check freshly in case another task just cached it (narrows races)
-        fresh = supabase.table("lessons").select("quiz_id").eq("id", lesson["id"]).execute().data
-        if fresh and fresh[0].get("quiz_id"):
+    for lesson in [x for x in lessons if x["id"] not in done][:count]:
+        # Read it fresh: another task may have just prepared it.
+        rows = supabase.table("lessons").select("*").eq("id", lesson["id"]).execute().data
+        if not rows:
             continue
-        res = _ensure_lesson_quiz(lesson["id"])
-        if isinstance(res, dict) and res.get("error"):
+        fresh = rows[0]
+        if fresh.get("kind") == "lesson":
+            if guided.has_cards(fresh.get("content")):
+                continue
+            res = _ensure_lesson_content(fresh["id"])
+        else:
+            taught = _taught_lessons(fresh)
+            if fresh.get("quiz_id") or not all(guided.has_cards(x.get("content")) for x in taught):
+                continue
+            res = _ensure_lesson_quiz(fresh["id"])
+        if res.get("error"):
             break  # don't keep hammering a capped model
         warmed += 1
     return warmed
@@ -3229,64 +3206,34 @@ def _build_ai_course_path(classroom_id: str, owner_id: str, subtopics: list, cou
     return len(lesson_rows)
 
 
-def _ensure_lesson_content(lesson_id: str):
-    """Return one lesson node's teaching content, generating + caching it on first
-    open (mirrors _ensure_lesson_quiz). Idempotent & side-effect-safe so a prewarm
-    task can call it too. Returns a dict (may contain 'error')."""
+def _ensure_lesson_content(lesson_id: str, remake: bool = True):
+    """Return one lesson's teaching content, generating + caching it on first open.
+    Lessons from before the cards are remade in place, so progress stays; if that fails
+    the old text is served. `remake=False` serves the old text as it is.
+    Idempotent & side-effect-safe so a prewarm task can call it too. Returns a dict
+    (may contain 'error')."""
     rows = supabase.table("lessons").select("*").eq("id", lesson_id).execute().data
     if not rows:
         return {"error": "Lesson not found."}
     lesson = rows[0]
-
-    if lesson.get("content"):
-        return {"content": lesson["content"]}
+    old = lesson.get("content")
+    if old and (guided.has_cards(old) or not remake):
+        return {"content": old}
 
     # Sub-topic name (topic) and the parent course name (classroom) for context.
-    tname = lesson.get("title") or "this topic"
-    if lesson.get("topic_id"):
-        trow = supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
-        if trow and trow[0].get("name"):
-            tname = trow[0]["name"]
-    course = None
+    tname = _lesson_topic(lesson)
     crow = (
         supabase.table("classrooms").select("name").eq("id", lesson["classroom_id"]).execute().data
     )
-    if crow and crow[0].get("name"):
-        course = crow[0]["name"]
-
+    course = crow[0].get("name") if crow else None
     level = _learner_level(_owner_of_classroom(lesson["classroom_id"]))
     source_text = None if lesson.get("is_bridge") else _lesson_source_text(lesson)
-    if source_text:
-        content, err = _teach_from_text(source_text, lesson.get("title") or tname, level=level)
-    else:
-        content, err = _teach_from_topic(tname, course=course, level=level)
+    # Handout lessons are called "Lesson 1": the topic says what they are about.
+    content, err = _teach(tname, source_text=source_text, course=course, level=level)
     if err:
-        return {"error": err}
+        return {"content": old} if old else {"error": err}
     supabase.table("lessons").update({"content": content}).eq("id", lesson_id).execute()
     return {"content": content}
-
-
-def _prewarm_lesson_content(classroom_id: str, after_lesson_id: str = None, count: int = 1):
-    """Warm teaching content for the next `count` uncached 'lesson' nodes so the
-    following read screen opens instantly. Stops on first failure (quota cap)."""
-    lessons = _path_lessons_in_order(classroom_id)
-    if after_lesson_id:
-        idx = next((i for i, lesson in enumerate(lessons) if lesson["id"] == after_lesson_id), -1)
-        lessons = lessons[idx + 1 :] if idx >= 0 else lessons
-    warmed = 0
-    for lesson in lessons:
-        if warmed >= count:
-            break
-        if lesson.get("kind") != "lesson":
-            continue  # only teaching lessons have a read screen
-        fresh = supabase.table("lessons").select("content").eq("id", lesson["id"]).execute().data
-        if fresh and fresh[0].get("content"):
-            continue
-        res = _ensure_lesson_content(lesson["id"])
-        if isinstance(res, dict) and res.get("error"):
-            break
-        warmed += 1
-    return warmed
 
 
 @app.post("/lesson-retell")
@@ -3298,11 +3245,12 @@ def lesson_retell(lesson_id: str, style: str, user_id: str = Depends(verify_user
     style = re.sub(r"\s+", " ", (style or "")).strip()[:120]
     if not style:
         return {"error": "Say how you want it explained."}
-    content = _ensure_lesson_content(lesson_id)
+    content = _ensure_lesson_content(lesson_id, remake=False)
     if not isinstance(content, dict) or content.get("error"):
         return {"error": (content or {}).get("error") or "Lesson not found."}
     lesson = content["content"]
     points = "\n".join(f"- {k}" for k in lesson.get("key_points") or [])
+    length = max(200, len((lesson.get("explanation") or "").split()))  # as long as the lesson
     prompt = f"""Retell this lesson so a student can LISTEN to it, in the way they asked.
 
 The student asked: "{style}"
@@ -3311,7 +3259,7 @@ Rules:
 - Keep every fact accurate and keep all the key points. Do not invent facts.
 - Follow the style they asked for in tone and framing, as long as it stays friendly and school-appropriate. If the request is unsafe or unrelated to learning, just explain it simply instead.
 - Write for the ear: plain spoken sentences, no markdown, no bullet symbols, no emojis, no headings.
-- About 150-250 words.
+- About {length} words, covering every part of the lesson.
 
 LESSON:
 {lesson.get("explanation", "")}
@@ -3560,18 +3508,21 @@ def teach_me(topic: str, user_id: str = Depends(verify_user)):
 
 @app.post("/lesson-content")
 def lesson_content(
-    lesson_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user)
+    lesson_id: str,
+    background_tasks: BackgroundTasks,
+    user_id: str = Depends(verify_user),
+    cards: bool = False,
 ):
     """Return one lesson's teaching content (generating on first open), then warm
-    the NEXT lesson's content in the background so it opens instantly."""
+    the NEXT stop in the background so it opens instantly. `cards` is sent by app 1.0.5
+    and later: only then is an older lesson remade, because 1.0.4 gives up after 30 s."""
     _require_lesson_owner(user_id, lesson_id)
-    payload = _ensure_lesson_content(lesson_id)
+    rate_limit(user_id, "lesson-content", 120, 3600)
+    payload = _ensure_lesson_content(lesson_id, remake=cards)
     if isinstance(payload, dict) and not payload.get("error"):
         rows = supabase.table("lessons").select("classroom_id").eq("id", lesson_id).execute().data
         if rows:
-            background_tasks.add_task(
-                _prewarm_lesson_content, rows[0]["classroom_id"], lesson_id, 1
-            )
+            background_tasks.add_task(_prewarm_lessons, rows[0]["classroom_id"], lesson_id, 1)
     return payload
 
 
