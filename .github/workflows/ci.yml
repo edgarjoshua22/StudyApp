@@ -43,9 +43,9 @@ jobs:
       - name: npm dependency audit
         if: hashFiles('package-lock.json') != ''
         run: node tools/npm-audit.mjs
-      - name: Python dependency audit (requirements.txt)
-        if: hashFiles('requirements.txt') != ''
-        run: pipx run pip-audit==2.10.1 -r requirements.txt
+      - name: Python dependency audit (backend/requirements.txt)
+        if: hashFiles('backend/requirements.txt') != ''
+        run: pipx run pip-audit==2.10.1 -r backend/requirements.txt
       - name: Python dependency audit (pyproject.toml)
         if: hashFiles('pyproject.toml') != ''
         run: pipx run pip-audit==2.10.1 .

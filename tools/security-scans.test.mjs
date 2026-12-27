@@ -18,7 +18,7 @@ const scan = (name) => checks.find((c) => c.name === name);
 
 const SCANS = {
   "npm-audit": { needs: "npm", has: ["tools/npm-audit.mjs"] },
-  "pip-audit-requirements": { needs: "pipx", has: [/pip-audit==\d+\.\d+\.\d+ /, "-r requirements.txt"] },
+  "pip-audit-requirements": { needs: "pipx", has: [/pip-audit==\d+\.\d+\.\d+ /, "-r backend/requirements.txt"] },
   "pip-audit-pyproject": { needs: "pipx", has: [/pip-audit==\d+\.\d+\.\d+ \.$/] },
   semgrep: { needs: "pipx", has: [/semgrep==\d+\.\d+\.\d+ /, "--config p/owasp-top-ten", "--error", "--metrics=off"] },
 };

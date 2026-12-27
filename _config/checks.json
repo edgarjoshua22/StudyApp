@@ -49,8 +49,8 @@
     },
     {
       "name": "pip-audit-requirements",
-      "cmd": "pipx run pip-audit==2.10.1 -r requirements.txt",
-      "when": ["requirements.txt"],
+      "cmd": "pipx run pip-audit==2.10.1 -r backend/requirements.txt",
+      "when": ["backend/requirements.txt"],
       "needs": "pipx",
       "note": "Add one -r per extra requirements file. Same version in .github/workflows/ci.yml."
     },
