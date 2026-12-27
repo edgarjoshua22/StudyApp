@@ -9,3 +9,4 @@
 {"at":"2026-12-27T19:25:29.065Z","run":"2026-12-27T19:25:26.790Z-4360","source":"check-rules","kind":"no-god-files","detail":"1089 lines, limit 1000","file":"components/HandoutsList.js","type":"miss"}
 {"at":"2026-12-27T19:25:29.065Z","run":"2026-12-27T19:25:26.790Z-4360","source":"check-rules","kind":"no-god-files","detail":"1190 lines, limit 1000","file":"components/LessonPath.js","type":"miss"}
 {"at":"2026-12-27T19:28:44.382Z","run":"2026-12-27T19:28:44.337Z-18132","source":"agent","kind":"incomplete-check","detail":"Listed the push blockers without running npm audit, which also blocks","file":null,"type":"miss"}
+{"at":"2026-12-27T19:43:18.751Z","run":"2026-12-27T19:43:09.855Z-57164","source":"checks","kind":"biome","detail":"App.js:322:25 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━","file":null,"type":"miss"}

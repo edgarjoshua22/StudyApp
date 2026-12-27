@@ -41,7 +41,8 @@ for (const c of checks) {
     continue;
   }
   process.stdout.write(`- ${c.name}: ${c.cmd}\n`);
-  const r = spawnSync(c.cmd, { cwd: root, shell: true, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+  // Node stops a command that prints more than 1 MB by default, which looked like a failed check.
+  const r = spawnSync(c.cmd, { cwd: root, shell: true, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 1e8 });
   const out = stripVTControlCharacters(`${r.stdout || ""}${r.stderr || ""}`).trim();
   if (r.status === 0) {
     console.log("  pass");

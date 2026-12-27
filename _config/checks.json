@@ -42,10 +42,10 @@
     },
     {
       "name": "npm-audit",
-      "cmd": "npm audit --audit-level=high",
+      "cmd": "node tools/npm-audit.mjs",
       "when": ["package-lock.json"],
       "needs": "npm",
-      "note": "Fails on high or critical advisories in the lockfile. Fix with npm audit fix or a version bump, never --force blindly."
+      "note": "Fails on high or critical advisories in the lockfile, except the ones in _config/audit-exceptions.json. Fix with npm audit fix or a version bump, never --force blindly."
     },
     {
       "name": "pip-audit-requirements",

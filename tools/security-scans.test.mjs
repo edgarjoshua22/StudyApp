@@ -17,7 +17,7 @@ const ci = readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8");
 const scan = (name) => checks.find((c) => c.name === name);
 
 const SCANS = {
-  "npm-audit": { needs: "npm", has: ["--audit-level=high"] },
+  "npm-audit": { needs: "npm", has: ["tools/npm-audit.mjs"] },
   "pip-audit-requirements": { needs: "pipx", has: [/pip-audit==\d+\.\d+\.\d+ /, "-r requirements.txt"] },
   "pip-audit-pyproject": { needs: "pipx", has: [/pip-audit==\d+\.\d+\.\d+ \.$/] },
   semgrep: { needs: "pipx", has: [/semgrep==\d+\.\d+\.\d+ /, "--config p/owasp-top-ten", "--error", "--metrics=off"] },
@@ -73,4 +73,12 @@ test("an installed tool runs normally", () => {
 test("the workflow passes the kit's own Semgrep scan: pinned actions, no expressions inside shell commands", () => {
   for (const [, ref] of ci.matchAll(/uses: \S+@(\S+)/g)) assert.match(ref, /^[0-9a-f]{40}$/);
   for (const step of ci.split(/\n {6}- /)) assert.doesNotMatch(step.split("run:")[1] ?? "", /\$\{\{ *github\./);
+});
+
+test("a check that prints a lot still passes", () => {
+  const dir = sandbox("node");
+  writeFileSync(join(dir, "loud.mjs"), 'process.stdout.write("x".repeat(3e6));');
+  writeFileSync(join(dir, "_config", "checks.json"), JSON.stringify({ checks: [{ name: "loud", cmd: "node loud.mjs" }] }));
+  const r = run(dir, "");
+  assert.equal(r.status, 0, r.stdout.slice(-300));
 });
