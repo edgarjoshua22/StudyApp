@@ -2073,7 +2073,7 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
         supabase.table("lessons").delete().eq("classroom_id", classroom_id).execute()
 
     topics = (
-        supabase.table("topics").select("id,name,order_index,exam_id,is_bridge")
+        supabase.table("topics").select("id,name,order_index,exam_id,is_bridge,source")
         .eq("classroom_id", classroom_id).order("order_index").execute().data
     ) or []
     if not topics:
@@ -2087,7 +2087,7 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
         if isinstance(derived, dict) and derived.get("error"):
             return {"error": derived["error"]}
         topics = (
-            supabase.table("topics").select("id,name,order_index,exam_id")
+            supabase.table("topics").select("id,name,order_index,exam_id,is_bridge,source")
             .eq("classroom_id", classroom_id).order("order_index").execute().data
         ) or []
         if not topics:
@@ -2212,10 +2212,13 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
             continue
         tchunks = chunks_by_topic.get(t["id"], [])
         if not tchunks:
-            # Bridge topic (a foundation your uploads skip): no source chunks, so
-            # build a short AI-served unit. Non-bridge empty topics stay parked.
-            if t.get("is_bridge") and docs_sorted:
-                rep_doc = docs_sorted[0]["id"]
+            # No handout covers this topic: a bridge (foundation your uploads skip)
+            # or a syllabus/brain topic with no material yet. Build a short AI-served
+            # unit (web-grounded lesson + quiz) so the gap is filled; uploading
+            # material on it and rebuilding replaces it. Filename-fallback topics
+            # have nothing to teach from, so they stay parked.
+            if t.get("is_bridge") or t.get("source") in ("plan", "brain"):
+                rep_doc = docs_sorted[0]["id"] if docs_sorted else None
                 brows = [{
                     "user_id": owner_id, "classroom_id": classroom_id, "document_id": rep_doc,
                     "topic_id": t["id"], "unit_order": next_unit_order, "lesson_order": 0,

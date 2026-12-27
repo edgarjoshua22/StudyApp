@@ -143,7 +143,8 @@ export default function LessonPath({ route, navigation }) {
           if (!u.isBridge) { tnum += 1; u.topicNumber = tnum; }
           u.title = (meta && meta.name) || (u.isBridge ? 'Foundation' : `Topic ${tnum}`);
           u.intro = meta && meta.intro;
-          u.kicker = u.isBridge ? '✨ AI FOUNDATION' : `CHAPTER ${tnum}`;
+          u.aiFilled = !u.isBridge && u.lessons.length > 0 && u.lessons.every((l) => l.is_bridge);
+          u.kicker = u.isBridge ? '✨ AI FOUNDATION' : `CHAPTER ${tnum}${u.aiFilled ? ' · ✨ AI' : ''}`;
         } else {
           u.title = 'Additional material';
           u.kicker = 'BONUS';
@@ -582,8 +583,10 @@ function ChapterHeader({ unit, done, total }) {
           <Ionicons name="reader" size={22} color={palette.white} />
         </View>
       </View>
-      {unit.isBridge
-        ? <Text style={styles.chapIntro}>Built by AI to fill a gap your handouts skip — upload material on this to replace it.</Text>
+      {unit.isBridge || unit.aiFilled
+        ? <Text style={styles.chapIntro}>{unit.isBridge
+            ? 'Built by AI to fill a gap your handouts skip — upload material on this to replace it.'
+            : 'On your syllabus but not in your handouts yet, so AI built it. Upload material on this to replace it.'}</Text>
         : (unit.intro ? <Text style={styles.chapIntro}>{unit.intro}</Text> : null)}
       {unit.handouts && unit.handouts.length ? (
         <View style={styles.chipRow}>
