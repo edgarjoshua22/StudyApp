@@ -59,24 +59,24 @@ export default function QuestsScreen({ navigation }) {
             <Text style={styles.heroTitle}>Quests</Text>
             <Text style={styles.heroSub}>Complete quests to earn rewards!</Text>
           </View>
-          <Text style={styles.heroMascot}>🦉</Text>
+          <Text style={styles.heroMascot}>🦊</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
         <QuestCard
-          tag="WEEKEND QUEST"
+          tag="Weekend quest"
           timer="2d"
-          banner={palette.green}
+          banner={palette.greenSoft}
           icon="barbell"
           title="Practice 3 days in a row"
           have={weekend.have}
           need={weekend.need}
         />
         <QuestCard
-          tag="DAILY QUEST"
+          tag="Daily quest"
           timer="today"
-          banner={palette.blue}
+          banner={palette.pad}
           icon="flash"
           title={`Earn ${dailyGoal} XP`}
           have={daily.have}
@@ -102,18 +102,18 @@ function QuestCard({ tag, timer, banner, icon, title, have, need, reward }) {
       </View>
 
       <View style={[styles.banner, { backgroundColor: banner }]}>
-        <Ionicons name={icon} size={52} color={palette.white} />
+        <Ionicons name={icon} size={52} color={palette.ink} />
       </View>
 
       <Text style={styles.cardTitle}>{title}</Text>
 
       <View style={styles.progressRow}>
         <View style={styles.progTrack}>
-          <View style={[styles.progFill, done && { backgroundColor: palette.green }, { width: `${pct * 100}%` }]} />
+          <View style={[styles.progFill, done && { backgroundColor: palette.greenSoft }, { width: `${pct * 100}%` }]} />
           <Text style={styles.progLabel}>{have} / {need}</Text>
         </View>
         {reward && (
-          <Ionicons name={done ? 'gift' : 'gift-outline'} size={30} color={done ? palette.gold : palette.hint} />
+          <Ionicons name={done ? 'gift' : 'gift-outline'} size={30} color={done ? palette.goldDark : palette.hint} />
         )}
         {!reward && done && (
           <Ionicons name="checkmark-circle" size={28} color={palette.green} />
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
   center: { alignItems: 'center', justifyContent: 'center' },
 
-  hero: { backgroundColor: palette.purple, paddingHorizontal: 20, paddingBottom: 24 },
+  hero: { backgroundColor: palette.primary, paddingHorizontal: 20, paddingBottom: 24, borderBottomWidth: 3, borderColor: palette.ink },
   heroClose: { alignSelf: 'flex-start' },
   heroBody: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   heroTitle: { color: palette.white, fontSize: 30, fontWeight: '900' },
@@ -135,18 +135,18 @@ const styles = StyleSheet.create({
   heroMascot: { fontSize: 64 },
 
   card: { backgroundColor: palette.bg, borderRadius: 18, padding: 16, marginBottom: 16,
-    borderWidth: 2, borderColor: palette.line },
+    borderWidth: 2, borderColor: palette.ink, borderBottomWidth: 4 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  cardTag: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: palette.inkSoft },
+  cardTag: { fontSize: 13, fontWeight: '800', color: palette.inkSoft },
   timerPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   timerText: { fontSize: 13, fontWeight: '700', color: palette.inkSoft },
 
-  banner: { height: 120, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  banner: { height: 110, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 14, borderWidth: 2, borderColor: palette.ink },
 
   cardTitle: { fontSize: 19, fontWeight: '800', color: palette.ink, marginBottom: 12 },
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  progTrack: { flex: 1, height: 26, backgroundColor: palette.track, borderRadius: 13, overflow: 'hidden', justifyContent: 'center' },
-  progFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: palette.purple, borderRadius: 13 },
-  progLabel: { alignSelf: 'center', fontSize: 13, fontWeight: '800', color: palette.white },
+  progTrack: { flex: 1, height: 26, backgroundColor: palette.bg, borderRadius: 13, overflow: 'hidden', justifyContent: 'center', borderWidth: 2, borderColor: palette.ink },
+  progFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: palette.highlight },
+  progLabel: { alignSelf: 'center', fontSize: 13, fontWeight: '900', color: palette.ink },
 });

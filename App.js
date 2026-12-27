@@ -49,8 +49,8 @@ function HomeStack({ session }) {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: palette.primary },
-        headerTintColor: palette.white,
+        headerStyle: { backgroundColor: palette.bgSoft },
+        headerTintColor: palette.ink,
         headerTitleStyle: { fontWeight: '800' },
         headerShadowVisible: false,
         contentStyle: { backgroundColor: palette.bgSoft },
@@ -249,9 +249,9 @@ export default process.env.EXPO_PUBLIC_SENTRY_DSN ? Sentry.wrap(App) : App;
 const tabStyles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: palette.bgSoft,
+    backgroundColor: palette.bg,
     borderTopWidth: 2,
-    borderTopColor: palette.line,
+    borderTopColor: palette.ink,
     paddingTop: 8,
     paddingHorizontal: 6,
   },
@@ -263,7 +263,7 @@ const tabStyles = StyleSheet.create({
   },
   icon: { width: 34, height: 34 },
   iconBoxActive: {
-    borderColor: palette.primary,
-    backgroundColor: palette.primarySoft,
+    borderColor: palette.ink,
+    backgroundColor: palette.highlight,
   },
 });

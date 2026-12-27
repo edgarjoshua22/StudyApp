@@ -6,10 +6,9 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
-import { palette, gradients, unitColor, subjectEmoji, space, radius, type, shadow, solid } from '../lib/theme';
+import { palette, unitColor, subjectEmoji, space, radius, type, shadow, solid } from '../lib/theme';
 import { GradientButton } from './ui';
 import { words } from '../lib/copy';
 
@@ -67,11 +66,8 @@ function Dropdown({ placeholder, value, options, onSelect }) {
 function StatChip({ icon, value, label }) {
   return (
     <View style={styles.chip}>
-      <Text style={styles.chipIcon}>{icon}</Text>
-      <View>
-        <Text style={styles.chipValue}>{value}</Text>
-        <Text style={styles.chipLabel}>{label}</Text>
-      </View>
+      <Text style={styles.chipValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={styles.chipLabel} numberOfLines={1}>{icon} {label}</Text>
     </View>
   );
 }
@@ -177,18 +173,24 @@ export default function ClassroomsScreen({ navigation, session }) {
   const todayXp = profile?.daily_xp_date === localToday() ? (profile?.daily_xp || 0) : 0;
 
   const Hero = (
-    <LinearGradient colors={gradients.grape} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-      <Text style={styles.heroOverline}>{greetingWord().toUpperCase()}</Text>
+    // A sheet of yellow pad paper: blue ruled lines, red margin, a bit of tape.
+    <View style={styles.hero}>
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <View key={i} style={[styles.padRule, { top: 46 + i * 28 }]} />
+      ))}
+      <View style={styles.padMargin} />
+      <View style={styles.tape} />
+      <Text style={styles.heroOverline}>{greetingWord()},</Text>
       <Text style={styles.heroName}>
-        {firstName(profile?.full_name) || nameFromEmail(session.user.email)} 👋
+        {firstName(profile?.full_name) || nameFromEmail(session.user.email)}
       </Text>
       <Text style={styles.heroSub}>{w.heroSub}</Text>
       <View style={styles.chipRow}>
-        <StatChip icon="🔥" value={streak} label="day streak" />
-        <StatChip icon="⚡" value={xp} label="total XP" />
+        <StatChip icon="🔥" value={streak} label="streak" />
+        <StatChip icon="⚡" value={xp} label="XP" />
         <StatChip icon="🎯" value={goal ? `${todayXp}/${goal}` : todayXp} label="today" />
       </View>
-    </LinearGradient>
+    </View>
   );
 
   // "Today" hub: one real action (jump back into your most recent path) plus
@@ -200,16 +202,14 @@ export default function ClassroomsScreen({ navigation, session }) {
         activeOpacity={0.85}
         onPress={() => navigation.navigate('LessonPath', { classroom: recent })}
       >
-        <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={styles.continue}>
-          <View style={styles.continueIcon}><Text style={{ fontSize: 26 }}>🗺️</Text></View>
+        <View style={styles.continue}>
+          <View style={styles.continueIcon}><Text style={{ fontSize: 26 }}>{subjectEmoji(recent.name)}</Text></View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.continueOverline}>JUMP BACK IN</Text>
+            <Text style={styles.continueOverline}>Pick up where you left off</Text>
             <Text style={styles.continueTitle} numberOfLines={1}>{recent.name}</Text>
-            <Text style={styles.continueSub}>Open your learning path</Text>
           </View>
-          <Ionicons name="chevron-forward" size={22} color={palette.white} />
-        </LinearGradient>
+          <View style={styles.continueGo}><Ionicons name="play" size={20} color={palette.ink} /></View>
+        </View>
       </TouchableOpacity>
 
       <View style={styles.teaserRow}>
@@ -224,14 +224,14 @@ export default function ClassroomsScreen({ navigation, session }) {
           <View style={styles.teaser}>
             <Text style={styles.teaserEmoji}>🔁</Text>
             <Text style={styles.teaserTitle}>Review</Text>
-            <View style={styles.soonPill}><Text style={styles.soonText}>ALL DONE</Text></View>
+            <View style={styles.soonPill}><Text style={styles.soonText}>All done</Text></View>
           </View>
         )}
         <TouchableOpacity style={[styles.teaser, styles.teaserMap]} activeOpacity={0.85}
           onPress={() => navigation.navigate('KnowledgeMap', { classroom: recent })}>
           <Text style={styles.teaserEmoji}>🗺️</Text>
           <Text style={styles.teaserTitle}>Knowledge map</Text>
-          <View style={styles.mapPill}><Text style={styles.mapText}>KNOW vs GAPS</Text></View>
+          <View style={styles.mapPill}><Text style={styles.mapText}>What you know</Text></View>
         </TouchableOpacity>
       </View>
     </View>
@@ -247,15 +247,14 @@ export default function ClassroomsScreen({ navigation, session }) {
           <View>
             {Hero}
             <TouchableOpacity activeOpacity={0.9} onPress={() => setTeachOpen(true)}>
-              <LinearGradient colors={gradients.mint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                style={styles.learnNew}>
+              <View style={styles.learnNew}>
                 <Text style={styles.learnNewEmoji}>✨</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.learnNewTitle}>Learn something new</Text>
-                  <Text style={styles.learnNewSub}>Type any topic — I'll build a mini-course. No upload needed.</Text>
+                  <Text style={styles.learnNewSub}>Type any topic and get a mini-course. No upload needed.</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={22} color={palette.white} />
-              </LinearGradient>
+                <Ionicons name="chevron-forward" size={22} color={palette.ink} />
+              </View>
             </TouchableOpacity>
             {!showForm ? Today : null}
             {showForm ? (
@@ -290,9 +289,13 @@ export default function ClassroomsScreen({ navigation, session }) {
               </View>
             ) : null}
             {classrooms.length > 0 ? (
-              <Text style={styles.sectionLabel}>
-                YOUR {w.Units.toUpperCase()} · {classrooms.length}
-              </Text>
+              <View style={styles.sectionRow}>
+                <View>
+                  <View style={styles.swash} />
+                  <Text style={styles.sectionLabel}>Your {w.units}</Text>
+                </View>
+                <Text style={styles.sectionCount}>{classrooms.length}</Text>
+              </View>
             ) : null}
           </View>
         }
@@ -308,22 +311,22 @@ export default function ClassroomsScreen({ navigation, session }) {
           return (
             <TouchableOpacity style={styles.card} activeOpacity={0.85}
               onPress={() => navigation.navigate('ClassroomDetail', { classroom: item })}>
-              <View style={[styles.cardIcon, solid(c.main, c.dark, radius.md)]}>
+              <View style={[styles.cardIcon, { backgroundColor: c.soft }]}>
                 <Text style={styles.cardEmoji}>{subjectEmoji(item.name)}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
                 <Text style={styles.cardSemester} numberOfLines={1}>{item.semester}</Text>
               </View>
-              <View style={[styles.cardArrow, { backgroundColor: c.soft }]}>
-                <Ionicons name="chevron-forward" size={20} color={c.dark} />
+              <View style={styles.cardArrow}>
+                <Ionicons name="chevron-forward" size={20} color={palette.ink} />
               </View>
             </TouchableOpacity>
           );
         }}
       />
       <TouchableOpacity style={styles.fab} onPress={() => setShowForm((v) => !v)} activeOpacity={0.85}>
-        <Ionicons name={showForm ? 'close' : 'add'} size={32} color={palette.white} />
+        <Ionicons name={showForm ? 'close' : 'add'} size={32} color={palette.ink} />
       </TouchableOpacity>
 
       {/* Phase 4: "teach me anything" topic sheet */}
@@ -358,75 +361,84 @@ export default function ClassroomsScreen({ navigation, session }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
 
-  // Hero
+  // Hero: yellow pad page
   hero: {
-    borderRadius: radius.xl, padding: space.xl, marginBottom: space.xl, overflow: 'hidden',
+    backgroundColor: palette.pad, borderRadius: radius.md, padding: space.xl, paddingLeft: 40,
+    marginBottom: space.xl, marginTop: space.sm, overflow: 'hidden', ...shadow.card,
+    transform: [{ rotate: '-0.6deg' }],
   },
-  heroOverline: { color: '#eaffd6', fontSize: 12, fontWeight: '800', letterSpacing: 1 },
-  heroName: { color: palette.white, fontSize: 26, fontWeight: '800', marginTop: 2 },
-  heroSub: { color: '#eaffd6', fontSize: 14, fontWeight: '600', marginTop: 4, marginBottom: space.lg },
+  padRule: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: palette.padLine, opacity: 0.7 },
+  padMargin: { position: 'absolute', top: 0, bottom: 0, left: 26, width: 2, backgroundColor: palette.padMargin },
+  tape: {
+    position: 'absolute', top: -6, right: 34, width: 70, height: 22,
+    backgroundColor: 'rgba(214,196,150,0.55)', transform: [{ rotate: '4deg' }],
+  },
+  heroOverline: { color: palette.inkSoft, fontSize: 16, fontWeight: '700' },
+  heroName: { color: palette.ink, fontSize: 34, fontWeight: '900', letterSpacing: -0.8, marginTop: 0 },
+  heroSub: { color: palette.ink, fontSize: 15, fontWeight: '600', marginTop: 2, marginBottom: space.lg },
 
-  // Phase 4 "Learn something new" card + topic sheet
+  // "Learn something new" card + topic sheet
   learnNew: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md,
+    flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.greenSoft,
     borderRadius: radius.lg, padding: space.lg, marginBottom: space.xl, ...shadow.card,
   },
   learnNewEmoji: { fontSize: 28 },
-  learnNewTitle: { color: palette.white, fontSize: 17, fontWeight: '800' },
-  learnNewSub: { color: '#e6fff5', fontSize: 13, fontWeight: '600', marginTop: 2 },
+  learnNewTitle: { color: palette.ink, fontSize: 17, fontWeight: '900' },
+  learnNewSub: { color: palette.inkSoft, fontSize: 13, fontWeight: '600', marginTop: 2 },
   teachHint: { ...type.caption, marginBottom: space.md, lineHeight: 19 },
   teachCancel: { ...type.label, color: palette.inkSoft },
   chipRow: { flexDirection: 'row', gap: space.sm },
   chip: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: radius.md,
-    paddingVertical: 10, paddingHorizontal: 10,
+    flex: 1, backgroundColor: palette.bg, borderRadius: radius.sm, borderWidth: 2, borderColor: palette.ink,
+    paddingVertical: 6, paddingHorizontal: 8,
   },
-  chipIcon: { fontSize: 20 },
-  chipValue: { color: palette.white, fontSize: 16, fontWeight: '800' },
-  chipLabel: { color: '#eaffd6', fontSize: 10, fontWeight: '700' },
+  chipValue: { color: palette.ink, fontSize: 20, fontWeight: '900' },
+  chipLabel: { color: palette.inkSoft, fontSize: 11, fontWeight: '700' },
 
   // Today hub
   today: { marginBottom: space.xl },
   continue: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md,
+    flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.primary,
     borderRadius: radius.lg, padding: space.lg, ...shadow.card,
   },
   continueIcon: {
-    width: 48, height: 48, borderRadius: radius.md,
-    backgroundColor: 'rgba(255,255,255,0.22)', justifyContent: 'center', alignItems: 'center',
+    width: 48, height: 48, borderRadius: radius.sm, backgroundColor: palette.bg,
+    borderWidth: 2, borderColor: palette.ink, justifyContent: 'center', alignItems: 'center',
   },
-  continueOverline: { color: 'rgba(255,255,255,0.9)', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  continueTitle: { color: palette.white, fontSize: 18, fontWeight: '800', marginTop: 1 },
-  continueSub: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '600', marginTop: 1 },
+  continueOverline: { color: palette.primarySoft, fontSize: 13, fontWeight: '700' },
+  continueTitle: { color: palette.white, fontSize: 19, fontWeight: '900', marginTop: 1 },
+  continueGo: {
+    width: 42, height: 42, borderRadius: 21, backgroundColor: palette.highlight,
+    borderWidth: 2, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center',
+  },
   teaserRow: { flexDirection: 'row', gap: space.md, marginTop: space.md },
   teaser: {
     flex: 1, backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.md,
     alignItems: 'center', gap: 4, ...shadow.card,
   },
   teaserEmoji: { fontSize: 26 },
-  teaserTitle: { fontSize: 14, fontWeight: '800', color: palette.ink },
+  teaserTitle: { fontSize: 14, fontWeight: '900', color: palette.ink },
   soonPill: { backgroundColor: palette.lineSoft, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
-  soonText: { fontSize: 9, fontWeight: '800', color: palette.inkSoft, letterSpacing: 0.5 },
-  teaserLive: { borderWidth: 2, borderColor: palette.greenSoft },
-  teaserMap: { borderWidth: 2, borderColor: palette.primarySoft },
-  mapPill: { backgroundColor: palette.primarySoft, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
-  mapText: { fontSize: 9, fontWeight: '800', color: palette.primaryDark, letterSpacing: 0.5 },
-  duePill: { backgroundColor: palette.greenSoft, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
-  dueText: { fontSize: 9, fontWeight: '800', color: palette.greenDark, letterSpacing: 0.5 },
+  soonText: { fontSize: 11, fontWeight: '700', color: palette.inkSoft },
+  teaserLive: { backgroundColor: palette.greenSoft },
+  teaserMap: { backgroundColor: palette.blueSoft },
+  mapPill: { backgroundColor: palette.bg, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
+  mapText: { fontSize: 11, fontWeight: '700', color: palette.ink },
+  duePill: { backgroundColor: palette.bg, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
+  dueText: { fontSize: 11, fontWeight: '800', color: palette.greenDark },
 
   // Add form
   form: { marginBottom: space.lg, backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
   formTitle: { ...type.h3, marginBottom: space.md },
   input: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderWidth: 2, borderColor: palette.line, borderRadius: radius.md,
+    borderWidth: 2, borderColor: palette.ink, borderRadius: radius.md,
     paddingHorizontal: space.lg, marginBottom: space.md, minHeight: 56, backgroundColor: palette.bg,
   },
   inputText: { fontSize: 16, color: palette.ink, flex: 1 },
   placeholderText: { fontSize: 16, color: palette.hint, flex: 1 },
   textArea: {
-    borderWidth: 2, borderColor: palette.line, borderRadius: radius.md,
+    borderWidth: 2, borderColor: palette.ink, borderRadius: radius.md,
     paddingHorizontal: space.lg, paddingVertical: 14, minHeight: 76, marginBottom: space.md,
     backgroundColor: palette.bg, color: palette.ink, fontSize: 16, textAlignVertical: 'top',
   },
@@ -434,16 +446,26 @@ const styles = StyleSheet.create({
   saveButtonText: { color: palette.white, fontSize: 16, fontWeight: '800', textAlign: 'center', letterSpacing: 0.5 },
 
   // Section label
-  sectionLabel: { ...type.tiny, color: palette.inkSoft, letterSpacing: 1, marginBottom: space.md, marginLeft: space.xs },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md, marginLeft: space.xs },
+  sectionLabel: { fontSize: 20, fontWeight: '900', color: palette.ink, letterSpacing: -0.2 },
+  sectionCount: { fontSize: 15, fontWeight: '800', color: palette.inkSoft },
+  swash: {
+    position: 'absolute', left: -4, right: -6, bottom: 1, height: 11,
+    backgroundColor: palette.highlight, borderRadius: 3, transform: [{ rotate: '-1deg' }],
+  },
 
   // Classroom card
   card: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: palette.bg,
-    borderRadius: radius.lg, padding: space.md, marginBottom: space.md, ...shadow.card,
+    borderRadius: radius.lg, padding: space.md, paddingRight: space.lg, marginBottom: space.md,
+    overflow: 'hidden', ...shadow.card,
   },
-  cardIcon: { width: 56, height: 56, justifyContent: 'center', alignItems: 'center', marginRight: space.md },
+  cardIcon: {
+    width: 54, height: 54, borderRadius: radius.sm, borderWidth: 2, borderColor: palette.ink,
+    justifyContent: 'center', alignItems: 'center', marginRight: space.md,
+  },
   cardEmoji: { fontSize: 28 },
-  cardName: { fontSize: 18, fontWeight: '800', color: palette.ink },
+  cardName: { fontSize: 18, fontWeight: '900', color: palette.ink },
   cardSemester: { fontSize: 13, color: palette.inkSoft, marginTop: 3, fontWeight: '600' },
   cardArrow: { width: 34, height: 34, borderRadius: radius.sm, justifyContent: 'center', alignItems: 'center', marginLeft: space.sm },
 
@@ -456,13 +478,13 @@ const styles = StyleSheet.create({
   // FAB
   fab: {
     position: 'absolute', right: 24, bottom: 24, width: 64, height: 64, borderRadius: 32,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.highlight,
     justifyContent: 'center', alignItems: 'center', ...shadow.lift,
   },
 
   // Dropdown sheet
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  sheet: { width: '100%', maxHeight: '60%', backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.sm },
+  backdrop: { flex: 1, backgroundColor: 'rgba(27,37,89,0.45)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  sheet: { width: '100%', maxHeight: '60%', backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.sm, ...shadow.lift },
   sheetTitle: { fontSize: 13, fontWeight: '700', color: palette.inkSoft, paddingHorizontal: 18, paddingVertical: 10 },
   option: { paddingVertical: 16, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: palette.lineSoft },
   optionText: { fontSize: 17, color: palette.ink },

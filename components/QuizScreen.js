@@ -243,7 +243,7 @@ export default function QuizScreen({ route, navigation }) {
           activeOpacity={0.85}
         >
           <Text style={[styles.primaryBtnText, selected === null && styles.btnTextDisabled]}>
-            {!checked ? 'CHECK' : isLast ? 'FINISH' : 'CONTINUE'}
+            {!checked ? 'Check' : isLast ? 'Finish' : 'Continue'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -257,56 +257,56 @@ const styles = StyleSheet.create({
 
   askRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: space.xxl },
   askMascot: { fontSize: 44 },
-  askBubble: { flex: 1, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.line,
+  askBubble: { flex: 1, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink,
     borderRadius: radius.lg, padding: space.lg },
   askTail: { position: 'absolute', left: -9, top: 20, width: 14, height: 14, backgroundColor: palette.bg,
-    borderLeftWidth: 2, borderBottomWidth: 2, borderColor: palette.line, transform: [{ rotate: '45deg' }] },
+    borderLeftWidth: 2, borderBottomWidth: 2, borderColor: palette.ink, transform: [{ rotate: '45deg' }] },
   emptyEmoji: { fontSize: 56, marginBottom: space.md },
   emptyText: { fontSize: 16, color: palette.inkSoft, fontWeight: '600' },
 
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
-  progressTrack: { flex: 1, height: 14, backgroundColor: palette.line, borderRadius: 7 },
-  progressFill: { height: 14, backgroundColor: palette.green, borderRadius: 7 },
+  progressTrack: { flex: 1, height: 16, backgroundColor: palette.bg, borderRadius: 8, borderWidth: 2, borderColor: palette.ink, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: palette.green },
   counter: { fontSize: 13, color: palette.inkSoft, fontWeight: '800' },
 
   body: { padding: space.xl },
-  question: { fontSize: 21, fontWeight: '800', color: palette.ink, lineHeight: 29 },
+  question: { fontSize: 22, fontWeight: '900', color: palette.ink, lineHeight: 30, letterSpacing: -0.2 },
 
-  choice: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 2, borderColor: palette.line, borderRadius: radius.md, padding: 18, marginBottom: space.md, backgroundColor: palette.bg },
-  choiceSelected: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 2, borderColor: palette.blue, borderRadius: radius.md, padding: 18, marginBottom: space.md, backgroundColor: palette.blueSoft },
-  choiceCorrect: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 2, borderColor: palette.greenDark, borderRadius: radius.md, padding: 18, marginBottom: space.md, backgroundColor: palette.greenSoft },
-  choiceWrong: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 2, borderColor: palette.redDark, borderRadius: radius.md, padding: 18, marginBottom: space.md, backgroundColor: palette.redSoft },
+  choice: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 5, borderRadius: radius.md, padding: 18, marginBottom: space.md, borderColor: palette.ink, backgroundColor: palette.bg },
+  choiceSelected: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 5, borderRadius: radius.md, padding: 18, marginBottom: space.md, borderColor: palette.ink, backgroundColor: palette.highlight },
+  choiceCorrect: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 5, borderRadius: radius.md, padding: 18, marginBottom: space.md, borderColor: palette.greenDark, backgroundColor: palette.greenSoft },
+  choiceWrong: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderBottomWidth: 5, borderRadius: radius.md, padding: 18, marginBottom: space.md, borderColor: palette.redDark, backgroundColor: palette.redSoft },
   choiceText: { fontSize: 16, color: palette.ink, fontWeight: '600' },
-  choiceTextSelected: { fontSize: 16, color: palette.blue, fontWeight: '700' },
-  choiceTextCorrect: { fontSize: 16, color: palette.green, fontWeight: '700' },
-  choiceTextWrong: { fontSize: 16, color: palette.red, fontWeight: '700' },
+  choiceTextSelected: { fontSize: 16, color: palette.ink, fontWeight: '800' },
+  choiceTextCorrect: { fontSize: 16, color: palette.greenDark, fontWeight: '800' },
+  choiceTextWrong: { fontSize: 16, color: palette.redDark, fontWeight: '800' },
 
-  feedback: { paddingHorizontal: space.xl, paddingVertical: space.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  feedback: { paddingHorizontal: space.xl, paddingVertical: space.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 2, borderBottomWidth: 0, borderColor: palette.ink },
   feedbackGood: { backgroundColor: palette.greenSoft },
   feedbackBad: { backgroundColor: palette.redSoft },
-  feedbackTitle: { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  feedbackTitleGood: { color: palette.green },
-  feedbackTitleBad: { color: palette.red },
+  feedbackTitle: { fontSize: 19, fontWeight: '900', marginBottom: 4 },
+  feedbackTitleGood: { color: palette.greenDark },
+  feedbackTitleBad: { color: palette.redDark },
   feedbackText: { fontSize: 14, color: palette.ink, lineHeight: 20, fontWeight: '500' },
 
   footer: { padding: space.lg, borderTopWidth: 1, borderTopColor: palette.lineSoft },
-  primaryBtn: { paddingVertical: 16, borderRadius: radius.lg, alignItems: 'center' },
-  primaryBtnText: { color: palette.white, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
-  btnDisabled: { backgroundColor: palette.line },
+  primaryBtn: { paddingVertical: 15, borderRadius: radius.md, alignItems: 'center', borderWidth: 2, borderBottomWidth: 5, borderColor: palette.ink },
+  primaryBtnText: { color: palette.white, fontSize: 17, fontWeight: '900' },
+  btnDisabled: { backgroundColor: palette.lockedNode, borderColor: palette.lockedNodeDk },
   btnTextDisabled: { color: palette.hint },
   secondaryBtn: { paddingVertical: 16, borderRadius: radius.lg, alignItems: 'center', marginTop: space.md },
-  secondaryBtnText: { color: palette.hint, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
+  secondaryBtnText: { color: palette.inkSoft, fontSize: 16, fontWeight: '800' },
 
   resultEmoji: { fontSize: 76, marginBottom: space.md },
   resultTitle: { fontSize: 27, fontWeight: '800', color: palette.ink, marginBottom: space.xl },
-  scoreCard: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: palette.bg, borderRadius: radius.xl, paddingVertical: space.xl, marginBottom: space.xl },
-  resultScore: { fontSize: 44, fontWeight: '800', color: palette.green },
+  scoreCard: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.xl, marginBottom: space.xl, borderWidth: 2, borderColor: palette.ink, borderBottomWidth: 4 },
+  resultScore: { fontSize: 48, fontWeight: '900', color: palette.red, transform: [{ rotate: '-4deg' }] },
   resultBarTrack: { width: '70%', height: 12, backgroundColor: palette.line, borderRadius: 6, marginTop: space.md },
   resultBarFill: { height: 12, borderRadius: 6 },
   resultPct: { fontSize: 14, color: palette.inkSoft, marginTop: space.sm, fontWeight: '700' },
 
-  xpCard: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: palette.orangeSoft, borderWidth: 2, borderColor: palette.orangeDark, borderRadius: radius.lg, paddingVertical: 18, paddingHorizontal: 24, marginBottom: space.xl },
-  xpEarned: { fontSize: 30, fontWeight: '800', color: palette.orange },
+  xpCard: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: palette.pad, borderWidth: 2, borderColor: palette.ink, borderRadius: radius.lg, paddingVertical: 18, paddingHorizontal: 24, marginBottom: space.xl },
+  xpEarned: { fontSize: 30, fontWeight: '900', color: palette.ink },
   streakLine: { fontSize: 15, color: palette.ink, fontWeight: '700', marginTop: space.sm },
   goalDone: { fontSize: 14, color: palette.greenDark, fontWeight: '800', marginTop: 6 },
   goalProg: { fontSize: 13, color: palette.inkSoft, marginTop: 6, fontWeight: '600' },

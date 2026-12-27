@@ -1,43 +1,45 @@
 import React from 'react';
-import { Text, TouchableOpacity, ActivityIndicator, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { gradient as g, radius, palette, shadow } from '../../lib/theme';
+import { Text, Pressable, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { gradient as g, radius, palette } from '../../lib/theme';
 
-// The signature CTA of the new identity: a flat rounded pill with a vivid
-// gradient fill (no 3D edge). `grad` is a gradient name ('primary','mint',…)
-// or a raw colors array.
+// The main call to action: a flat pen-colored button with an ink outline and a
+// thick bottom edge that squashes when pressed, like a real key. The name is
+// kept so existing screens don't change. `grad` is a color name or an array.
 export default function GradientButton({
   title, children, onPress, grad = 'primary', disabled, loading,
-  style, textStyle, icon, r = radius.pill, height = 54,
+  style, textStyle, icon, r = radius.md, height = 54,
 }) {
-  const colors = Array.isArray(grad) ? grad : g(grad);
+  const color = disabled ? palette.lockedNode : (Array.isArray(grad) ? grad[0] : g(grad)[0]);
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={disabled || loading}
-      activeOpacity={0.88}
-      style={[{ borderRadius: r }, !disabled && shadow.card, style]}
-    >
-      <LinearGradient
-        colors={disabled ? ['#ded8ea', '#ded8ea'] : colors}
-        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={[styles.grad, { borderRadius: r, minHeight: height }]}
-      >
-        {loading ? (
-          <ActivityIndicator color={palette.white} />
-        ) : (
-          <View style={styles.row}>
-            {icon}
-            {title ? <Text style={[styles.text, textStyle]}>{title}</Text> : children}
-          </View>
-        )}
-      </LinearGradient>
-    </TouchableOpacity>
+    <Pressable onPress={onPress} disabled={disabled || loading} style={style}>
+      {({ pressed }) => (
+        <View style={[
+          styles.btn,
+          { backgroundColor: color, borderRadius: r, minHeight: height },
+          pressed && styles.pressed,
+          disabled && styles.disabled,
+        ]}>
+          {loading ? (
+            <ActivityIndicator color={palette.white} />
+          ) : (
+            <View style={styles.row}>
+              {icon}
+              {title ? <Text style={[styles.text, disabled && { color: palette.lockedText }, textStyle]}>{title}</Text> : children}
+            </View>
+          )}
+        </View>
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  grad: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, flexDirection: 'row' },
+  btn: {
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, flexDirection: 'row',
+    borderWidth: 2, borderColor: palette.ink, borderBottomWidth: 5,
+  },
+  pressed: { borderBottomWidth: 2, transform: [{ translateY: 3 }] },
+  disabled: { borderColor: palette.lockedNodeDk },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  text: { color: palette.white, fontSize: 16, fontWeight: '800', letterSpacing: 0.3 },
+  text: { color: palette.white, fontSize: 17, fontWeight: '900' },
 });

@@ -137,17 +137,17 @@ export default function LessonPath({ route, navigation }) {
         const meta = topicMeta[u.topic_id];
         if (u.kind === 'exam') {
           u.title = first.title || 'Exam';
-          u.kicker = 'EXAM';
+          u.kicker = 'Exam';
         } else if (u.kind === 'topic') {
           u.isBridge = !!(meta && meta.is_bridge);
           if (!u.isBridge) { tnum += 1; u.topicNumber = tnum; }
           u.title = (meta && meta.name) || (u.isBridge ? 'Foundation' : `Topic ${tnum}`);
           u.intro = meta && meta.intro;
           u.aiFilled = !u.isBridge && u.lessons.length > 0 && u.lessons.every((l) => l.is_bridge);
-          u.kicker = u.isBridge ? '✨ AI FOUNDATION' : `CHAPTER ${tnum}${u.aiFilled ? ' · ✨ AI' : ''}`;
+          u.kicker = u.isBridge ? '✨ AI foundation' : `Chapter ${tnum}${u.aiFilled ? ', built by AI ✨' : ''}`;
         } else {
           u.title = 'Additional material';
-          u.kicker = 'BONUS';
+          u.kicker = 'Bonus';
         }
         u.color = unitColor(i);
         u.exam = examById[docExamId[u.document_id]] || null;
@@ -317,7 +317,7 @@ export default function LessonPath({ route, navigation }) {
             with a quiz after each and exam milestones along the way.
           </Text>
           <GradientButton
-            title="BUILD MY PATH"
+            title="Build my path"
             onPress={buildPath}
             loading={building}
             style={{ alignSelf: 'stretch' }}
@@ -369,7 +369,7 @@ export default function LessonPath({ route, navigation }) {
           <View style={{ marginTop: 14 }}>
             <UIProgressBar progress={flat.length ? doneCount / flat.length : 0} grad="mint" height={14} />
             <Text style={styles.pbLabel}>
-              {doneCount}/{flat.length} lessons · {flat.length ? Math.round((doneCount / flat.length) * 100) : 0}%
+              {doneCount} of {flat.length} lessons done
             </Text>
           </View>
         </View>
@@ -384,7 +384,7 @@ export default function LessonPath({ route, navigation }) {
                   <Text style={styles.scheduleCountdown}>{countdownLabel(s.exam_date)}</Text>
                 </View>
                 <Text style={[styles.schedulePace, s.pace ? styles.schedulePaceWarn : styles.schedulePaceOk]}>
-                  {s.pace ? `⚡ ${s.pace}` : '✓ On track · about 1 lesson/day'}
+                  {s.pace ? `⚡ ${s.pace}` : '✓ On track: about 1 lesson a day'}
                 </Text>
               </View>
             ))}
@@ -432,14 +432,14 @@ export default function LessonPath({ route, navigation }) {
             >
               <ChapterHeader unit={unit} done={uDone} total={quizNodes.length} />
               <View style={styles.trail}>
-                <View style={styles.spine} />
-                {unit.lessons.map((lesson) => {
+                {unit.lessons.map((lesson, li) => {
                   if (lesson.kind === 'checkpoint') {
                     return <CheckpointMarker key={lesson.id} title={lesson.title} color={unit.color} />;
                   }
                   return (
                     <JourneyStop
                       key={lesson.id}
+                      offset={Math.round(Math.sin(li * 1.1) * 70)}
                       lesson={lesson}
                       state={stateOf(lesson)}
                       color={unit.color}
@@ -525,7 +525,7 @@ function StatsBar({ stats, insetTop, nav }) {
   return (
     <View style={[styles.statsBar, { paddingTop: insetTop + 8 }]}>
       <Stat icon="flame" color={palette.orange} value={s.streak ?? 0} onPress={() => nav('Streak')} />
-      <Stat icon="flash" color={palette.gold} value={s.totalXp ?? 0} onPress={() => nav('Quests')} />
+      <Stat icon="flash" color={palette.goldDark} value={s.totalXp ?? 0} onPress={() => nav('Quests')} />
       <Stat icon="ribbon" color={palette.green} value={`${s.dailyXp ?? 0}/${s.dailyGoal ?? 0}`} onPress={() => nav('Quests')} />
     </View>
   );
@@ -605,7 +605,7 @@ function ChapterHeader({ unit, done, total }) {
 }
 
 // ---------- A single stop on the vertical journey ----------
-function JourneyStop({ lesson, state, color, busy, onPress }) {
+function JourneyStop({ lesson, state, color, busy, onPress, offset = 0 }) {
   const isReview = lesson.kind === 'review';
   const done = state === 'done';
   const current = state === 'current';
@@ -628,10 +628,10 @@ function JourneyStop({ lesson, state, color, busy, onPress }) {
     : current ? 'play' : 'star';
 
   return (
-    <View style={styles.stopRow}>
+    <View style={[styles.stopRow, { transform: [{ translateX: offset }] }]}>
       {current && (
         <View style={styles.startPill}>
-          <Text style={styles.startPillText}>{done ? 'REVIEW' : 'START'}</Text>
+          <Text style={styles.startPillText}>{done ? 'Review' : 'Start'}</Text>
           <View style={styles.startTail} />
         </View>
       )}
@@ -643,10 +643,10 @@ function JourneyStop({ lesson, state, color, busy, onPress }) {
                 : <Ionicons name={iconName} size={30} color={palette.lockedText} />}
             </View>
           ) : (
-            <LinearGradient colors={color.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.stop, shadow.card]}>
-              {busy ? <ActivityIndicator color={palette.white} />
-                : <Ionicons name={iconName} size={30} color={palette.white} />}
-            </LinearGradient>
+            <View style={[styles.stop, { backgroundColor: done ? color.soft : color.main }, current && styles.stopCurrent]}>
+              {busy ? <ActivityIndicator color={done ? palette.ink : palette.white} />
+                : <Ionicons name={iconName} size={30} color={done ? palette.red : palette.white} />}
+            </View>
           )}
         </TouchableOpacity>
       </Animated.View>
@@ -681,7 +681,7 @@ function ExamTile({ unit, node, state, busy, onPress }) {
           : <Ionicons name={done ? 'ribbon' : (locked ? 'lock-closed' : 'school')} size={26} color={locked ? palette.lockedText : palette.white} />}
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.examKicker, locked && { color: palette.lockedText }]}>EXAM</Text>
+        <Text style={[styles.examKicker, locked && { color: palette.lockedText }]}>Exam</Text>
         <Text style={[styles.examName, locked && { color: palette.lockedText }]} numberOfLines={1}>{node.title}</Text>
         {exam && exam.exam_date ? (
           <Text style={[styles.examMeta, locked && { color: palette.lockedText }]}>{countdownLabel(exam.exam_date)}</Text>
@@ -697,7 +697,7 @@ function ExamTile({ unit, node, state, busy, onPress }) {
         {locked ? (
           <View style={[styles.examTile, styles.examTileLocked]}>{body}</View>
         ) : (
-          <LinearGradient colors={['#ffb36b', '#ff7e6b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.examTile, shadow.card]}>{body}</LinearGradient>
+          <View style={[styles.examTile, styles.examTileLive]}>{body}</View>
         )}
       </TouchableOpacity>
     </View>
@@ -717,8 +717,9 @@ const styles = StyleSheet.create({
   statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     paddingHorizontal: 56, paddingBottom: 10, backgroundColor: palette.bgSoft },
   statPill: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
-    backgroundColor: palette.bg, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 8, ...shadow.card },
-  statValue: { fontSize: 15, fontWeight: '800' },
+    backgroundColor: palette.bg, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 8,
+    borderWidth: 2, borderColor: palette.ink },
+  statValue: { fontSize: 15, fontWeight: '900' },
   backBtn: { position: 'absolute', left: 8, zIndex: 20, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   switchBtn: { position: 'absolute', right: 8, zIndex: 20, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   switchBackdrop: { flex: 1, backgroundColor: 'rgba(30,20,60,0.35)', justifyContent: 'center', padding: 28 },
@@ -729,25 +730,29 @@ const styles = StyleSheet.create({
   switchName: { flex: 1, fontSize: 16, fontWeight: '700', color: palette.ink },
 
   // Pinned chapter banner
-  pinned: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  pinnedKicker: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4, color: 'rgba(255,255,255,0.9)' },
-  pinnedTitle: { fontSize: 18, fontWeight: '800', color: palette.white, marginTop: 1 },
-  guidebook: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12,
+    borderBottomWidth: 3, borderColor: palette.ink },
+  pinnedKicker: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.9)' },
+  pinnedTitle: { fontSize: 19, fontWeight: '900', color: palette.white, marginTop: 1 },
+  guidebook: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 2, borderColor: palette.white, alignItems: 'center', justifyContent: 'center' },
 
   // Top strip: buddy + overall progress
   topStrip: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   buddyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   buddyFace: { fontSize: 40 },
-  buddyBubble: { flex: 1, backgroundColor: palette.bg, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, ...shadow.card },
+  buddyBubble: { flex: 1, backgroundColor: palette.bg, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14,
+    borderWidth: 2, borderColor: palette.ink },
   buddyText: { fontSize: 14, color: palette.ink, fontWeight: '600', lineHeight: 19 },
-  buddyTail: { position: 'absolute', left: -7, top: 18, width: 14, height: 14, backgroundColor: palette.bg, transform: [{ rotate: '45deg' }] },
+  buddyTail: { position: 'absolute', left: -8, top: 16, width: 14, height: 14, backgroundColor: palette.bg,
+    borderLeftWidth: 2, borderBottomWidth: 2, borderColor: palette.ink, transform: [{ rotate: '45deg' }] },
   pbLabel: { fontSize: 12, color: palette.inkSoft, fontWeight: '700', marginTop: 6, textAlign: 'right' },
 
   // Exam schedule banner
   scheduleWrap: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  scheduleCard: { borderRadius: radius.md, padding: 14 },
+  scheduleCard: { borderRadius: radius.md, padding: 14, borderWidth: 2, borderColor: palette.ink },
   scheduleCardOk: { backgroundColor: palette.blueSoft },
-  scheduleCardWarn: { backgroundColor: palette.orangeSoft },
+  scheduleCardWarn: { backgroundColor: palette.pad },
   scheduleTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   scheduleName: { flex: 1, fontSize: 15, fontWeight: '800', color: palette.ink },
   scheduleCountdown: { fontSize: 12, fontWeight: '700', color: palette.inkSoft },
@@ -762,30 +767,35 @@ const styles = StyleSheet.create({
 
   // Chapter
   section: { marginTop: 22 },
-  chapCard: { marginHorizontal: 16, borderRadius: radius.lg, padding: 18 },
+  chapCard: { marginHorizontal: 16, borderRadius: radius.lg, padding: 18, ...shadow.card },
   chapTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  chapKicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.5, color: 'rgba(255,255,255,0.9)', marginBottom: 4 },
-  chapTitle: { fontSize: 20, fontWeight: '800', color: palette.white },
+  chapKicker: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.9)', marginBottom: 2 },
+  chapTitle: { fontSize: 22, fontWeight: '900', color: palette.white, letterSpacing: -0.3 },
   chapIntro: { fontSize: 14, color: 'rgba(255,255,255,0.96)', lineHeight: 20, marginTop: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   chip: { backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: 10, paddingVertical: 4, paddingHorizontal: 9, maxWidth: 180 },
   chipText: { color: palette.white, fontSize: 11, fontWeight: '700' },
-  chapPbTrack: { height: 8, backgroundColor: 'rgba(255,255,255,0.35)', borderRadius: 4, overflow: 'hidden', marginTop: 14 },
-  chapPbFill: { height: '100%', backgroundColor: palette.white, borderRadius: 4 },
+  chapPbTrack: { height: 12, backgroundColor: 'rgba(255,255,255,0.25)', borderRadius: 6, overflow: 'hidden', marginTop: 14,
+    borderWidth: 2, borderColor: palette.ink },
+  chapPbFill: { height: '100%', backgroundColor: palette.highlight },
 
   // Journey trail (straight vertical spine)
   trail: { position: 'relative', paddingVertical: 12 },
   spine: { position: 'absolute', top: 8, bottom: 8, left: '50%', width: 4, marginLeft: -2, backgroundColor: palette.line, borderRadius: 2 },
 
   stopRow: { alignItems: 'center', marginVertical: 12 },
-  stop: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
-  stopLocked: { backgroundColor: palette.lockedNode },
-  stopLabel: { fontSize: 13, fontWeight: '700', color: palette.ink, marginTop: 8, maxWidth: 200, textAlign: 'center' },
+  stop: { width: 76, height: 72, borderRadius: 38, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: palette.ink, borderBottomWidth: 6 },
+  stopCurrent: { borderWidth: 3, borderBottomWidth: 7 },
+  stopLocked: { backgroundColor: palette.lockedNode, borderColor: palette.lockedNodeDk },
+  stopLabel: { fontSize: 13, fontWeight: '800', color: palette.ink, marginTop: 6, maxWidth: 160, textAlign: 'center' },
   stopLabelLocked: { color: palette.lockedText },
 
-  startPill: { backgroundColor: palette.bg, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 7, marginBottom: 10, ...shadow.card },
-  startPillText: { color: palette.primary, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
-  startTail: { position: 'absolute', bottom: -6, alignSelf: 'center', width: 12, height: 12, backgroundColor: palette.bg, transform: [{ rotate: '45deg' }] },
+  startPill: { backgroundColor: palette.highlight, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 6, marginBottom: 10,
+    borderWidth: 2, borderColor: palette.ink },
+  startPillText: { color: palette.ink, fontWeight: '900', fontSize: 14 },
+  startTail: { position: 'absolute', bottom: -7, alignSelf: 'center', width: 12, height: 12, backgroundColor: palette.highlight,
+    borderRightWidth: 2, borderBottomWidth: 2, borderColor: palette.ink, transform: [{ rotate: '45deg' }] },
 
   checkpointRow: { alignItems: 'center', marginVertical: 6, paddingHorizontal: 24 },
   checkpointPill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14, maxWidth: 280 },
@@ -794,11 +804,14 @@ const styles = StyleSheet.create({
   // Exam tile
   examWrap: { alignItems: 'center', marginTop: 18, marginBottom: 4, paddingHorizontal: 16 },
   examDivider: { width: 2, height: 18, backgroundColor: palette.line, marginBottom: 10 },
-  examTile: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, padding: 16 },
-  examTileLocked: { backgroundColor: palette.lockedNode },
-  examIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.28)', alignItems: 'center', justifyContent: 'center' },
-  examKicker: { color: palette.white, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, opacity: 0.95 },
-  examName: { color: palette.white, fontSize: 17, fontWeight: '800', marginTop: 1 },
+  examTile: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, padding: 16,
+    borderWidth: 2, borderColor: palette.lockedNodeDk, borderBottomWidth: 5 },
+  examTileLive: { backgroundColor: palette.red, borderColor: palette.ink, transform: [{ rotate: '-1deg' }] },
+  examTileLocked: { backgroundColor: palette.lockedNode, borderStyle: 'dashed' },
+  examIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 2, borderColor: palette.white, alignItems: 'center', justifyContent: 'center' },
+  examKicker: { color: palette.white, fontSize: 13, fontWeight: '700', opacity: 0.95 },
+  examName: { color: palette.white, fontSize: 18, fontWeight: '900', marginTop: 1 },
   examMeta: { color: palette.white, fontSize: 12, fontWeight: '600', marginTop: 2, opacity: 0.95 },
 
   refreshBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 32,

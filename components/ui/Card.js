@@ -1,21 +1,20 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { palette, radius, shadow, space } from '../../lib/theme';
 
-// Rounded "blob" surface with soft violet-tinted shadow. Pass onPress to make it
-// tappable. `tint` sets a soft colored background instead of white.
+// A white sheet with an ink outline. Pass onPress to make it a pressable
+// sticker; `tint` swaps in a highlighter color.
 export default function Card({ children, onPress, style, padded = true, tint }) {
-  const content = (
-    <View style={[styles.card, tint && { backgroundColor: tint }, padded && { padding: space.lg }, style]}>
-      {children}
-    </View>
+  const look = [styles.card, tint && { backgroundColor: tint }, padded && { padding: space.lg }, style];
+  if (!onPress) return <View style={look}>{children}</View>;
+  return (
+    <Pressable onPress={onPress}>
+      {({ pressed }) => <View style={[look, pressed && styles.pressed]}>{children}</View>}
+    </Pressable>
   );
-  if (onPress) {
-    return <TouchableOpacity activeOpacity={0.9} onPress={onPress}>{content}</TouchableOpacity>;
-  }
-  return content;
 }
 
 const styles = StyleSheet.create({
   card: { backgroundColor: palette.bg, borderRadius: radius.lg, ...shadow.card },
+  pressed: { borderBottomWidth: 2, transform: [{ translateY: 2 }] },
 });

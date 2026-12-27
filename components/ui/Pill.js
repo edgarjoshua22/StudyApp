@@ -11,12 +11,12 @@ export default function Pill({ label, active, color = palette.primary, soft = pa
       disabled={!onPress}
       style={[styles.pill, { backgroundColor: active ? color : soft }, style]}
     >
-      <Text style={[styles.text, { color: active ? palette.white : color }]}>{label}</Text>
+      <Text style={[styles.text, { color: active ? palette.white : palette.ink }]}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  pill: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: radius.pill, alignSelf: 'flex-start', borderWidth: 2, borderColor: palette.ink },
   text: { fontSize: 14, fontWeight: '800' },
 });
