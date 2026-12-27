@@ -9,4 +9,4 @@ Every agent reads this at the start of a session. A lesson is any confirmed miss
 | guarded | `check-rules:no-secrets` | 2 | 2026-12-27 | A check already blocks `no-secrets`: write it right the first time. |
 | guarded | `checks:biome` | 1 | 2026-12-27 | A check already blocks `biome`: write it right the first time. |
 
-3 closed lesson(s) are kept in `_meta/lessons/events.jsonl`.
+4 closed lesson(s) are kept in `_meta/lessons/events.jsonl`.
