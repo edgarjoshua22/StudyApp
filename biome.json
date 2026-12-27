@@ -1,5 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -13,10 +18,22 @@
       "suspicious": {
         "noFocusedTests": "error",
         "noSkippedTests": "error",
-        "noConsole": "warn"
+        "noConsole": "warn",
+        "noArrayIndexKey": "warn"
       },
       "style": {
         "noNonNullAssertion": "warn"
+      },
+      "correctness": {
+        "useExhaustiveDependencies": "warn",
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": {
+            "skip": [
+              "KitNote"
+            ]
+          }
+        }
       }
     }
   },
@@ -43,5 +60,10 @@
       "!tools/route.mjs",
       "!tools/route.test.mjs"
     ]
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
   }
 }

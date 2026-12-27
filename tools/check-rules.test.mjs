@@ -142,3 +142,16 @@ function require_none(dir) {
     return true;
   }
 }
+
+test("a Supabase anon key is public, a service_role key or another issuer's token is a secret", () => {
+  const dir = sandbox();
+  const jwt = (claims) => ["eyJhbGciOiJIUzI1NiJ9", Buffer.from(JSON.stringify(claims)).toString("base64url"), "c2lnbmF0dXJlLXRlc3Q"].join(".");
+  write(dir, "anon.json", JSON.stringify({ KEY: jwt({ iss: "supabase", role: "anon" }) }));
+  write(dir, "service.json", JSON.stringify({ KEY: jwt({ iss: "supabase", role: "service_role" }) }));
+  write(dir, "other.json", JSON.stringify({ KEY: jwt({ iss: "someone", role: "anon" }) }));
+  const r = run(dir, "tools/check-rules.mjs", "anon.json", "service.json", "other.json");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /\[no-secrets\] service\.json/);
+  assert.match(r.stderr, /\[no-secrets\] other\.json/);
+  assert.doesNotMatch(r.stderr, /anon\.json/);
+});

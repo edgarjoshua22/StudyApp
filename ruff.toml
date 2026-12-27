@@ -5,10 +5,17 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "S", "PT", "ERA"]
 # S = bandit security checks (hard-coded secrets, unsafe calls)
 # PT = pytest style, ERA = commented-out code
-ignore = []
+# E501: ruff format already wraps code; what is left is long prompt text for the AI.
+ignore = ["E501"]
+
+[lint.flake8-bugbear]
+# FastAPI reads these defaults per request.
+extend-immutable-calls = ["fastapi.Body", "fastapi.Depends"]
 
 [lint.per-file-ignores]
 "tests/**" = ["S101"]
+# These use unittest, so its assert methods are right here.
+"backend/tests/**" = ["PT009", "PT027"]
 
 [format]
 quote-style = "double"

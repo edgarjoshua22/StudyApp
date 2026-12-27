@@ -1,3 +1,4 @@
+# check-rules-allow: no-god-files splitting this file is its own ticket, the owner decides when
 import os
 import io
 import re

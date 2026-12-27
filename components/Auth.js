@@ -106,6 +106,7 @@ export default function Auth() {
               autoComplete="email" accessibilityLabel="Email" />
             <TextInput style={styles.input} placeholder="Password" placeholderTextColor={palette.hint}
               value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
+              // check-rules-allow: no-secrets autofill hint, not a password
               autoComplete={creating ? 'new-password' : 'password'} accessibilityLabel="Password" />
             {creating ? <Text style={styles.hint}>At least 8 characters. We'll email you a link to confirm it's you.</Text> : null}
 

@@ -57,12 +57,22 @@ const SECRET_PATTERNS = [
 const YAML_SECRET = new RegExp(`${SECRET_NAME}["']?\\s*[:=]\\s*([^\\s"'#$\{\\[<&*!|>][^\\s"'#]{7,})\\s*(?:#.*)?$`, "i");
 const PLACEHOLDER = /process\.env|os\.environ|getenv|\{\{|\$\{|<your|^your[_-]|example|placeholder|xxxx/i;
 
+// Supabase's anon key is a JWT made to ship inside the app. Any other role (service_role) is still a secret.
+function isPublicAnonKey(value) {
+  try {
+    const claims = JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString("utf8"));
+    return claims.iss === "supabase" && claims.role === "anon";
+  } catch {
+    return false;
+  }
+}
+
 function hasSecret(line, ext) {
   const patterns = ext === ".yml" || ext === ".yaml" ? [...SECRET_PATTERNS, YAML_SECRET] : SECRET_PATTERNS;
   return patterns.some((re) =>
     [...line.matchAll(new RegExp(re.source, re.flags + "g"))].some(([whole, value = whole]) =>
       // JSON holds UI labels ("password": "Passwort") and has no comments for an exception, so skip plain words there.
-      !PLACEHOLDER.test(value) && !(ext === ".json" && /^\p{L}+$/u.test(value))));
+      !PLACEHOLDER.test(value) && !isPublicAnonKey(value) && !(ext === ".json" && /^\p{L}+$/u.test(value))));
 }
 
 // A live tunnel link lets anyone reach the owner's PC while it is open. <sub> and example/your placeholders stay allowed for docs.
