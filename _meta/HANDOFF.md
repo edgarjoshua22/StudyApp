@@ -19,7 +19,8 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - Over 1000 lines, allowed by a comment at the top of each: `backend/main.py`, `components/HandoutsList.js`, `components/LessonPath.js`. Splitting them is the owner's decision
 - `keep-awake.yml` was invalid YAML, so the Supabase ping could not run. Fixed on this branch; it only takes effect once on the default branch
 - Coding kit: `setup` is done. `app-tests` and `server-tests` are in `_config/checks.json` (so also in the pre-push hook) and in CI. Both were seen passing and failing on a broken test. The new CI steps have not run on GitHub yet
-- Python audit now reads `backend/requirements.txt` in the checks and in CI, and fails: `pypdf` 5.5.0 has 68 known advisories (all fixed in 7.2.0), `starlette` 0.46.2, pulled in by FastAPI, has 7 (all fixed in 1.3.1). No package updated yet: the owner decides. Until then CI fails, and so does the pre-push hook when `pipx` is on PATH
+- Python audit now reads `backend/requirements.txt` in the checks and in CI. Branch `fix/python-security-updates` (on top of `dependency-fixes`, local) updates pypdf to 7.2.0 and FastAPI to 0.169.0, which brings starlette 1.11.2: no known advisories left. Compared old and new side by side: same answers on 49 route checks, same PDF letters with better spacing on 4 papers, Sentry and background jobs work. Not run in Docker on Linux, and not deployed
+- Bug found, not fixed: `checkAnswer` in `components/FlashcardsScreen.js` sends no `Content-Type`, so React Native labels it text/plain and the server answers 422. The app then silently falls back to self-grading. Same with the old and new FastAPI; not checked on a phone. Fix: send `application/json`, as `ChatScreen.js` does
 - Git: this repo uses `maintenance.strategy=gc` and `gc.cruftPacks=false` (local settings), because the default cleanup failed on the exFAT drive
 
 ## The owner's 12 points, and where each stands

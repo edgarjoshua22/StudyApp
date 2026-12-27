@@ -9,3 +9,4 @@ One line per session, newest last. Format:
 2026-12-27 19:50 | auto (session end) | 0 file(s) not committed, last commit 8afd8ce | not checked | read the Auto resume point in _meta/HANDOFF.md
 2026-12-28 03:58 | Claude Code / Opus 5.6 | branch dependency-fixes pushed at 8afd8ce; setup done: test checks, stack.md, feature map, CI test steps | CI steps not run on GitHub, feature map not checked on a phone | pull request into main, then the 1.0.5 design
 2026-12-28 04:12 | Claude Code / Opus 5.6 | Python audit pointed at backend/requirements.txt, APK build scripts copied into scripts/, git cleanup fixed for exFAT | copied scripts not run as a full build, CI not run | owner decides on the pypdf and starlette updates
+2026-12-28 04:22 | Claude Code / Opus 5.6 | branch fix/python-security-updates: pypdf 7.2.0, FastAPI 0.169.0, 6 new server tests | not run in Docker, not deployed | fix the flashcard answer grading request, then the 1.0.5 design
