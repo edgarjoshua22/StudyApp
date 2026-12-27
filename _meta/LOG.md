@@ -11,3 +11,4 @@ One line per session, newest last. Format:
 2026-12-28 04:12 | Claude Code / Opus 5.6 | Python audit pointed at backend/requirements.txt, APK build scripts copied into scripts/, git cleanup fixed for exFAT | copied scripts not run as a full build, CI not run | owner decides on the pypdf and starlette updates
 2026-12-28 04:22 | Claude Code / Opus 5.6 | branch fix/python-security-updates: pypdf 7.2.0, FastAPI 0.169.0, 6 new server tests | not run in Docker, not deployed | fix the flashcard answer grading request, then the 1.0.5 design
 2026-12-28 04:30 | Claude Code / Opus 5.6 | branch fix/flashcard-grading: AI grading of typed answers, no repeated setup without internet; PC packages updated | not run on a phone | the 1.0.5 design
+2026-12-28 04:49 | Claude Code / Opus 5.6 | pull request 1: Semgrep command fixed for Windows, server container no longer runs as root, .env kept out of local images | not run on a phone, not deployed | owner merges, then the 1.0.5 design

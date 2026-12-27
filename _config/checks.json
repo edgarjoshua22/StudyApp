@@ -63,7 +63,7 @@
     },
     {
       "name": "semgrep",
-      "cmd": "pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error --metrics=off --disable-version-check --exclude \"tools/*.mjs\"",
+      "cmd": "pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error --metrics=off --disable-version-check --exclude=tools/*.mjs",
       "when": [".py", ".js", ".cjs", ".ts", ".tsx", ".jsx"],
       "needs": "pipx",
       "note": "OWASP Top 10 security rules from the Semgrep registry. tools/*.mjs are the kit's own scripts, so .mjs alone does not start it. Silence one finding only with // nosemgrep: <rule-id> and the reason. Same version in ci.yml."

@@ -7,6 +7,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# The server needs no root rights.
+RUN useradd --system app
+USER app
+
 EXPOSE 8000
 
 # Bind to a fixed 8000 to match Railway's manually-pinned target port. Workers

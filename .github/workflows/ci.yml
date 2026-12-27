@@ -51,7 +51,7 @@ jobs:
         run: pipx run pip-audit==2.10.1 .
       - name: Semgrep SAST (OWASP Top 10)
         if: hashFiles('**/*.py', '**/*.js', '**/*.cjs', '**/*.ts', '**/*.tsx', '**/*.jsx') != ''
-        run: pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error --metrics=off --disable-version-check --exclude "tools/*.mjs"
+        run: pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error --metrics=off --disable-version-check --exclude=tools/*.mjs
       # Same test commands as in _config/checks.json. The app tests use no npm packages, so no npm ci.
       - name: App tests
         run: npm test

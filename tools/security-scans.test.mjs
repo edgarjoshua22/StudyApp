@@ -20,7 +20,7 @@ const SCANS = {
   "npm-audit": { needs: "npm", has: ["tools/npm-audit.mjs"] },
   "pip-audit-requirements": { needs: "pipx", has: [/pip-audit==\d+\.\d+\.\d+ /, "-r backend/requirements.txt"] },
   "pip-audit-pyproject": { needs: "pipx", has: [/pip-audit==\d+\.\d+\.\d+ \.$/] },
-  semgrep: { needs: "pipx", has: [/semgrep==\d+\.\d+\.\d+ /, "--config p/owasp-top-ten", "--error", "--metrics=off"] },
+  semgrep: { needs: "pipx", has: [/semgrep==\d+\.\d+\.\d+ /, "--config p/owasp-top-ten", "--error", "--metrics=off", "--exclude=tools/*.mjs"] },
 };
 
 test("every scan is enabled, pinned, fails on findings, and CI runs the same command", () => {
@@ -33,6 +33,11 @@ test("every scan is enabled, pinned, fails on findings, and CI runs the same com
     for (const h of want.has) assert.ok(typeof h === "string" ? c.cmd.includes(h) : h.test(c.cmd), `${name} cmd has ${h}`);
     assert.ok(ci.includes(`run: ${c.cmd}`), `ci.yml runs exactly: ${c.cmd}`);
   }
+});
+
+// Windows expands a separate "tools/*.mjs" argument into file names, and semgrep then scanned only those.
+test("no scan passes a wildcard as its own argument", () => {
+  for (const c of checks.filter((c) => c.cmd.startsWith("pipx "))) assert.doesNotMatch(c.cmd, / ["']?[^\s=]*\*/, c.name);
 });
 
 test("CI scans the full git history for secrets with gitleaks pinned to a commit", () => {
