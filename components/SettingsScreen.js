@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIn
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { apiFetch, API_BASE } from '../lib/api';
+import { apiFetch } from '../lib/api';
 import { PRIVACY_POLICY_URL, DELETE_ACCOUNT_URL } from '../lib/legal';
 import { palette, space, type, fonts } from '../lib/theme';
 import { Paper } from './ui';
