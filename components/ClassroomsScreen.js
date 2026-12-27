@@ -222,12 +222,12 @@ export default function ClassroomsScreen({ navigation, session }) {
 
       <View style={styles.teaserRow}>
         <Card style={styles.teaser} onPress={dueCount > 0 ? () => navigation.navigate('Flashcards') : undefined}>
-          <IconTile name="albums-outline" size={36} />
+          <IconTile name="albums" size={36} />
           <Text style={styles.teaserTitle}>Review cards</Text>
           <Text style={styles.teaserSub}>{dueCount > 0 ? `${dueCount} due now` : 'Nothing due'}</Text>
         </Card>
         <Card style={styles.teaser} onPress={() => navigation.navigate('KnowledgeMap', { classroom: recent })}>
-          <IconTile name="git-network-outline" size={36} />
+          <IconTile name="git-network" size={36} />
           <Text style={styles.teaserTitle}>Knowledge map</Text>
           <Text style={styles.teaserSub}>What you know so far</Text>
         </Card>
