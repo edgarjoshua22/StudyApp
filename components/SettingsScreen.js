@@ -65,7 +65,7 @@ export default function SettingsScreen({ session, navigation }) {
         <Text style={styles.note}>
           Deleting your account removes everything right away. You can also ask for it on the web at {DELETE_ACCOUNT_URL}
         </Text>
-        <Text style={styles.version}>StudyApp v1.0.1</Text>
+        <Text style={styles.version}>StudyApp v1.0.2</Text>
       </ScrollView>
     </View>
   );
