@@ -8,3 +8,4 @@ One line per session, newest last. Format:
 2026-12-28 03:43 | Claude Code / Opus 5.6 | branch dependency-fixes: npm audit exceptions by advisory, run-checks no longer cuts off loud checks | CI, semgrep and the Python audit never run yet | design for 1.0.5 items 1, 4, 5, 10, 11, 12
 2026-12-27 19:50 | auto (session end) | 0 file(s) not committed, last commit 8afd8ce | not checked | read the Auto resume point in _meta/HANDOFF.md
 2026-12-28 03:58 | Claude Code / Opus 5.6 | branch dependency-fixes pushed at 8afd8ce; setup done: test checks, stack.md, feature map, CI test steps | CI steps not run on GitHub, feature map not checked on a phone | pull request into main, then the 1.0.5 design
+2026-12-28 04:12 | Claude Code / Opus 5.6 | Python audit pointed at backend/requirements.txt, APK build scripts copied into scripts/, git cleanup fixed for exFAT | copied scripts not run as a full build, CI not run | owner decides on the pypdf and starlette updates

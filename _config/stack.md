@@ -14,10 +14,12 @@
 
 Every step here is stop-and-ask.
 
-- Server: Render deploys from branch `render-hosting`, not `main`. A push did not start a deploy by itself: the last one was started by hand. Health check: `/health`
-- Android app: raise `version` and `versionCode` in `app.json`, then run the two build scripts, which are on the owner's machine and not in the repo:
-  1. `powershell -ExecutionPolicy Bypass -File D:\DevCache\tmp\build-studyapp.ps1` (release build, with the settings of the `preview` profile in `eas.json`)
-  2. `package-studyapp.sh <version>` in the same folder, run with Git Bash. APKs go to `D:\StudyApp-builds`
+- Server: Render deploys from branch `render-hosting`, not `main`. To release, merge `main` into `render-hosting`, only when the owner approves that deploy. A push did not start a deploy by itself: the last one was started by hand. Health check: `/health`
+- Android app: raise `version` and `versionCode` in `app.json`, then run the two build scripts. They hold paths of the owner's machine:
+  1. `powershell -ExecutionPolicy Bypass -File D:\StudyApp\scripts\build-studyapp.ps1` (release build, with the settings of the `preview` profile in `eas.json`)
+  2. `scripts/package-studyapp.sh <version>`, run with Git Bash (it uses `scripts/arm64.py`). APKs go to `D:\StudyApp-builds`
+- Emulator build: `scripts/build-emu.ps1` makes a debug APK for x86_64
+- App release: the owner shares the APKs directly for now. Google Play may come later; the APKs are signed with the debug key, so Play needs a release key first
 - Database: SQL files are in `backend/sql/`. No migration tool is set up in the repo
 
 ## Autonomy

@@ -19,7 +19,8 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - Over 1000 lines, allowed by a comment at the top of each: `backend/main.py`, `components/HandoutsList.js`, `components/LessonPath.js`. Splitting them is the owner's decision
 - `keep-awake.yml` was invalid YAML, so the Supabase ping could not run. Fixed on this branch; it only takes effect once on the default branch
 - Coding kit: `setup` is done. `app-tests` and `server-tests` are in `_config/checks.json` (so also in the pre-push hook) and in CI. Both were seen passing and failing on a broken test. The new CI steps have not run on GitHub yet
-- Coding kit, open: the Python dependency audit looks for `requirements.txt` in the root, while this project has `backend/requirements.txt`, so it is skipped here and in CI
+- Python audit now reads `backend/requirements.txt` in the checks and in CI, and fails: `pypdf` 5.5.0 has 68 known advisories (all fixed in 7.2.0), `starlette` 0.46.2, pulled in by FastAPI, has 7 (all fixed in 1.3.1). No package updated yet: the owner decides. Until then CI fails, and so does the pre-push hook when `pipx` is on PATH
+- Git: this repo uses `maintenance.strategy=gc` and `gc.cruftPacks=false` (local settings), because the default cleanup failed on the exFAT drive
 
 ## The owner's 12 points, and where each stands
 
@@ -58,7 +59,7 @@ One stored lesson per module: small teaching cards, each followed by an exercise
 ## Facts that save time
 
 - Render deploys from branch `render-hosting`, not `main`, and did not start by itself after a push: the deploy was started by hand. Push, deploy and live changes need the owner's OK each time.
-- Build scripts (outside the repo): `D:\DevCache\tmp\build-studyapp.ps1`, then `package-studyapp.sh <version>`. Set `SENTRY_DISABLE_AUTO_UPLOAD=true`. APKs go to `D:\StudyApp-builds`. Raise version and versionCode in `app.json` first.
+- Build scripts: `scripts/build-studyapp.ps1`, then `scripts/package-studyapp.sh <version>` (Git Bash). Set `SENTRY_DISABLE_AUTO_UPLOAD=true`. APKs go to `D:\StudyApp-builds`. Raise version and versionCode in `app.json` first.
 - `android/` is generated and git-ignored. No eas submit, no Expo sign-in.
 - The key in `eas.json` and `.github/workflows/keep-awake.yml` is Supabase's public (anon) key, meant to ship in the app. The coding kit's rule checker knows this and lets anon keys through; a service_role key is still blocked.
 - Older project notes: `D:\Obsidian\StudyApp`.
