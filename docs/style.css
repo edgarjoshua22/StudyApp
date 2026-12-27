@@ -1,0 +1,14 @@
+:root { --ink:#1D2433; --soft:#4E566B; --blue:#2347D9; --red:#D63A1F; --grid:#E7EDF9; }
+* { box-sizing: border-box; }
+body { margin:0; color:var(--ink); font:500 17px/1.65 Figtree, system-ui, sans-serif;
+  background:#fff; background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px; }
+main { max-width:680px; margin:0 auto; padding:48px 22px 80px; }
+nav { font:600 15px Figtree, sans-serif; margin-bottom:32px; }
+nav a { margin-right:18px; }
+h1 { font-weight:800; font-size:40px; line-height:1.1; letter-spacing:-1px; margin:0 0 8px; }
+h2 { font-weight:800; font-size:22px; margin:36px 0 8px; }
+a { color:var(--blue); text-underline-offset:3px; }
+a:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+em:first-of-type { color:var(--soft); }
+ol li, ul li { margin:4px 0; }

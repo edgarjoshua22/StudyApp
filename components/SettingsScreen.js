@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch, API_BASE } from '../lib/api';
-import { PRIVACY_POLICY_URL } from '../lib/legal';
+import { PRIVACY_POLICY_URL, DELETE_ACCOUNT_URL } from '../lib/legal';
 import { palette, space, type, fonts } from '../lib/theme';
 import { Paper } from './ui';
 
@@ -69,7 +69,7 @@ export default function SettingsScreen({ session, navigation }) {
         <Row icon="trash-outline" label="Delete account" danger onPress={confirmDelete} busy={busy === 'delete'} />
 
         <Text style={styles.note}>
-          Deleting your account removes everything right away. You can also ask for it on the web at {API_BASE}/delete-account
+          Deleting your account removes everything right away. You can also ask for it on the web at {DELETE_ACCOUNT_URL}
         </Text>
         <Text style={styles.version}>StudyApp v1.0.0</Text>
       </ScrollView>
