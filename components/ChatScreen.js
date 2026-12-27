@@ -220,7 +220,7 @@ export default function ChatScreen({ session, route }) {
                   : `Kit answers from your ${selected.name} handouts first, then from what it knows.`)
                 : 'Add a subject on Home first, then come back with questions.'}
             </Text>
-            {selected ? <KitNote style={{ marginTop: space.lg, transform: [{ rotate: '-3deg' }] }}>try: "explain the main idea simply"</KitNote> : null}
+            {selected ? <KitNote style={{ marginTop: space.lg, transform: [{ rotate: '-3deg' }] }}>try: “explain the main idea simply”</KitNote> : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -255,14 +255,14 @@ export default function ChatScreen({ session, route }) {
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {hasAnswer && !loading ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <View style={styles.chipRow}>
             {EXPLAIN.map((e) => (
               <TouchableOpacity key={e.style} style={styles.chip} onPress={() => send({ style: e.style, say: e.say })} activeOpacity={0.8}
                 accessibilityRole="button">
                 <Text style={styles.chipText}>{e.chip}</Text>
               </TouchableOpacity>
             ))}
-          </ScrollView>
+          </View>
         ) : null}
         {quota ? (
           <Text style={[styles.quota, quota.used >= quota.limit && styles.quotaOut]}>
@@ -344,11 +344,11 @@ const styles = StyleSheet.create({
   userText: { fontFamily: fonts.body, color: palette.white, fontSize: 16, lineHeight: 22 },
   aiText: { color: palette.ink, fontSize: 16, lineHeight: 23 },
   waitText: { fontFamily: fonts.hand, fontSize: 22, color: palette.primary },
-  sources: { marginTop: 10, paddingTop: 8, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed', gap: 3 },
+  sources: { marginTop: 10, paddingTop: 8, borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed', gap: 3 },
   sourcesLabel: { fontFamily: fonts.ui, fontSize: 13, color: palette.inkSoft, marginBottom: 2 },
   sourceLink: { fontFamily: fonts.ui, fontSize: 14, color: palette.primary, textDecorationLine: 'underline' },
 
-  chipRow: { paddingHorizontal: space.md, paddingTop: space.sm, gap: space.sm, flexDirection: 'row' },
+  chipRow: { paddingHorizontal: space.md, paddingTop: space.sm, gap: space.sm, flexDirection: 'row', flexWrap: 'wrap' },
   chip: { backgroundColor: palette.bg, borderRadius: radius.pill, borderWidth: 2, borderColor: palette.ink, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
   chipText: { fontFamily: fonts.ui, fontSize: 15, color: palette.ink },
 
@@ -356,13 +356,13 @@ const styles = StyleSheet.create({
   textInput: { flex: 1, backgroundColor: palette.bg, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.ink, paddingHorizontal: 16,
     paddingTop: 12, paddingBottom: 12, fontSize: 16, maxHeight: 120, color: palette.ink },
   sendButton: { width: 50, height: 50, borderRadius: 25, backgroundColor: palette.primary, justifyContent: 'center', alignItems: 'center' },
-  sendDisabled: { backgroundColor: '#9AA3B8' },
+  sendDisabled: { backgroundColor: palette.muted },
 
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
   sheet: { width: '100%', maxHeight: '60%', backgroundColor: palette.bg, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.ink, paddingVertical: space.sm },
   sheetTitle: { fontFamily: fonts.display, fontSize: 18, color: palette.ink, paddingHorizontal: 18, paddingVertical: 10 },
   option: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 18, minHeight: 56,
-    borderTopWidth: 1.5, borderTopColor: '#C9D3EA' },
+    borderTopWidth: 1.5, borderTopColor: palette.rule },
   optionName: { fontFamily: fonts.displayMedium, fontSize: 17, color: palette.ink },
   optionSem: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 2 },
   noClass: { padding: 20, textAlign: 'center', color: palette.inkSoft, fontSize: 15 },

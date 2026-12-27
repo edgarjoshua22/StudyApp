@@ -54,5 +54,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14, minHeight: 64 },
   rowLabel: { fontFamily: fonts.displayMedium, fontSize: 17, color: palette.ink },
   rowMeta: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 1 },
-  divider: { borderBottomWidth: 1.5, borderBottomColor: '#C9D3EA', borderStyle: 'dashed', marginLeft: 54 },
+  divider: { borderBottomWidth: 1.5, borderBottomColor: palette.rule, borderStyle: 'dashed', marginLeft: 54 },
 });

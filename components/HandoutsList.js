@@ -424,11 +424,11 @@ export default function HandoutsList({ classroomId }) {
             <SwipeableRow
               key={doc.id}
               leftActions={[
-                { label: 'Delete', icon: 'trash', color: '#ff4b4b', onPress: () => deleteHandout(doc) },
-                { label: 'Update', icon: 'cloud-upload', color: '#1cb0f6', onPress: () => newVersion(doc) },
+                { label: 'Delete', icon: 'trash', color: palette.red, onPress: () => deleteHandout(doc) },
+                { label: 'Update', icon: 'cloud-upload', color: palette.primary, onPress: () => newVersion(doc) },
               ]}
               rightActions={[
-                { label: 'Notes', icon: 'create', color: '#ce82ff', onPress: () => openNotes(doc) },
+                { label: 'Notes', icon: 'create', color: palette.purple, onPress: () => openNotes(doc) },
               ]}
               onPressRow={() => openRename(doc)}
             >
@@ -516,7 +516,7 @@ export default function HandoutsList({ classroomId }) {
                     disabled={index === 0}
                     activeOpacity={0.7}
                   >
-                    <Ionicons name="chevron-up" size={20} color={index === 0 ? '#ddd' : '#1cb0f6'} />
+                    <Ionicons name="chevron-up" size={20} color={index === 0 ? palette.lockedNode : palette.primary} />
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.arrowBtn, index === orderList.length - 1 && styles.arrowDisabled]}
@@ -524,7 +524,7 @@ export default function HandoutsList({ classroomId }) {
                     disabled={index === orderList.length - 1}
                     activeOpacity={0.7}
                   >
-                    <Ionicons name="chevron-down" size={20} color={index === orderList.length - 1 ? '#ddd' : '#1cb0f6'} />
+                    <Ionicons name="chevron-down" size={20} color={index === orderList.length - 1 ? palette.lockedNode : palette.primary} />
                   </TouchableOpacity>
                 </View>
               ))}
@@ -595,9 +595,9 @@ export default function HandoutsList({ classroomId }) {
 }
 
 function StatusBadge({ status }) {
-  if (status === 'ready') return <Text style={[styles.badge, { color: '#58a700' }]}>● Ready</Text>;
-  if (status === 'error') return <Text style={[styles.badge, { color: '#ff4b4b' }]}>● Error</Text>;
-  return <Text style={[styles.badge, { color: '#999' }]}>● Processing…</Text>;
+  if (status === 'ready') return <Text style={[styles.badge, { color: palette.green }]}>● Ready</Text>;
+  if (status === 'error') return <Text style={[styles.badge, { color: palette.red }]}>● Error</Text>;
+  return <Text style={[styles.badge, { color: palette.hint }]}>● Processing…</Text>;
 }
 
 function SwipeableRow({ leftActions = [], rightActions = [], onPressRow, children }) {
@@ -678,14 +678,14 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: palette.line },
   addingMsg: { fontSize: 13, color: palette.blue, marginBottom: 10, fontWeight: '600' },
   empty: { fontSize: 14, color: palette.inkSoft, textAlign: 'center', paddingVertical: 16, lineHeight: 20 },
-  swipeHint: { fontSize: 11, color: palette.hint, marginBottom: 8, textAlign: 'center' },
+  swipeHint: { fontSize: 13, color: palette.hint, marginBottom: 8, textAlign: 'center' },
 
   swipeWrap: { borderRadius: 16, overflow: 'hidden', marginBottom: 10, backgroundColor: palette.bg },
   swipeContent: { backgroundColor: palette.bg },
   actionsLeft: { position: 'absolute', left: 0, top: 0, bottom: 0, flexDirection: 'row' },
   actionsRight: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
   action: { justifyContent: 'center', alignItems: 'center', gap: 3 },
-  actionText: { color: palette.white, fontSize: 11, fontWeight: 'bold' },
+  actionText: { color: palette.white, fontSize: 13, fontWeight: 'bold' },
 
   docCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.bg,
     borderRadius: 16, padding: 14, borderWidth: 2, borderColor: palette.line },
@@ -693,8 +693,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center', marginRight: 14 },
   docName: { fontSize: 16, fontWeight: 'bold', color: palette.ink },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  badge: { fontSize: 12, fontWeight: '600' },
-  notesTag: { fontSize: 12, color: palette.purple, fontWeight: '600' },
+  badge: { fontSize: 13, fontWeight: '600' },
+  notesTag: { fontSize: 13, color: palette.purple, fontWeight: '600' },
 
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 28 },
   dialog: { backgroundColor: palette.bg, borderRadius: 20, padding: 22 },
@@ -727,12 +727,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center', marginLeft: 6 },
   arrowDisabled: { borderColor: palette.lineSoft },
 
-  planTag: { fontSize: 12, color: palette.blue, fontWeight: '700', marginBottom: 10 },
+  planTag: { fontSize: 13, color: palette.blue, fontWeight: '700', marginBottom: 10 },
   planCard: { backgroundColor: palette.blueSoft, borderWidth: 2, borderColor: palette.blueDark, borderRadius: 12, padding: 12, marginBottom: 14 },
   planCardName: { fontSize: 15, fontWeight: 'bold', color: palette.ink },
-  planCardMeta: { fontSize: 12, color: palette.inkSoft, marginTop: 4 },
+  planCardMeta: { fontSize: 13, color: palette.inkSoft, marginTop: 4 },
   fieldLabel: { fontSize: 14, fontWeight: 'bold', color: palette.ink, marginTop: 4 },
-  fieldHint: { fontSize: 12, color: palette.inkSoft, marginBottom: 8 },
+  fieldHint: { fontSize: 13, color: palette.inkSoft, marginBottom: 8 },
   thresholdInput: { borderWidth: 2, borderColor: palette.line, borderRadius: 12, paddingHorizontal: 14,
     paddingVertical: 10, fontSize: 16, color: palette.ink },
   planSecondary: { paddingVertical: 13, alignItems: 'center', marginTop: 4 },

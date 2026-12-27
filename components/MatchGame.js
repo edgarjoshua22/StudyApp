@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
   topbar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, gap: space.sm },
   backBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
   topTitle: { flex: 1, fontSize: 17, fontWeight: '800', color: palette.ink },
-  counter: { fontSize: 14, fontWeight: '800', color: palette.inkSoft, textAlign: 'right' },
+  counter: { fontSize: 14, fontWeight: '800', color: palette.inkSoft, textAlign: 'right', fontVariant: ['tabular-nums'] },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: space.lg, gap: space.md },
   tile: {

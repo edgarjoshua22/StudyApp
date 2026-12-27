@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   heroTitle: { ...type.hero },
   heroSub: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary, marginTop: 4 },
 
-  card: { paddingVertical: 20, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
+  card: { paddingVertical: 20, borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed' },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 6 },
   cardTag: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
   timerPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },

@@ -113,7 +113,7 @@ export default function UploadHandout({ classroomId }) {
 const styles = StyleSheet.create({
   container: { marginVertical: 16 },
   button: {
-    backgroundColor: '#1cb0f6',
+    backgroundColor: palette.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -122,8 +122,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   buttonDisabled: { opacity: 0.7 },
-  buttonText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  buttonText: { color: palette.white, fontWeight: 'bold', fontSize: 16 },
   message: { marginTop: 12, textAlign: 'center', color: palette.inkSoft },
-  errorText: { color: '#ff4b4b' },
+  errorText: { color: palette.red },
   doneText: { color: palette.green, fontWeight: '600' },
 });

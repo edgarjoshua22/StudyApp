@@ -46,7 +46,7 @@ export function FadeIn({ children, delay = 0, style }) {
     Animated.timing(v, { toValue: 1, duration: 420, delay: reduced ? 0 : delay, easing: EASE, useNativeDriver: true }).start();
   }, []);
   const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [reduced ? 0 : 10, 0] });
-  return <Animated.View style={[style, { opacity: v, transform: [{ translateY }] }]}>{children}</Animated.View>;
+  return <Animated.View needsOffscreenAlphaCompositing style={[style, { opacity: v, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
 // A progress bar whose fill glides to its value.
@@ -69,14 +69,15 @@ export function Highlight({ children, progress = 1, color, delay = 200, thick = 
   const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(reduced ? progress : 0)).current;
   useEffect(() => {
-    Animated.timing(v, { toValue: Math.max(0, Math.min(1, progress)), duration: reduced ? 0 : 520, delay, easing: EASE, useNativeDriver: false }).start();
+    Animated.timing(v, { toValue: Math.max(0, Math.min(1, progress)), duration: reduced ? 0 : 520, delay, easing: EASE, useNativeDriver: true }).start();
   }, [progress, reduced]);
-  const width = v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '104%'] });
+  // The stroke runs a little past both ends of the words, like a real highlighter.
   return (
     <View style={[{ alignSelf: 'flex-start' }, style]}>
       <Animated.View pointerEvents="none" style={{
-        position: 'absolute', left: -4, bottom: thick ? '-6%' : '8%', height: thick ? '112%' : '46%', width,
-        backgroundColor: color, borderRadius: thick ? 5 : 3, transform: [{ rotate: '-1deg' }],
+        position: 'absolute', left: -7, right: -7, bottom: thick ? '-6%' : '8%', height: thick ? '112%' : '46%',
+        backgroundColor: color, borderRadius: thick ? 5 : 3, transformOrigin: 'left center',
+        transform: [{ scaleX: v }, { rotate: '-1deg' }],
       }} />
       {children}
     </View>

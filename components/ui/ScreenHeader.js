@@ -23,8 +23,8 @@ export default function ScreenHeader({ title, onBack, right, safeTop = true }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 8 },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 8, paddingBottom: 8 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, fontFamily: fonts.display, fontSize: 19, lineHeight: 24, color: palette.ink, textAlign: 'center' },
+  title: { flex: 1, fontFamily: fonts.display, fontSize: 19, lineHeight: 24, color: palette.ink },
   right: { minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
 });

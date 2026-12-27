@@ -2,7 +2,7 @@
 // way the student asks ("simpler", "like gossip"). Students can type or say
 // their own way, and their own ways are kept as buttons for next time.
 import React, { useEffect, useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, TextInput } from './ui/AppText';
@@ -78,18 +78,18 @@ export default function ListenPanel({ lesson, plainText }) {
       </View>
 
       <Text style={styles.label}>How should Kit explain it?</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <View style={styles.chips}>
         {ways.map((w) => (
           <TouchableOpacity key={w} style={[styles.chip, style === w && styles.chipOn]} onPress={() => play(w)}
             accessibilityRole="button" accessibilityState={style === w ? { selected: true } : {}}>
             <Text style={[styles.chipText, style === w && styles.chipTextOn]}>{w}</Text>
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </View>
 
       <View style={styles.askRow}>
         <TextInput style={styles.input} value={voice.listening ? voice.heard : custom} onChangeText={setCustom}
-          placeholder='Your way, e.g. "like a basketball game"' placeholderTextColor={palette.hint}
+          placeholder="Your way, e.g. “like a basketball game”" placeholderTextColor={palette.hint}
           returnKeyType="go" onSubmitEditing={() => custom.trim() && play(custom.trim())} maxLength={120}
           accessibilityLabel="Your own way to explain it" />
         <TouchableOpacity style={[styles.mic, voice.listening && styles.micOn]} onPress={voice.listening ? voice.stop : voice.start}
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   speed: { minWidth: 52, minHeight: 36, borderRadius: radius.pill, borderWidth: 2, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
   speedText: { fontFamily: fonts.displayMedium, fontSize: 14, color: palette.ink },
   label: { fontFamily: fonts.hand, fontSize: 22, color: palette.redPen, marginTop: space.md },
-  chips: { gap: space.sm, paddingVertical: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingVertical: space.sm },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 2, borderColor: palette.ink, justifyContent: 'center', backgroundColor: palette.bg },
   chipOn: { backgroundColor: palette.primary, borderColor: palette.primaryDark },
   chipText: { fontFamily: fonts.ui, fontSize: 15, color: palette.ink },

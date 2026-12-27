@@ -664,7 +664,7 @@ function ToolRow({ icon, title, meta, onPress, busy, last }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
 
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: space.md, marginBottom: space.md },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md, marginBottom: space.md },
   metaText: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft },
   examTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   examTagText: { fontFamily: fonts.hand, fontSize: 22, color: palette.redPen },
@@ -674,7 +674,7 @@ const styles = StyleSheet.create({
   groupLabel: { fontFamily: fonts.hand, fontSize: 26, color: palette.primary, marginBottom: space.xs },
   list: { ...shadow.card, borderRadius: radius.lg, paddingHorizontal: space.lg, marginBottom: space.xl },
   toolRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14, minHeight: 64 },
-  toolDivider: { borderBottomWidth: 1.5, borderBottomColor: '#C9D3EA', borderStyle: 'dashed' },
+  toolDivider: { borderBottomWidth: 1.5, borderBottomColor: palette.rule, borderStyle: 'dashed' },
   toolTitle: { fontFamily: fonts.displayMedium, fontSize: 17, color: palette.ink },
   toolMeta: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.inkSoft, marginTop: 1 },
 
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: space.sm,
     borderRadius: radius.lg, padding: space.md, ...shadow.card,
   },
-  manageSub: { fontSize: 12, color: palette.inkSoft, marginTop: 2, fontWeight: '600' },
+  manageSub: { fontSize: 13, color: palette.inkSoft, marginTop: 2, fontWeight: '600' },
   manageBody: { marginTop: space.lg },
 
   // Sections
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
   rowCard: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: space.md, marginBottom: space.md, ...shadow.card },
   rowIcon: { width: 44, height: 44, borderRadius: radius.md, justifyContent: 'center', alignItems: 'center', marginRight: space.md },
   rowTitle: { fontSize: 16, fontWeight: '800', color: palette.ink },
-  rowMeta: { fontSize: 12, color: palette.inkSoft, marginTop: 3, fontWeight: '600' },
+  rowMeta: { fontSize: 13, color: palette.inkSoft, marginTop: 3, fontWeight: '600' },
 
   generateBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.sm, paddingVertical: 16, marginBottom: space.md, minHeight: 56 },
   generateBtnText: { color: palette.white, fontSize: 15, fontWeight: '800' },
@@ -728,14 +728,14 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: 20, fontWeight: '800', color: palette.ink, marginBottom: space.lg },
 
   fieldLabel: { fontSize: 14, fontWeight: '800', color: palette.ink, marginTop: space.sm },
-  fieldHint: { fontSize: 12, color: palette.inkSoft, marginBottom: space.sm },
+  fieldHint: { fontSize: 13, color: palette.inkSoft, marginBottom: space.sm },
 
   nameInput: { borderWidth: 2, borderColor: palette.line, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: palette.ink, marginTop: 6 },
   dateBtn: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: palette.line, borderRadius: radius.md, paddingHorizontal: 14, marginTop: 6 },
   dateBtnMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 13 },
   dateBtnText: { fontSize: 15, color: palette.ink, fontWeight: '600' },
   clearDate: { color: palette.red, fontWeight: '800', fontSize: 13, paddingLeft: 10 },
-  coverNote: { fontSize: 11, color: palette.orangeDark, fontWeight: '700', marginLeft: 6, maxWidth: 110 },
+  coverNote: { fontSize: 13, color: palette.orangeDark, fontWeight: '700', marginLeft: 6, maxWidth: 110 },
   examConfirm: { paddingVertical: 16, alignItems: 'center', marginTop: space.lg },
   deleteExamBtn: { paddingVertical: 14, alignItems: 'center', marginTop: 2 },
   deleteExamText: { color: palette.red, fontWeight: '800', fontSize: 14 },

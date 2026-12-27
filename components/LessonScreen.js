@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     width: 24, height: 24, borderRadius: 12, backgroundColor: palette.primarySoft,
     alignItems: 'center', justifyContent: 'center', marginRight: space.md, marginTop: 1,
   },
-  kpDotText: { color: palette.primaryDark, fontWeight: '800', fontSize: 12 },
+  kpDotText: { color: palette.primaryDark, fontWeight: '800', fontSize: 13 },
   kpText: { ...type.body, flex: 1, lineHeight: 22 },
   srcHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   srcHeader: { ...type.label },

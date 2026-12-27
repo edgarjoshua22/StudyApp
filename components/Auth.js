@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   googleText: { color: palette.ink, fontSize: 17, fontFamily: fonts.displayMedium },
 
   dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 20, gap: 12 },
-  divider: { flex: 1, height: 1.5, backgroundColor: '#C9D3EA' },
+  divider: { flex: 1, height: 1.5, backgroundColor: palette.rule },
   dividerText: { color: palette.inkSoft, fontSize: 14, fontFamily: fonts.body },
 
   input: { borderWidth: 2, borderColor: palette.ink, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, marginBottom: 12,

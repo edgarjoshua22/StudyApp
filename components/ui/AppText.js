@@ -1,9 +1,9 @@
 // Text and TextInput that always use the app's typeface (Figtree).
 // Older screens style text with fontWeight only, which falls back to the
 // phone's system font; this maps each weight to the matching Figtree face.
-import React, { createContext, forwardRef, useContext } from 'react';
+import React, { createContext, forwardRef, useContext, useState } from 'react';
 import { Text as RNText, TextInput as RNTextInput, StyleSheet } from 'react-native';
-import { fonts } from '../../lib/theme';
+import { fonts, palette } from '../../lib/theme';
 
 const FACE = {
   normal: fonts.body, 100: fonts.body, 200: fonts.body, 300: fonts.body, 400: fonts.body, 500: fonts.body,
@@ -30,6 +30,14 @@ export const Text = forwardRef(function Text(props, ref) {
   );
 });
 
+// Text boxes show where you're typing: the outline turns ballpen blue and thickens.
 export const TextInput = forwardRef(function TextInput(props, ref) {
-  return <RNTextInput ref={ref} {...props} style={withFace(props.style, false)} />;
+  const [focused, setFocused] = useState(false);
+  const ring = focused ? { borderColor: palette.primary, borderWidth: 3 } : null;
+  return (
+    <RNTextInput ref={ref} selectionColor={palette.primary} cursorColor={palette.primary} {...props}
+      onFocus={(e) => { setFocused(true); props.onFocus?.(e); }}
+      onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
+      style={[withFace(props.style, false), ring]} />
+  );
 });

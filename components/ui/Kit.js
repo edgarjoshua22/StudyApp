@@ -43,7 +43,7 @@ export function KitStroll({ size = 110, mood = 'idle', tilt = -6, delay = 250, o
   const rotate = Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [tilt - 14, tilt] }), wob.interpolate({ inputRange: [-1, 1], outputRange: [-5, 5] }))
     .interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] });
   return (
-    <Animated.View style={[style, { opacity: v, transform: [{ scale }, { rotate }] }]}>
+    <Animated.View needsOffscreenAlphaCompositing style={[style, { opacity: v, transform: [{ scale }, { rotate }] }]}>
       <Fox size={size} mood={beat} onPress={onPress} />
     </Animated.View>
   );
@@ -77,7 +77,7 @@ export function KitPeek({ event, size = 132 }) {
   const mood = shown.kind === 'right' ? 'cheer' : shown.kind === 'wrong' ? 'sad' : 'idle';
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={{
+      <Animated.View needsOffscreenAlphaCompositing style={{
         position: 'absolute', top: shown.kind === 'curious' ? '12%' : '66%', [left ? 'left' : 'right']: 0,
         alignItems: left ? 'flex-end' : 'flex-start', transform: [{ translateX }, { rotate }],
       }}>

@@ -11,14 +11,17 @@ export default function GradientButton({
   style, textStyle, icon, r = 14, height = 56, ...rest
 }) {
   const color = disabled ? palette.lockedNode : (Array.isArray(grad) ? grad[0] : g(grad)[0]);
+  // The stamped shadow is a darker shade of the button, never plain grey.
+  const darkKey = Object.keys(palette).find((k) => palette[k] === color && palette[k + 'Dark']);
+  const shade = darkKey ? palette[darkKey + 'Dark'] : palette.ink;
   return (
     <PressScale onPress={onPress} disabled={disabled || loading} style={[styles.wrap, style]} accessibilityLabel={rest.accessibilityLabel || title}>
-      {!disabled ? <View style={[styles.ink, { borderRadius: r }]} /> : null}
+      {!disabled ? <View style={[styles.ink, { borderRadius: r, backgroundColor: shade }]} /> : null}
       <View style={[styles.btn, { backgroundColor: color, borderRadius: r, minHeight: height }]}>
         {loading ? <ActivityIndicator color={palette.white} /> : (
           <View style={styles.row}>
             {icon}
-            {title ? <Text style={[styles.text, disabled && { color: palette.lockedText }, textStyle]}>{title}</Text> : children}
+            {title ? <Text style={[styles.text, disabled && { color: palette.lockedText }, textStyle]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{title}</Text> : children}
           </View>
         )}
       </View>

@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   statLabel: { ...type.caption },
   pct: { ...type.label, color: palette.inkSoft },
   conceptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, paddingHorizontal: space.sm },
-  conceptDivider: { borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
+  conceptDivider: { borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed' },
   conceptDot: { width: 10, height: 10, borderRadius: 5, marginRight: space.sm },
   conceptLabel: { ...type.body, flex: 1 },
   conceptPct: { ...type.label },

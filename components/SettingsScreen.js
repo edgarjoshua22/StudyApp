@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   title: { ...type.hero },
   email: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary, marginTop: space.sm, marginBottom: space.xl },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56,
-    borderBottomWidth: 1.5, borderBottomColor: '#C9D3EA', borderStyle: 'dashed' },
+    borderBottomWidth: 1.5, borderBottomColor: palette.rule, borderStyle: 'dashed' },
   rowText: { flex: 1, fontFamily: fonts.body, fontSize: 17 },
   note: { fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginTop: space.xl },
   version: { color: palette.hint, fontSize: 13, marginTop: space.lg },

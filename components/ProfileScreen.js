@@ -180,27 +180,27 @@ export default function ProfileScreen({ session, navigation }) {
       <Text style={styles.brainLabel}>Your concept map</Text>
 
       {/* Scope chips */}
-      <View style={{ height: 44 }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+      <View>
+        <View style={styles.chipRow}>
           <Chip label="Everything" active={scope === 'all'} onPress={() => setScope('all')} dot={palette.ink} />
           {classrooms.map((c) => (
             <Chip key={c.id} label={c.name} active={scope === c.id}
               onPress={() => setScope(c.id)} dot={colorByClassroom[c.id]} />
           ))}
-        </ScrollView>
+        </View>
       </View>
 
       {/* Handout legend: in a classroom view, each handout is its own color */}
       {scope !== 'all' && documents.some((d) => d.classroom_id === scope) && (
-        <View style={{ height: 34 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.legendRow}>
+        <View>
+          <View style={styles.legendRow}>
             {documents.filter((d) => d.classroom_id === scope).map((d, i) => (
               <View key={d.id} style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: COLORS[i % COLORS.length] }]} />
                 <Text style={styles.legendText} numberOfLines={1}>{d.file_name}</Text>
               </View>
             ))}
-          </ScrollView>
+          </View>
         </View>
       )}
       <View style={styles.graphWrap}>
@@ -303,7 +303,7 @@ function buildHtml(graphNodes, graphEdges) {
   const edgesJson = JSON.stringify(graphEdges).replace(/</g, '\\u003c');
   return `<!doctype html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>html,body{margin:0;padding:0;overflow:hidden;background:#131f24;}canvas{display:block;touch-action:none;}</style>
+<style>html,body{margin:0;padding:0;overflow:hidden;background:${palette.bg};}canvas{display:block;touch-action:none;}</style>
 </head><body><canvas id="c"></canvas><script>
 const NODES = ${nodesJson};
 const EDGES = ${edgesJson};
@@ -339,10 +339,10 @@ alpha=0.05;
 function draw(){
   ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
   edges.forEach(e=>{const a=byId[e.source],b=byId[e.target];ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-    if(e.kind==='shared'){ctx.strokeStyle='#ce82ff';ctx.lineWidth=2;ctx.setLineDash([5,4]);}else{ctx.strokeStyle='#3a4a53';ctx.lineWidth=1.5;ctx.setLineDash([]);}ctx.stroke();});
+    if(e.kind==='shared'){ctx.strokeStyle='${palette.purple}';ctx.lineWidth=2;ctx.setLineDash([5,4]);}else{ctx.strokeStyle='${palette.inkSoft}';ctx.lineWidth=1.5;ctx.setLineDash([]);}ctx.stroke();});
   ctx.setLineDash([]);
-  nodes.forEach(n=>{ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,6.2832);ctx.fillStyle=n.color||'#58cc02';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#131f24';ctx.stroke();
-    ctx.fillStyle='#f4f8fb';ctx.font='600 11px -apple-system,Roboto,Helvetica,sans-serif';ctx.textAlign='center';ctx.fillText(n.label,n.x,n.y+n.r+13);});
+  nodes.forEach(n=>{ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,6.2832);ctx.fillStyle=n.color||'${palette.green}';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='${palette.ink}';ctx.stroke();
+    ctx.fillStyle='${palette.ink}';ctx.font='600 13px -apple-system,Roboto,Helvetica,sans-serif';ctx.textAlign='center';ctx.fillText(n.label,n.x,n.y+n.r+13);});
   ctx.restore();
 }
 function loop(){step();if(alpha>0.02)alpha*=0.995;draw();requestAnimationFrame(loop);}loop();
@@ -378,32 +378,32 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', alignItems: 'stretch', gap: space.md, marginBottom: space.lg },
   ringCard: { backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.md, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   ringValue: { fontSize: 19, fontWeight: '800', color: palette.ink, lineHeight: 21 },
-  ringGoal: { fontSize: 11, color: palette.inkSoft, fontWeight: '700' },
-  ringCaption: { fontSize: 11, color: palette.inkSoft, fontWeight: '700', marginTop: 6 },
+  ringGoal: { fontSize: 13, color: palette.inkSoft, fontWeight: '700' },
+  ringCaption: { fontSize: 13, color: palette.inkSoft, fontWeight: '700', marginTop: 6 },
   statTiles: { flex: 1, flexDirection: 'row', gap: space.sm },
   statTile: { flex: 1, borderRadius: radius.lg, paddingVertical: space.md, alignItems: 'center', justifyContent: 'center', ...shadow.card },
-  statNum: { fontSize: 17, fontWeight: '800', color: palette.ink },
-  statLabel: { fontSize: 12, marginTop: 2, fontWeight: '600', color: palette.inkSoft, textAlign: 'center' },
+  statNum: { fontSize: 17, fontWeight: '800', color: palette.ink, fontVariant: ['tabular-nums'] },
+  statLabel: { fontSize: 13, marginTop: 2, fontWeight: '600', color: palette.inkSoft, textAlign: 'center' },
 
   brainLabel: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary, marginBottom: space.xs, marginLeft: 2 },
 
-  chipRow: { gap: space.sm, paddingRight: space.sm, alignItems: 'center' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9,
     borderRadius: radius.pill, borderWidth: 2, borderColor: palette.line, backgroundColor: palette.bg },
   chipActive: { borderColor: palette.ink, backgroundColor: palette.primarySoft },
   chipDot: { width: 10, height: 10, borderRadius: 5 },
-  chipText: { fontSize: 14, fontWeight: '700', color: palette.inkSoft, maxWidth: 140 },
+  chipText: { fontSize: 14, fontWeight: '700', color: palette.inkSoft },
   chipTextActive: { color: palette.ink },
 
-  legendRow: { gap: 14, paddingHorizontal: 4, alignItems: 'center' },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: 4, paddingTop: 6, alignItems: 'center' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 9, height: 9, borderRadius: 5 },
-  legendText: { fontSize: 12, color: palette.inkSoft, maxWidth: 140 },
+  legendText: { fontSize: 13, color: palette.inkSoft, maxWidth: 140 },
 
   graphWrap: { flex: 1, marginTop: 10, borderRadius: radius.lg, overflow: 'hidden', ...shadow.card },
   web: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
-  hint: { position: 'absolute', bottom: 8, alignSelf: 'center', fontSize: 11, color: palette.hint },
+  hint: { position: 'absolute', bottom: 8, alignSelf: 'center', fontSize: 13, color: palette.hint },
 
   emptyEmoji: { fontSize: 56, marginBottom: space.md },
   emptyTitle: { fontSize: 19, fontWeight: '800', color: palette.ink },

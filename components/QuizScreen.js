@@ -248,8 +248,8 @@ export default function QuizScreen({ route, navigation }) {
   }
   function onSaid(said) {
     const i = matchChoice(said, q.choices);
-    if (i < 0) { setVoiceMsg(`Heard "${said}". Say the answer or its letter, like "B".`); return; }
-    setVoiceMsg(`Heard "${said}"`);
+    if (i < 0) { setVoiceMsg(`Heard “${said}”. Say the answer or its letter, like “B”.`); return; }
+    setVoiceMsg(`Heard “${said}”`);
     setSelected(i);
     setTimeout(() => check(i), 450);
   }
@@ -318,7 +318,7 @@ export default function QuizScreen({ route, navigation }) {
 
       <View style={styles.footer}>
         {voice.listening || voiceMsg ? (
-          <Text style={styles.voiceMsg}>{voice.listening ? (voice.heard ? `"${voice.heard}"` : 'Listening… say your answer') : voiceMsg}</Text>
+          <Text style={styles.voiceMsg}>{voice.listening ? (voice.heard ? `“${voice.heard}”` : 'Listening… say your answer') : voiceMsg}</Text>
         ) : null}
         <View style={styles.footerRow}>
           {!checked ? (
@@ -380,10 +380,10 @@ const styles = StyleSheet.create({
   resultTitle: { fontFamily: fonts.hand, fontSize: 40, color: palette.primary, marginBottom: space.md, transform: [{ rotate: '-3deg' }] },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
   scoreCard: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: space.md, marginBottom: space.lg },
-  resultScore: { fontFamily: fonts.display, fontSize: 76, letterSpacing: -2, color: palette.ink },
+  resultScore: { fontFamily: fonts.display, fontSize: 76, letterSpacing: -2, color: palette.ink, fontVariant: ['tabular-nums'] },
   resultBar: { width: '70%', marginTop: space.md },
   resultPct: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft, marginTop: space.sm },
-  xpCard: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 18, paddingHorizontal: 24, marginBottom: space.xl, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
+  xpCard: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 18, paddingHorizontal: 24, marginBottom: space.xl, borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed' },
   xpEarned: { fontFamily: fonts.display, fontSize: 32, color: palette.primary },
   streakLine: { fontFamily: fonts.body, fontSize: 15, color: palette.ink },
   goalDone: { fontFamily: fonts.ui, fontSize: 14, color: palette.primaryDark, marginTop: 6 },

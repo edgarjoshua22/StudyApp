@@ -230,6 +230,10 @@ export default function ClassroomsScreen({ navigation, session }) {
             </PressScale>
           </View>
 
+          {streak > 0 && todayXp === 0 ? (
+            <Text style={styles.urgent}>Study one lesson today to keep your {streak}-day streak.</Text>
+          ) : null}
+
           {/* One headline: the nearest exam, circled in red pen. */}
           {nextExam ? (
             <FadeIn style={styles.heroBlock}>
@@ -401,6 +405,7 @@ const styles = StyleSheet.create({
 
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: space.sm },
   hello: { fontFamily: fonts.display, fontSize: 20, color: palette.ink, flex: 1 },
+  urgent: { fontFamily: fonts.ui, fontSize: 15, color: palette.redPen, marginTop: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingLeft: space.md },
   chipText: { fontFamily: fonts.ui, fontSize: 16, color: palette.ink },
 
@@ -415,8 +420,8 @@ const styles = StyleSheet.create({
   cardKit: { marginTop: -28, marginRight: -10 },
   cardSubject: { fontFamily: fonts.display, fontSize: 24, lineHeight: 29, color: palette.ink, marginTop: 2 },
   cardMeta: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft, marginTop: 4, marginBottom: space.sm },
-  step: { flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: '#9AA3B8', marginTop: 5 },
+  step: { flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed' },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: palette.muted, marginTop: 5 },
   dotNow: { borderColor: palette.primary, backgroundColor: palette.primary },
   stepTitle: { fontFamily: fonts.body, fontSize: 17, lineHeight: 23, color: palette.inkSoft },
   stepTitleNow: { fontFamily: fonts.displayMedium, color: palette.ink },
@@ -436,7 +441,7 @@ const styles = StyleSheet.create({
 
   list: { marginTop: space.sm },
   li: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 54,
-    borderBottomWidth: 1.5, borderBottomColor: '#C9D3EA', borderStyle: 'dashed' },
+    borderBottomWidth: 1.5, borderBottomColor: palette.rule, borderStyle: 'dashed' },
   box: { width: 26, height: 26, borderRadius: 6, borderWidth: 2.5, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
   boxDone: { borderColor: palette.primary },
   liText: { flex: 1, fontFamily: fonts.body, fontSize: 18, color: palette.ink },
@@ -451,7 +456,7 @@ const styles = StyleSheet.create({
   tabText: { fontFamily: fonts.display, fontSize: 15, color: palette.ink },
 
   shortcuts: { marginTop: space.xl },
-  line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, borderBottomWidth: 1.5, borderBottomColor: '#C9D3EA', borderStyle: 'dashed' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, borderBottomWidth: 1.5, borderBottomColor: palette.rule, borderStyle: 'dashed' },
   lineTitle: { flex: 1, fontFamily: fonts.body, fontSize: 17, color: palette.ink },
   lineMeta: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft },
   lineMetaOn: { fontFamily: fonts.hand, fontSize: 22, color: palette.redPen },

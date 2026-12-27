@@ -721,7 +721,7 @@ const styles = StyleSheet.create({
 
   // Chapter: a heading on the page, not a box
   section: { marginTop: 36 },
-  chap: { marginHorizontal: 20, paddingTop: 20, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
+  chap: { marginHorizontal: 20, paddingTop: 20, borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed' },
   chapTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chapBadge: { width: 34, height: 34, borderRadius: 17, borderWidth: 2.5, borderColor: palette.redPen, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
   chapBadgeText: { color: palette.redPen, fontFamily: fonts.hand, fontSize: 24, lineHeight: 28 },
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
   stop: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   stopNow: { backgroundColor: palette.primary, borderWidth: 2.5, borderColor: palette.ink },
   stopDone: { backgroundColor: palette.bg, borderWidth: 2.5, borderColor: palette.primary },
-  stopLocked: { backgroundColor: palette.bg, borderWidth: 2, borderColor: '#B9C2D6', borderStyle: 'dashed' },
+  stopLocked: { backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.rule, borderStyle: 'dashed' },
   stopLabel: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 8, maxWidth: 160, textAlign: 'center' },
   stopLabelNow: { fontFamily: fonts.displayMedium, fontSize: 17, lineHeight: 22, color: palette.ink, maxWidth: 260 },
   stopLabelLocked: { color: palette.lockedText },
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
   examWrap: { marginTop: 24, marginBottom: 4, paddingHorizontal: 20 },
   examTile: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 12, padding: 16,
     borderWidth: 2, borderColor: palette.redPen, backgroundColor: palette.bg },
-  examTileLocked: { borderColor: '#B9C2D6', borderStyle: 'dashed' },
+  examTileLocked: { borderColor: palette.rule, borderStyle: 'dashed' },
   examIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.primarySoft, alignItems: 'center', justifyContent: 'center' },
   examName: { fontFamily: fonts.display, fontSize: 19, color: palette.ink },
   examMeta: { fontSize: 14, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
