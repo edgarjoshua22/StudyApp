@@ -234,9 +234,9 @@ export default function LessonPath({ route, navigation }) {
   }
 
   async function openLesson(lesson) {
-    // Phase 4: AI-course teaching lessons open the read screen first (it then
-    // launches the quiz). Review/quiz nodes and upload-based lessons are unchanged.
-    if (classroom.origin === 'ai_course' && lesson.kind === 'lesson') {
+    // Every teaching lesson opens the read-and-listen screen first, which then
+    // launches the quiz. Topic quizzes and exams go straight to the questions.
+    if (lesson.kind === 'lesson') {
       navigation.navigate('Lesson', {
         lesson: { id: lesson.id, topic_id: lesson.topic_id, title: lesson.title },
         classroom,

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, TouchableOpacity, StyleSheet, ScrollView, Animated } from 'react-native';
 import { Text } from './ui/AppText';
+import { speak, stopSpeaking, useVoiceInput, matchChoice } from '../lib/voice';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
@@ -63,6 +64,10 @@ export default function QuizScreen({ route, navigation }) {
   const [awardErr, setAwardErr] = useState(null);
   const [shakeStyle, shake] = useShake();
   const [peek, setPeek] = useState(null);   // Kit popping in from an edge
+  const [voiceMode, setVoiceMode] = useState(false);   // the student answered out loud
+  const [voiceMsg, setVoiceMsg] = useState(null);
+  const voice = useVoiceInput((said) => onSaidRef.current?.(said));
+  const onSaidRef = React.useRef(null);
 
   // Now and then Kit sneaks a look at a new question.
   useEffect(() => {
@@ -70,6 +75,14 @@ export default function QuizScreen({ route, navigation }) {
     const t = setTimeout(() => setPeek({ kind: 'curious', key: `q${index}` }), 700);
     return () => clearTimeout(t);
   }, [index]);
+
+  useEffect(() => {
+    if (voiceMode && !finished && questions[index]) {
+      const t = setTimeout(() => { const qq = questions[index]; speak(`${qq.question} ${qq.choices.map((c, i) => `${'ABCD'[i]}: ${c}.`).join(' ')}`); }, 300);
+      return () => clearTimeout(t);
+    }
+  }, [index, voiceMode]);
+  useEffect(() => () => stopSpeaking(), []);
 
   // XP for this run: 10 per correct answer + a 5 XP completion bonus
   const xpEarned = score * 10 + 5;
@@ -194,16 +207,16 @@ export default function QuizScreen({ route, navigation }) {
 
   // ---------- Question screen ----------
   const q = questions[index];
+  onSaidRef.current = onSaid;
   const isCorrect = selected === q.correct_index;
   const isLast = index + 1 >= questions.length;
   const progress = ((index + (checked ? 1 : 0)) / questions.length) * 100;
 
-  function onAction() {
-    if (selected === null) return;
-    if (!checked) {
+  function check(i) {
       setChecked(true);
-      const right = selected === q.correct_index;
+      const right = i === q.correct_index;
       if (right) setScore((s) => s + 1); else shake();
+      if (voiceMode) speak(right ? "That's right." : `Not quite. The answer is ${q.choices[q.correct_index]}.`);
       setPeek({ kind: right ? 'right' : 'wrong', key: `a${index}` });
       if (q.concept_key) {
         outcomes.current.push({
@@ -213,13 +226,32 @@ export default function QuizScreen({ route, navigation }) {
           outcome: right ? 1 : 0,
         });
       }
+  }
+
+  function onAction() {
+    if (selected === null) return;
+    if (!checked) {
+      check(selected);
     } else if (isLast) {
       setFinished(true);
     } else {
       setIndex((i) => i + 1);
       setSelected(null);
       setChecked(false);
+      setVoiceMsg(null);
     }
+  }
+
+  // Answering out loud: Kit reads the question, the student says the answer.
+  function readAloud() {
+    speak(`${q.question} ${q.choices.map((c, i) => `${'ABCD'[i]}: ${c}.`).join(' ')}`);
+  }
+  function onSaid(said) {
+    const i = matchChoice(said, q.choices);
+    if (i < 0) { setVoiceMsg(`Heard "${said}". Say the answer or its letter, like "B".`); return; }
+    setVoiceMsg(`Heard "${said}"`);
+    setSelected(i);
+    setTimeout(() => check(i), 450);
   }
 
   // returns { box, txt, icon } style decisions per choice
@@ -247,6 +279,9 @@ export default function QuizScreen({ route, navigation }) {
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.askRow}>
           <Text style={styles.question}>{q.question}</Text>
+          <TouchableOpacity onPress={readAloud} style={styles.speaker} accessibilityRole="button" accessibilityLabel="Read the question aloud">
+            <Ionicons name="volume-high-outline" size={24} color={palette.ink} />
+          </TouchableOpacity>
         </View>
         {q.choices.map((choice, i) => {
           const right = checked && i === q.correct_index;
@@ -282,11 +317,24 @@ export default function QuizScreen({ route, navigation }) {
       <KitPeek event={peek} />
 
       <View style={styles.footer}>
-        <GradientButton
-          title={!checked ? 'Check' : isLast ? 'Finish' : 'Next'}
-          onPress={onAction}
-          disabled={selected === null}
-        />
+        {voice.listening || voiceMsg ? (
+          <Text style={styles.voiceMsg}>{voice.listening ? (voice.heard ? `"${voice.heard}"` : 'Listening… say your answer') : voiceMsg}</Text>
+        ) : null}
+        <View style={styles.footerRow}>
+          {!checked ? (
+            <TouchableOpacity style={[styles.mic, voice.listening && styles.micOn]}
+              onPress={() => { setVoiceMode(true); voice.listening ? voice.stop() : voice.start(); }}
+              accessibilityRole="button" accessibilityLabel={voice.listening ? 'Stop listening' : 'Answer by voice'}>
+              <Ionicons name={voice.listening ? 'stop' : 'mic'} size={24} color={voice.listening ? palette.white : palette.ink} />
+            </TouchableOpacity>
+          ) : null}
+          <GradientButton
+            title={!checked ? 'Check' : isLast ? 'Finish' : 'Next'}
+            onPress={onAction}
+            disabled={selected === null}
+            style={{ flex: 1 }}
+          />
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -301,8 +349,9 @@ const styles = StyleSheet.create({
   counter: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary },
 
   body: { padding: space.xl, paddingBottom: 120 },
-  askRow: { marginBottom: space.xl, marginTop: space.sm },
-  question: { fontFamily: fonts.display, fontSize: 29, color: palette.ink, lineHeight: 35, letterSpacing: -0.5 },
+  askRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginBottom: space.xl, marginTop: space.sm },
+  speaker: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -4 },
+  question: { flex: 1, fontFamily: fonts.display, fontSize: 29, color: palette.ink, lineHeight: 35, letterSpacing: -0.5 },
 
   // Answers read like a handwritten multiple-choice sheet.
   choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 8, borderRadius: 12, paddingHorizontal: 6 },
@@ -321,6 +370,10 @@ const styles = StyleSheet.create({
   whyText: { fontFamily: fonts.body, fontSize: 17, lineHeight: 24, color: palette.ink },
 
   footer: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.lg },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  mic: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: palette.ink, backgroundColor: palette.bg, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  micOn: { backgroundColor: palette.redPen, borderColor: palette.redPen },
+  voiceMsg: { fontFamily: fonts.hand, fontSize: 22, color: palette.primary, textAlign: 'center', marginBottom: space.sm },
   secondaryBtn: { paddingVertical: 16, alignItems: 'center', marginTop: space.sm },
   secondaryBtnText: { color: palette.primary, fontSize: 17, fontFamily: fonts.ui },
 

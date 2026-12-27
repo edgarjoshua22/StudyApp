@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../lib/api';
 import { palette, space, radius, type, shadow } from '../lib/theme';
-import { Card, GradientButton, RichText } from './ui';
+import { Card, GradientButton, RichText, ScreenHeader, Fox } from './ui';
+import ListenPanel from './ListenPanel';
 
 // Phase 4 — the "read the lesson" screen for AI courses. Fetches the lesson's
 // cached teaching content (generated on first open), shows a tight explainer +
@@ -66,11 +67,7 @@ export default function LessonScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Ionicons name="chevron-back" size={26} color={palette.ink} onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle} numberOfLines={2}>{lesson.title || 'Lesson'}</Text>
-        <View style={{ width: 26 }} />
-      </View>
+      <ScreenHeader title={classroom?.name || 'Lesson'} onBack={() => navigation.goBack()} safeTop={false} />
 
       {loading ? (
         <View style={styles.center}>
@@ -79,15 +76,17 @@ export default function LessonScreen({ route, navigation }) {
         </View>
       ) : err ? (
         <View style={styles.center}>
-          <Text style={styles.emoji}>😕</Text>
+          <Fox size={90} mood="sad" sticker />
           <Text style={styles.errText}>{err}</Text>
           <GradientButton title="Try again" onPress={load} style={{ marginTop: space.lg, minWidth: 160 }} />
-          <Text style={styles.skip} onPress={startQuiz}>Skip to the quiz →</Text>
+          <Text style={styles.skip} onPress={startQuiz}>Skip to the quiz</Text>
         </View>
       ) : (
         <>
           <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.xl }}>
             <Text style={styles.lessonTitle}>{lesson.title}</Text>
+            <ListenPanel lesson={lesson}
+              plainText={`${lesson.title}. ${content?.explanation || ''} Key points. ${(content?.key_points || []).join(' ')}`} />
             <RichText text={content?.explanation || ''} style={styles.explanation} />
 
             {content?.key_points?.length ? (

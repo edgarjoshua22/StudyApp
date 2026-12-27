@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, KeyboardAvoidingView, Platform, Linking, Alert } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -31,6 +31,7 @@ export default function ChatScreen({ session, route }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const listRef = useRef(null);
+  const [quota, setQuota] = useState(null);   // { used, limit } for this subject today
 
   // Keep the class you picked: a class opened from a subject page wins, then
   // the one you used last (saved on the phone), then your newest class.
@@ -53,6 +54,26 @@ export default function ChatScreen({ session, route }) {
     setSelected(c);
     setPickerOpen(false);
     AsyncStorage.setItem(LAST_CLASS, c.id).catch(() => {});
+  }
+
+  // How many free questions are left for this subject today.
+  useEffect(() => {
+    setQuota(null);
+    if (!selected) return;
+    apiFetch(`/ask-quota?classroom_id=${encodeURIComponent(selected.id)}`)
+      .then((r) => r.json()).then((d) => d && d.limit != null && setQuota({ used: d.used, limit: d.limit }))
+      .catch(() => {});
+  }, [selected?.id]);
+
+  function clearChat() {
+    Alert.alert('Clear this chat?', `This deletes your conversation about ${selected.name}. It can't be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: async () => {
+        const { error } = await supabase.from('chat_messages').delete().eq('classroom_id', selected.id);
+        if (error) Alert.alert('Could not clear the chat', error.message);
+        else setMessages([]);
+      } },
+    ]);
   }
 
   // Load this classroom's own saved chat history whenever the selection changes.
@@ -122,6 +143,11 @@ export default function ChatScreen({ session, route }) {
       });
       const data = await response.json();
       const answer = data.answer || 'Sorry, I could not find an answer.';
+      if (data.limit != null) setQuota({ used: data.used, limit: data.limit });
+      if (data.limit_reached) {
+        setMessages((prev) => prev.map((m) => (m.id === thinkingId ? { ...m, text: answer, limit: true } : m)));
+        return;
+      }
 
       // Save the tutor's reply to this classroom's history.
       supabase.from('chat_messages').insert({
@@ -162,7 +188,15 @@ export default function ChatScreen({ session, route }) {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       {/* Which class you're asking about. Tap to switch; it stays picked. */}
       <View style={styles.header}>
-        <Text style={styles.headerLabel}>Asking about</Text>
+        <View style={styles.headerTop}>
+          <Text style={styles.headerLabel}>Asking about</Text>
+          {selected && messages.length ? (
+            <TouchableOpacity onPress={clearChat} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Clear this chat">
+              <Ionicons name="trash-outline" size={18} color={palette.inkSoft} />
+              <Text style={styles.clearText}>Clear chat</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
         <TouchableOpacity style={styles.classPicker} onPress={() => setPickerOpen(true)} activeOpacity={0.7}
           accessibilityRole="button" accessibilityLabel={`Asking about ${selected ? selected.name : 'no class'}. Change class`}>
           <Text style={styles.classPickerText}>{selected ? selected.name : 'No class yet'}</Text>
@@ -230,6 +264,13 @@ export default function ChatScreen({ session, route }) {
             ))}
           </ScrollView>
         ) : null}
+        {quota ? (
+          <Text style={[styles.quota, quota.used >= quota.limit && styles.quotaOut]}>
+            {quota.used >= quota.limit
+              ? `No free questions left for ${selected?.name} today. They reset at midnight.`
+              : `${quota.limit - quota.used} of ${quota.limit} free questions left today`}
+          </Text>
+        ) : null}
         <View style={styles.inputBar}>
           <TextInput
             style={styles.textInput}
@@ -237,7 +278,7 @@ export default function ChatScreen({ session, route }) {
             placeholderTextColor={palette.hint}
             value={input}
             onChangeText={setInput}
-            editable={!!selected}
+            editable={!!selected && !(quota && quota.used >= quota.limit)}
             multiline
             accessibilityLabel="Your question"
           />
@@ -279,7 +320,12 @@ export default function ChatScreen({ session, route }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   header: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, borderBottomWidth: 2, borderBottomColor: palette.ink, backgroundColor: palette.bg },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerLabel: { fontFamily: fonts.hand, fontSize: 20, color: palette.redPen },
+  clearBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingLeft: space.md },
+  clearText: { fontFamily: fonts.ui, fontSize: 14, color: palette.inkSoft },
+  quota: { fontFamily: fonts.body, fontSize: 13, color: palette.inkSoft, textAlign: 'center', paddingTop: space.sm },
+  quotaOut: { color: palette.redPen, fontFamily: fonts.ui, paddingHorizontal: space.lg },
   classPicker: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   classPickerText: { fontFamily: fonts.display, fontSize: 22, lineHeight: 27, color: palette.ink, flexShrink: 1 },
 

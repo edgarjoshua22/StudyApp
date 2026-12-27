@@ -29,7 +29,8 @@
       "package": "com.edgarjoshua22.studyapp",
       "permissions": [
         "READ_CALENDAR",
-        "WRITE_CALENDAR"
+        "WRITE_CALENDAR",
+        "RECORD_AUDIO"
       ]
     },
     "web": {
@@ -41,7 +42,17 @@
       "expo-calendar",
       "@sentry/react-native/expo",
       "expo-web-browser",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "StudyApp uses the microphone when you answer a quiz or ask for a lesson by voice.",
+          "speechRecognitionPermission": "StudyApp turns your spoken answers into text.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {
