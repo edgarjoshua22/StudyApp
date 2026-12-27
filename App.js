@@ -26,6 +26,7 @@ import MoreScreen from './components/MoreScreen';
 import * as Sentry from '@sentry/react-native';
 import { configureNotificationHandler } from './lib/reminders';
 import { palette } from './lib/theme';
+import { useFonts, Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka';
 
 // Crash/error monitoring. No-op unless EXPO_PUBLIC_SENTRY_DSN is set, so dev
 // builds and anyone without a DSN are unaffected. DSN is safe to ship in a
@@ -137,6 +138,9 @@ function FunTabBar({ state, navigation }) {
 }
 
 function SafeApp() {
+  // Fredoka is the display face; the app shows nothing until it is ready so
+  // headings never jump from the fallback font.
+  const [fontsReady] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold });
   const [session, setSession] = useState(null);
   // null = still checking the profile; true/false = onboarding done or not.
   const [onboarded, setOnboarded] = useState(null);
@@ -156,6 +160,8 @@ function SafeApp() {
       .then(({ data }) => { if (active) setOnboarded(!!data?.onboarding_completed); });
     return () => { active = false; };
   }, [session]);
+
+  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: palette.bgSoft }} />;
 
   if (!session) {
     return (

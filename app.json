@@ -40,7 +40,8 @@
       "expo-notifications",
       "expo-calendar",
       "@sentry/react-native/expo",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ],
     "extra": {
       "eas": {

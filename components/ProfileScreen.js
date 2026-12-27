@@ -288,7 +288,7 @@ function GoalRing({ size = 84, progress = 0, color = palette.primary, children }
   const p = Math.max(0, Math.min(1, progress));
   const C = 263.9; // circumference for r=42
   const html = `<!doctype html><html><head>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;}svg{display:block;}</style>
 </head><body>
 <svg width="${size}" height="${size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -317,7 +317,7 @@ function buildHtml(graphNodes, graphEdges) {
   const nodesJson = JSON.stringify(graphNodes).replace(/</g, '\\u003c');
   const edgesJson = JSON.stringify(graphEdges).replace(/</g, '\\u003c');
   return `<!doctype html><html><head>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html,body{margin:0;padding:0;overflow:hidden;background:#131f24;}canvas{display:block;touch-action:none;}</style>
 </head><body><canvas id="c"></canvas><script>
 const NODES = ${nodesJson};

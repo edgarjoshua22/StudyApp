@@ -1,22 +1,36 @@
-// Small motion kit, built on React Native's Animated (no extra packages).
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, View, StyleSheet } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+// Small motion kit on React Native's Animated (no extra packages).
+// One ease-out curve everywhere; everything is skipped when the phone's
+// Reduce Motion setting is on.
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
-const spring = (v, toValue) =>
-  Animated.spring(v, { toValue, useNativeDriver: true, speed: 40, bounciness: 8 });
+export const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 
-// Anything tappable: shrinks a touch while held and springs back on release.
-export function PressScale({ children, onPress, disabled, style, scaleTo = 0.96, ...rest }) {
+export function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled?.().then(setReduced).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduced);
+    return () => sub?.remove?.();
+  }, []);
+  return reduced;
+}
+
+// Anything tappable: dips slightly while held, settles back on release.
+export function PressScale({ children, onPress, disabled, style, scaleTo = 0.97, accessibilityLabel, ...rest }) {
   const s = useRef(new Animated.Value(1)).current;
-  const { flex, alignSelf } = StyleSheet.flatten(style) || {};  // layout the wrapper too
+  const to = (v) => Animated.timing(s, { toValue: v, duration: 120, easing: EASE, useNativeDriver: true }).start();
+  const { flex, alignSelf } = StyleSheet.flatten(style) || {};  // lay out the wrapper too
   return (
     <Pressable
       style={{ flex, alignSelf }}
       onPress={onPress}
       disabled={disabled}
-      onPressIn={() => spring(s, scaleTo).start()}
-      onPressOut={() => spring(s, 1).start()}
+      onPressIn={() => to(scaleTo)}
+      onPressOut={() => to(1)}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled }}
       {...rest}
     >
       <Animated.View style={[style, { transform: [{ scale: s }] }]}>{children}</Animated.View>
@@ -24,24 +38,22 @@ export function PressScale({ children, onPress, disabled, style, scaleTo = 0.96,
   );
 }
 
-// Rises into place once, on mount. Stagger siblings with `delay`.
+// Fades and rises into place once, on mount. Stagger siblings with `delay`.
 export function FadeIn({ children, delay = 0, style }) {
+  const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(v, { toValue: 1, delay, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
+    Animated.timing(v, { toValue: 1, duration: 420, delay: reduced ? 0 : delay, easing: EASE, useNativeDriver: true }).start();
   }, []);
-  const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
+  const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [reduced ? 0 : 10, 0] });
   return <Animated.View style={[style, { opacity: v, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
-// A progress bar whose fill glides to its new value.
+// A progress bar whose fill glides to its value.
 export function AnimatedBar({ progress = 0, color, track, height = 8, style }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(v, {
-      toValue: Math.max(0, Math.min(1, progress)), duration: 700,
-      easing: Easing.out(Easing.cubic), useNativeDriver: false,
-    }).start();
+    Animated.timing(v, { toValue: Math.max(0, Math.min(1, progress)), duration: 600, easing: EASE, useNativeDriver: false }).start();
   }, [progress]);
   const width = v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   return (
@@ -51,60 +63,23 @@ export function AnimatedBar({ progress = 0, color, track, height = 8, style }) {
   );
 }
 
-const ACircle = Animated.createAnimatedComponent(Circle);
-
-// Concentric rings that draw themselves in, like an activity summary.
-// rings: [{ progress: 0..1, color, track }], outermost first.
-export function Rings({ rings, size = 96, stroke = 11, gap = 3 }) {
-  return (
-    <Svg width={size} height={size}>
-      {rings.map((r, i) => (
-        <Ring key={i} {...r} size={size} stroke={stroke} inset={i * (stroke + gap)} delay={i * 120} />
-      ))}
-    </Svg>
-  );
-}
-function Ring({ progress, color, track, size, stroke, inset, delay }) {
-  const radius = size / 2 - stroke / 2 - inset;
-  const c = 2 * Math.PI * radius;
-  const v = useRef(new Animated.Value(0)).current;
+// The signature: a highlighter stroke drawn behind text, as far as `progress`
+// (0..1) reaches. It sweeps in once, like marking a handout.
+export function Highlight({ children, progress = 1, color, delay = 200, style }) {
+  const reduced = useReducedMotion();
+  const v = useRef(new Animated.Value(reduced ? progress : 0)).current;
   useEffect(() => {
-    Animated.timing(v, {
-      toValue: Math.max(0, Math.min(1, progress)), duration: 1100, delay,
-      easing: Easing.out(Easing.cubic), useNativeDriver: false,
-    }).start();
-  }, [progress]);
-  const dash = v.interpolate({ inputRange: [0, 1], outputRange: [c, 0] });
-  const mid = size / 2;
+    Animated.timing(v, { toValue: Math.max(0, Math.min(1, progress)), duration: reduced ? 0 : 700, delay, easing: EASE, useNativeDriver: false }).start();
+  }, [progress, reduced]);
+  const width = v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '104%'] });
   return (
-    <>
-      <Circle cx={mid} cy={mid} r={radius} stroke={track} strokeWidth={stroke} fill="none" />
-      <ACircle
-        cx={mid} cy={mid} r={radius} stroke={color} strokeWidth={stroke} fill="none"
-        strokeLinecap="round" strokeDasharray={`${c} ${c}`} strokeDashoffset={dash}
-        transform={`rotate(-90 ${mid} ${mid})`}
-      />
-    </>
-  );
-}
-
-// A soft breathing halo, for "you are here" markers.
-export function Halo({ color, size }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(Animated.timing(v, {
-      toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true,
-    }));
-    loop.start();
-    return () => loop.stop();
-  }, []);
-  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] });
-  const opacity = v.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
-  return (
-    <Animated.View pointerEvents="none" style={{
-      position: 'absolute', width: size, height: size, borderRadius: size / 2,
-      backgroundColor: color, opacity, transform: [{ scale }],
-    }} />
+    <View style={[{ alignSelf: 'flex-start' }, style]}>
+      <Animated.View pointerEvents="none" style={{
+        position: 'absolute', left: -4, bottom: '8%', height: '46%', width,
+        backgroundColor: color, borderRadius: 3, transform: [{ rotate: '-1deg' }],
+      }} />
+      {children}
+    </View>
   );
 }
 
@@ -112,10 +87,10 @@ export function Halo({ color, size }) {
 export function useShake() {
   const v = useRef(new Animated.Value(0)).current;
   const shake = () => Animated.sequence([
-    Animated.timing(v, { toValue: 1, duration: 60, useNativeDriver: true }),
-    Animated.timing(v, { toValue: -1, duration: 60, useNativeDriver: true }),
-    Animated.timing(v, { toValue: 1, duration: 60, useNativeDriver: true }),
-    Animated.timing(v, { toValue: 0, duration: 60, useNativeDriver: true }),
+    Animated.timing(v, { toValue: 1, duration: 50, useNativeDriver: true }),
+    Animated.timing(v, { toValue: -1, duration: 50, useNativeDriver: true }),
+    Animated.timing(v, { toValue: 1, duration: 50, useNativeDriver: true }),
+    Animated.timing(v, { toValue: 0, duration: 50, useNativeDriver: true }),
   ]).start();
-  return [{ transform: [{ translateX: v.interpolate({ inputRange: [-1, 1], outputRange: [-8, 8] }) }] }, shake];
+  return [{ transform: [{ translateX: v.interpolate({ inputRange: [-1, 1], outputRange: [-6, 6] }) }] }, shake];
 }

@@ -8,8 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
-import { palette, unitColor, subjectIcon, space, radius, type, shadow } from '../lib/theme';
-import { GradientButton, Card, IconTile, Mascot, PressScale, FadeIn, Rings } from './ui';
+import { palette, fonts, unitColor, subjectIcon, space, radius, type, shadow } from '../lib/theme';
+import { GradientButton, Card, IconTile, Mascot, PressScale, FadeIn, Highlight } from './ui';
 import { words } from '../lib/copy';
 
 const SEMESTERS = ['1st Semester', '2nd Semester', 'Mid Year'];
@@ -59,17 +59,6 @@ function Dropdown({ placeholder, value, options, onSelect }) {
           </View>
         </TouchableOpacity>
       </Modal>
-    </View>
-  );
-}
-
-// One line of the rings legend: a colored dot, a big number, a small label.
-function RingStat({ color, value, label }) {
-  return (
-    <View style={styles.ringStat}>
-      <View style={[styles.ringDot, { backgroundColor: color }]} />
-      <Text style={styles.ringValue}>{value}</Text>
-      <Text style={styles.ringLabel}>{label}</Text>
     </View>
   );
 }
@@ -174,59 +163,73 @@ export default function ClassroomsScreen({ navigation, session }) {
   const goal = profile?.daily_goal || 0;
   const todayXp = profile?.daily_xp_date === localToday() ? (profile?.daily_xp || 0) : 0;
 
-  // Large title, the way first-party apps greet you, with the study buddy beside it.
+  // Large title for the page, the date under it, and Kit the fox beside it.
+  const today = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' });
+  const goalPct = goal ? Math.min(todayXp / goal, 1) : 0;
   const Header = (
     <FadeIn style={styles.header}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.greeting}>{greetingWord()}</Text>
-        <Text style={styles.title}>{firstName(profile?.full_name) || nameFromEmail(session.user.email)}</Text>
+        <Text style={styles.title}>Today</Text>
+        <Text style={styles.dateLine}>{today}</Text>
       </View>
-      <Mascot size={52} />
+      <Mascot size={60} mood={goal && todayXp >= goal ? 'cheer' : 'idle'} />
     </FadeIn>
   );
 
-  // Today at a glance: rings fill toward the daily XP goal and a 7-day streak.
+  // Today's goal, marked with the highlighter as far as you've got.
   const TodayCard = (
-    <FadeIn delay={80}>
-      <Card style={styles.todayCard}>
-        <Rings
-          size={104}
-          rings={[
-            { progress: goal ? todayXp / goal : 0, color: palette.pink, track: palette.pinkSoft },
-            { progress: Math.min(streak, 7) / 7, color: palette.orange, track: palette.orangeSoft },
-          ]}
-        />
-        <View style={{ flex: 1, gap: 10 }}>
-          <RingStat color={palette.pink} value={goal ? `${todayXp}/${goal}` : todayXp} label="XP today" />
-          <RingStat color={palette.orange} value={streak} label="day streak" />
-          <RingStat color={palette.indigo} value={xp.toLocaleString()} label="XP in total" />
+    <FadeIn delay={60}>
+      <View style={styles.todayCard}>
+        <Highlight progress={goal ? Math.max(goalPct, 0.06) : 1} color={palette.highlight} delay={350}>
+          <Text style={styles.goalText}>
+            {goal ? `${todayXp} of ${goal} XP` : `${todayXp} XP`}
+          </Text>
+        </Highlight>
+        <Text style={styles.goalSub}>
+          {!goal ? 'earned today'
+            : todayXp >= goal ? `Daily goal done, ${firstName(profile?.full_name) || 'nice work'}`
+            : `${goal - todayXp} XP to go for today's goal`}
+        </Text>
+        <View style={styles.statRow}>
+          <View style={styles.stat}>
+            <Ionicons name="flame" size={18} color={palette.orange} />
+            <Text style={styles.statValue}>{streak}</Text>
+            <Text style={styles.statLabel}>{streak === 1 ? 'day streak' : 'day streak'}</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Ionicons name="star" size={17} color={palette.primary} />
+            <Text style={styles.statValue}>{xp.toLocaleString('en-PH')}</Text>
+            <Text style={styles.statLabel}>XP in total</Text>
+          </View>
         </View>
-      </Card>
+      </View>
     </FadeIn>
   );
 
   const recent = classrooms[0];
   const Today = recent ? (
-    <FadeIn delay={160} style={styles.today}>
-      <Card onPress={() => navigation.navigate('LessonPath', { classroom: recent })} style={styles.continue}>
-        <IconTile name={subjectIcon(recent.name)} color={unitColor(0).main} size={48} />
+    <FadeIn delay={120} style={styles.todayBlock}>
+      <Card onPress={() => navigation.navigate('LessonPath', { classroom: recent })} style={styles.continue}
+        accessibilityLabel={`Continue ${recent.name}`}>
+        <IconTile name={subjectIcon(recent.name)} color={palette.white} tint={unitColor(0).main} size={48} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.continueOverline}>Continue learning</Text>
           <Text style={styles.continueTitle} numberOfLines={1}>{recent.name}</Text>
+          <Text style={styles.continueSub}>Continue your path</Text>
         </View>
         <View style={styles.playBtn}><Ionicons name="play" size={18} color={palette.white} style={{ marginLeft: 2 }} /></View>
       </Card>
 
       <View style={styles.teaserRow}>
         <Card style={styles.teaser} onPress={dueCount > 0 ? () => navigation.navigate('Flashcards') : undefined}>
-          <IconTile name="repeat" color={palette.green} size={36} />
-          <Text style={styles.teaserTitle}>Review</Text>
-          <Text style={styles.teaserSub}>{dueCount > 0 ? `${dueCount} cards due` : 'All caught up'}</Text>
+          <IconTile name="albums-outline" size={36} />
+          <Text style={styles.teaserTitle}>Review cards</Text>
+          <Text style={styles.teaserSub}>{dueCount > 0 ? `${dueCount} due now` : 'Nothing due'}</Text>
         </Card>
         <Card style={styles.teaser} onPress={() => navigation.navigate('KnowledgeMap', { classroom: recent })}>
-          <IconTile name="git-network" color={palette.purple} size={36} />
+          <IconTile name="git-network-outline" size={36} />
           <Text style={styles.teaserTitle}>Knowledge map</Text>
-          <Text style={styles.teaserSub}>What you know</Text>
+          <Text style={styles.teaserSub}>What you know so far</Text>
         </Card>
       </View>
     </FadeIn>
@@ -267,7 +270,7 @@ export default function ClassroomsScreen({ navigation, session }) {
                   </>
                 )}
                 <GradientButton
-                  title={isPathfinder ? 'Save Topic' : 'Save Subject'}
+                  title={isPathfinder ? 'Save topic' : 'Save subject'}
                   onPress={addClassroom}
                   loading={loading}
                   style={{ marginTop: space.xs }}
@@ -280,17 +283,19 @@ export default function ClassroomsScreen({ navigation, session }) {
                 <Text style={styles.sectionCount}>{classrooms.length}</Text>
               </View>
             ) : null}
-            <FadeIn delay={240}>
+          </View>
+        }
+        ListFooterComponent={
+          <FadeIn delay={240}>
               <Card onPress={() => setTeachOpen(true)} style={styles.learnNew}>
-                <IconTile name="sparkles" color={palette.indigo} size={36} />
+                <IconTile name="add" size={36} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.learnNewTitle}>Learn something new</Text>
-                  <Text style={styles.learnNewSub}>Type any topic and get a short course.</Text>
+                  <Text style={styles.learnNewTitle}>Learn a topic without handouts</Text>
+                  <Text style={styles.learnNewSub}>Type any topic and get a short course</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={palette.hint} />
               </Card>
             </FadeIn>
-          </View>
         }
         ListEmptyComponent={
           <View style={styles.empty}>
@@ -306,7 +311,7 @@ export default function ClassroomsScreen({ navigation, session }) {
             <PressScale scaleTo={0.98}
               onPress={() => navigation.navigate('ClassroomDetail', { classroom: item })}
               style={[styles.row, first && styles.rowFirst, last && styles.rowLast]}>
-              <IconTile name={subjectIcon(item.name)} color={c.main} size={40} />
+              <IconTile name={subjectIcon(item.name)} color={c.dark} tint={c.soft} size={40} />
               <View style={[styles.rowBody, !last && styles.rowDivider]}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowName} numberOfLines={1}>{item.name}</Text>
@@ -354,34 +359,38 @@ export default function ClassroomsScreen({ navigation, session }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
 
-  header: { flexDirection: 'row', alignItems: 'center', marginTop: space.sm, marginBottom: space.lg },
-  greeting: { fontSize: 15, fontWeight: '600', color: palette.inkSoft },
-  title: { ...type.display },
+  header: { flexDirection: 'row', alignItems: 'flex-end', marginTop: space.md, marginBottom: space.xl },
+  title: { ...type.display, fontSize: 36 },
+  dateLine: { fontSize: 15, color: palette.inkSoft, marginTop: 2 },
 
-  todayCard: { flexDirection: 'row', alignItems: 'center', gap: space.xl, padding: space.xl, marginBottom: space.lg },
-  ringStat: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  ringDot: { width: 8, height: 8, borderRadius: 4, alignSelf: 'center' },
-  ringValue: { fontSize: 20, fontWeight: '700', color: palette.ink, letterSpacing: -0.4 },
-  ringLabel: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
+  todayCard: { backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.xl, marginBottom: space.lg, ...shadow.card },
+  goalText: { fontFamily: fonts.display, fontSize: 30, color: palette.ink, paddingHorizontal: 2 },
+  goalSub: { fontSize: 15, color: palette.inkSoft, marginTop: 6 },
+  statRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.xl, paddingTop: space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lockedNodeDk },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: palette.lockedNodeDk, marginHorizontal: space.md },
+  statValue: { fontFamily: fonts.display, fontSize: 20, color: palette.ink },
+  statLabel: { fontSize: 13, color: palette.inkSoft },
 
-  today: { marginBottom: space.xl },
+  todayBlock: { marginBottom: space.xxl },
   continue: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
-  continueOverline: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
-  continueTitle: { fontSize: 18, fontWeight: '700', color: palette.ink, letterSpacing: -0.3, marginTop: 1 },
+  continueTitle: { fontSize: 17, fontWeight: '600', color: palette.ink },
+  continueSub: { fontSize: 14, color: palette.inkSoft, marginTop: 2 },
   playBtn: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: palette.primary,
+    width: 44, height: 44, borderRadius: 22, backgroundColor: palette.primary,
     alignItems: 'center', justifyContent: 'center',
   },
   teaserRow: { flexDirection: 'row', gap: space.md, marginTop: space.md },
-  teaser: { flex: 1, padding: space.lg, gap: 4 },
-  teaserTitle: { fontSize: 16, fontWeight: '700', color: palette.ink, marginTop: space.sm, letterSpacing: -0.2 },
-  teaserSub: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
+  teaser: { flex: 1, padding: space.lg, gap: 2 },
+  teaserTitle: { fontSize: 16, fontWeight: '600', color: palette.ink, marginTop: space.md },
+  teaserSub: { fontSize: 13, color: palette.inkSoft },
 
-  learnNew: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginBottom: space.md },
-  learnNewTitle: { fontSize: 16, fontWeight: '700', color: palette.ink, letterSpacing: -0.2 },
-  learnNewSub: { fontSize: 13, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
+  learnNew: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginTop: space.md },
+  learnNewTitle: { fontSize: 16, fontWeight: '600', color: palette.ink },
+  learnNewSub: { fontSize: 13, color: palette.inkSoft, marginTop: 2 },
   teachHint: { ...type.caption, marginBottom: space.md, lineHeight: 19 },
-  teachCancel: { ...type.label, color: palette.primary },
+  teachCancel: { fontSize: 17, fontWeight: '500', color: palette.primary },
 
   // Add form
   form: { marginBottom: space.lg, backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
@@ -408,7 +417,7 @@ const styles = StyleSheet.create({
   rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingRight: space.lg },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
-  rowName: { fontSize: 17, fontWeight: '600', color: palette.ink, letterSpacing: -0.3 },
+  rowName: { fontSize: 17, fontWeight: '500', color: palette.ink },
   rowSub: { fontSize: 13, color: palette.inkSoft, marginTop: 2 },
 
   empty: { alignItems: 'center', marginTop: 40, paddingHorizontal: 30, gap: space.sm },

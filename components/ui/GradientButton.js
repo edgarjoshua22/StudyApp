@@ -7,7 +7,7 @@ import { PressScale } from './motion';
 // The name is kept so existing screens don't change. `grad` is a color name or array.
 export default function GradientButton({
   title, children, onPress, grad = 'primary', disabled, loading,
-  style, textStyle, icon, r = radius.pill, height = 52,
+  style, textStyle, icon, r = radius.md, height = 52,
 }) {
   const color = disabled ? palette.lockedNode : (Array.isArray(grad) ? grad[0] : g(grad)[0]);
   return (

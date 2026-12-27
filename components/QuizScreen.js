@@ -3,8 +3,9 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Animated } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { palette, space, radius, type, shadow } from '../lib/theme';
+import { palette, space, radius, type, shadow, fonts } from '../lib/theme';
 import { Mascot, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
+import { Ionicons as Icon } from '@expo/vector-icons';
 
 export default function QuizScreen({ route, navigation }) {
   const { quiz, lesson, classroomId } = route.params;    // quiz: { quiz_id, title, questions }; lesson: { id, topic_id } | undefined
@@ -102,8 +103,8 @@ export default function QuizScreen({ route, navigation }) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.center}>
-          <Text style={styles.resultEmoji}>{ace ? '🏆' : passed ? '🎉' : '💪'}</Text>
-          <Text style={styles.resultTitle}>{ace ? 'Perfect!' : passed ? 'Great job!' : 'Keep practicing!'}</Text>
+          <Mascot size={96} mood={passed ? 'cheer' : 'sad'} style={{ marginBottom: space.md }} />
+          <Text style={styles.resultTitle}>{ace ? 'Every answer right' : passed ? 'Nicely done' : 'Worth another try'}</Text>
 
           <View style={styles.scoreCard}>
             <Text style={styles.resultScore}>{score} / {questions.length}</Text>
@@ -114,11 +115,14 @@ export default function QuizScreen({ route, navigation }) {
           {award && (
             <View style={styles.xpCard}>
               <Text style={styles.xpEarned}>+{award.awarded} XP</Text>
-              <Text style={styles.streakLine}>
-                🔥 {award.current_streak} day{award.current_streak === 1 ? '' : 's'} streak{award.streak_increased ? ' — nice!' : ''}
-              </Text>
+              <View style={styles.inlineRow}>
+                <Icon name="flame" size={16} color={palette.orange} />
+                <Text style={styles.streakLine}>
+                  {award.current_streak}-day streak{award.streak_increased ? ', one more than yesterday' : ''}
+                </Text>
+              </View>
               {award.daily_xp >= award.daily_goal ? (
-                <Text style={styles.goalDone}>🏆 Daily goal reached!</Text>
+                <Text style={styles.goalDone}>Daily goal reached</Text>
               ) : (
                 <Text style={styles.goalProg}>{award.daily_xp} / {award.daily_goal} XP toward today's goal</Text>
               )}
@@ -195,7 +199,7 @@ export default function QuizScreen({ route, navigation }) {
 
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.askRow}>
-          <Mascot size={44} />
+          <Mascot size={52} mood={checked ? (isCorrect ? 'happy' : 'sad') : 'idle'} />
           <Text style={styles.question}>{q.question}</Text>
         </View>
         {q.choices.map((choice, i) => {
@@ -255,7 +259,7 @@ const styles = StyleSheet.create({
   counter: { fontSize: 13, color: palette.inkSoft, fontWeight: '600' },
 
   body: { padding: space.xl },
-  question: { fontSize: 24, fontWeight: '700', color: palette.ink, lineHeight: 31, letterSpacing: -0.5 },
+  question: { fontFamily: fonts.display, fontSize: 25, color: palette.ink, lineHeight: 32 },
 
   choice: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: 18, marginBottom: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: 'transparent', ...shadow.card },
   choiceSelected: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: 18, marginBottom: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.primary, backgroundColor: palette.primarySoft },
@@ -270,7 +274,7 @@ const styles = StyleSheet.create({
   feedbackGood: { backgroundColor: palette.greenSoft },
   feedbackBad: { backgroundColor: palette.redSoft },
   feedbackHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  feedbackTitle: { fontSize: 18, fontWeight: '700' },
+  feedbackTitle: { fontFamily: fonts.display, fontSize: 20 },
   feedbackTitleGood: { color: palette.greenDark },
   feedbackTitleBad: { color: palette.redDark },
   feedbackText: { fontSize: 15, color: palette.ink, lineHeight: 21 },
@@ -284,15 +288,16 @@ const styles = StyleSheet.create({
   secondaryBtnText: { color: palette.primary, fontSize: 17, fontWeight: '600' },
 
   resultEmoji: { fontSize: 72, marginBottom: space.md },
-  resultTitle: { ...type.display, marginBottom: space.xl },
+  resultTitle: { ...type.h1, marginBottom: space.xl },
+  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
   scoreCard: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: palette.bg, borderRadius: radius.xl, paddingVertical: space.xl, marginBottom: space.lg, ...shadow.card },
-  resultScore: { fontSize: 48, fontWeight: '800', color: palette.ink, letterSpacing: -1 },
+  resultScore: { fontFamily: fonts.displayBold, fontSize: 52, color: palette.ink },
   resultBar: { width: '70%', marginTop: space.md },
   resultPct: { fontSize: 15, color: palette.inkSoft, marginTop: space.sm, fontWeight: '500' },
 
   xpCard: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: palette.bg, borderRadius: radius.xl, paddingVertical: 18, paddingHorizontal: 24, marginBottom: space.xl, ...shadow.card },
-  xpEarned: { fontSize: 30, fontWeight: '800', color: palette.indigo, letterSpacing: -0.6 },
-  streakLine: { fontSize: 15, color: palette.ink, fontWeight: '500', marginTop: space.sm },
+  xpEarned: { fontFamily: fonts.displayBold, fontSize: 32, color: palette.primary },
+  streakLine: { fontSize: 15, color: palette.ink },
   goalDone: { fontSize: 14, color: palette.greenDark, fontWeight: '600', marginTop: 6 },
   goalProg: { fontSize: 14, color: palette.inkSoft, marginTop: 6, fontWeight: '500' },
   awardErr: { fontSize: 13, color: palette.redDark, textAlign: 'center', marginBottom: space.xl, paddingHorizontal: 20 },

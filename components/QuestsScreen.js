@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { palette, shadow, type } from '../lib/theme';
+import { palette, shadow, type, fonts } from '../lib/theme';
 import { Mascot, IconTile, AnimatedBar, FadeIn } from './ui';
 
 function ymd(d) { return d.toLocaleDateString('en-CA'); }
@@ -58,7 +58,7 @@ export default function QuestsScreen({ navigation }) {
         <View style={styles.heroBody}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>Quests</Text>
-            <Text style={styles.heroSub}>Finish these to earn rewards.</Text>
+            <Text style={styles.heroSub}>Finish these to earn rewards</Text>
           </View>
           <Mascot size={64} />
         </View>
@@ -68,7 +68,7 @@ export default function QuestsScreen({ navigation }) {
         <FadeIn delay={0}>
         <QuestCard
           tag="Weekend quest"
-          timer="2d"
+          timer="2 days left"
           banner={palette.orange}
           icon="flame"
           title="Practice 3 days in a row"
@@ -79,9 +79,9 @@ export default function QuestsScreen({ navigation }) {
         <FadeIn delay={90}>
         <QuestCard
           tag="Daily quest"
-          timer="today"
-          banner={palette.pink}
-          icon="flash"
+          timer="Ends today"
+          banner={palette.primary}
+          icon="star"
           title={`Earn ${dailyGoal} XP`}
           have={daily.have}
           need={daily.need}
@@ -99,7 +99,6 @@ function QuestCard({ tag, timer, banner, icon, title, have, need, reward }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
-        <Text style={styles.cardTag}>{tag}</Text>
         <View style={styles.timerPill}>
           <Ionicons name="time-outline" size={14} color={palette.inkSoft} />
           <Text style={styles.timerText}>{timer}</Text>
@@ -107,7 +106,7 @@ function QuestCard({ tag, timer, banner, icon, title, have, need, reward }) {
       </View>
 
       <View style={styles.cardMain}>
-        <IconTile name={icon} color={banner} size={48} />
+        <IconTile name={icon} color={palette.white} tint={banner} size={48} />
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>{title}</Text>
           <Text style={styles.progLabel}>{have} of {need}</Text>
@@ -138,12 +137,12 @@ const styles = StyleSheet.create({
   heroSub: { fontSize: 15, color: palette.inkSoft, fontWeight: '500', marginTop: 4 },
 
   card: { backgroundColor: palette.bg, borderRadius: 22, padding: 18, marginBottom: 16, ...shadow.card },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 6 },
   cardTag: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
   timerPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   timerText: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
   cardMain: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: palette.ink, letterSpacing: -0.3 },
+  cardTitle: { fontFamily: fonts.display, fontSize: 19, color: palette.ink },
   progLabel: { fontSize: 13, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
