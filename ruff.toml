@@ -1,0 +1,14 @@
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "PT", "ERA"]
+# S = bandit security checks (hard-coded secrets, unsafe calls)
+# PT = pytest style, ERA = commented-out code
+ignore = []
+
+[lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[format]
+quote-style = "double"

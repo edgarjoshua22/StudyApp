@@ -1,0 +1,57 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+# Least privilege: the job only reads the repo and the PR's commit list.
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned to the commit of the named version, since a tag can be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Project rules
+        run: node tools/check-rules.mjs --all
+      - name: Commit messages (no AI attribution)
+        if: github.event_name == 'pull_request'
+        run: |
+          for c in $(git rev-list "origin/$GITHUB_BASE_REF..HEAD"); do
+            git log -1 --format=%B "$c" > /tmp/msg && node tools/check-rules.mjs --commit-msg /tmp/msg
+          done
+      - name: Python lint
+        if: hashFiles('**/*.py') != ''
+        run: pipx run ruff check . && pipx run ruff format --check .
+      - name: JS/TS lint
+        if: hashFiles('**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx') != ''
+        # Same version as "$schema" in biome.json and in _config/checks.json. Change all three together.
+        run: npx --yes @biomejs/biome@2.6.12 ci .
+      # Security scans: any finding fails the build. Versions match _config/checks.json; change both together.
+      - name: Secrets in full git history (gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+          # Repos owned by an organization also need GITLEAKS_LICENSE (a free key); personal repos do not.
+      - name: npm dependency audit
+        if: hashFiles('package-lock.json') != ''
+        run: npm audit --audit-level=high
+      - name: Python dependency audit (requirements.txt)
+        if: hashFiles('requirements.txt') != ''
+        run: pipx run pip-audit==2.10.1 -r requirements.txt
+      - name: Python dependency audit (pyproject.toml)
+        if: hashFiles('pyproject.toml') != ''
+        run: pipx run pip-audit==2.10.1 .
+      - name: Semgrep SAST (OWASP Top 10)
+        if: hashFiles('**/*.py', '**/*.js', '**/*.cjs', '**/*.ts', '**/*.tsx', '**/*.jsx') != ''
+        run: pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error --metrics=off --disable-version-check --exclude "tools/*.mjs"
+      # Add your test command here once the project has one, e.g.:
+      # - run: npm ci && npm test
+      # - run: pip install pytest && python -m pytest   # plus -r requirements.txt if there is one

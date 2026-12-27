@@ -1,0 +1,6 @@
+#!/bin/sh
+# Blocks AI attribution lines so the owner stays the only author.
+node tools/check-rules.mjs --commit-msg "$1"
+status=$?
+node tools/lessons.mjs mine >/dev/null 2>&1
+exit $status

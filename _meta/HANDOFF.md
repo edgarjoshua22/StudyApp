@@ -11,6 +11,9 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - Done but NOT proven: every item marked "coded" below. None has been run in the app
 - Next step: agree the design for items 1, 4, 5, 10, 11, 12 with the owner, before building them
 - Waiting on the owner: the "Owner" list below
+- Coding kit: its rules, hooks and permissions are merged into `AGENTS.md`, `.claude/settings.json` and `.gitignore`. Not committed, and neither are the kit's own new files. Hooks not yet seen firing inside Claude Code: start a new session to check
+- Coding kit, open: a push is blocked until `node tools/run-checks.mjs` passes. Known failures: 4 rule findings (`backend/main.py` over 1000 lines, 3 false alarms), biome 548 errors, ruff 172 errors and 6 files to format. Commits that touch a flagged file are blocked too, and the Claude Code hooks complain on every edit to one. Splitting `backend/main.py` is the owner's decision: do not start it just to satisfy a hook. CI will fail on the same findings once `ci.yml` is pushed
+- Coding kit, open: the `setup` step (`_config/stack.md` placeholders, the `tests` check in `_config/checks.json` and CI, and the Python dependency audit, which looks for `requirements.txt` in the root while this project has `backend/requirements.txt`)
 
 ## The owner's 12 points, and where each stands
 

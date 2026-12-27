@@ -1,0 +1,2 @@
+# Same line endings on Windows, Mac and CI, so format checks agree everywhere.
+* text=auto eol=lf

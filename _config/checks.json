@@ -1,0 +1,77 @@
+{
+  "checks": [
+    {
+      "name": "rules",
+      "cmd": "node tools/check-rules.mjs --all",
+      "logs_itself": true
+    },
+    {
+      "name": "kit-tools-tests",
+      "cmd": "node --test \"tools/*.test.mjs\"",
+      "when": [".mjs"]
+    },
+    {
+      "name": "ruff",
+      "cmd": "ruff check . && ruff format --check .",
+      "when": [".py"]
+    },
+    {
+      "name": "biome",
+      "cmd": "npx --yes @biomejs/biome@2.6.12 ci .",
+      "when": [".ts", ".tsx", ".js", ".jsx"]
+    },
+    {
+      "name": "typecheck-ts",
+      "cmd": "npx --yes tsc --noEmit",
+      "when": [".ts", ".tsx"],
+      "enabled": false,
+      "note": "Enable once tsconfig.json has strict: true"
+    },
+    {
+      "name": "typecheck-py",
+      "cmd": "pipx run pyright",
+      "when": [".py"],
+      "enabled": false
+    },
+    {
+      "name": "dead-code",
+      "cmd": "npx --yes knip",
+      "when": [".ts", ".tsx", ".js"],
+      "enabled": false,
+      "note": "Python: pipx run vulture src/"
+    },
+    {
+      "name": "npm-audit",
+      "cmd": "npm audit --audit-level=high",
+      "when": ["package-lock.json"],
+      "needs": "npm",
+      "note": "Fails on high or critical advisories in the lockfile. Fix with npm audit fix or a version bump, never --force blindly."
+    },
+    {
+      "name": "pip-audit-requirements",
+      "cmd": "pipx run pip-audit==2.10.1 -r requirements.txt",
+      "when": ["requirements.txt"],
+      "needs": "pipx",
+      "note": "Add one -r per extra requirements file. Same version in .github/workflows/ci.yml."
+    },
+    {
+      "name": "pip-audit-pyproject",
+      "cmd": "pipx run pip-audit==2.10.1 .",
+      "when": ["pyproject.toml"],
+      "needs": "pipx",
+      "note": "Same version in .github/workflows/ci.yml."
+    },
+    {
+      "name": "semgrep",
+      "cmd": "pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error --metrics=off --disable-version-check --exclude \"tools/*.mjs\"",
+      "when": [".py", ".js", ".cjs", ".ts", ".tsx", ".jsx"],
+      "needs": "pipx",
+      "note": "OWASP Top 10 security rules from the Semgrep registry. tools/*.mjs are the kit's own scripts, so .mjs alone does not start it. Silence one finding only with // nosemgrep: <rule-id> and the reason. Same version in ci.yml."
+    },
+    {
+      "name": "tests",
+      "cmd": "{{TEST_COMMAND}}",
+      "enabled": false
+    }
+  ]
+}

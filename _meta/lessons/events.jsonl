@@ -1,0 +1,8 @@
+{"at":"2026-12-27T19:11:12.756Z","run":"2026-12-27T19:11:12.217Z-52892","source":"check-rules","kind":"no-secrets","detail":"(line hidden, it holds a possible secret)","file":".github/workflows/keep-awake.yml","type":"miss"}
+{"at":"2026-12-27T19:11:12.756Z","run":"2026-12-27T19:11:12.217Z-52892","source":"check-rules","kind":"no-god-files","detail":"3316 lines, limit 1000","file":"backend/main.py","type":"miss"}
+{"at":"2026-12-27T19:11:12.756Z","run":"2026-12-27T19:11:12.217Z-52892","source":"check-rules","kind":"no-secrets","detail":"(line hidden, it holds a possible secret)","file":"components/Auth.js","type":"miss"}
+{"at":"2026-12-27T19:11:12.756Z","run":"2026-12-27T19:11:12.217Z-52892","source":"check-rules","kind":"no-secrets","detail":"(line hidden, it holds a possible secret)","file":"eas.json","type":"miss"}
+{"at":"2026-12-27T19:17:48.268Z","run":"2026-12-27T19:17:47.900Z-34956","source":"check-rules","kind":"no-secrets","detail":"(line hidden, it holds a possible secret)","file":".github/workflows/keep-awake.yml","type":"miss"}
+{"at":"2026-12-27T19:17:48.268Z","run":"2026-12-27T19:17:47.900Z-34956","source":"check-rules","kind":"no-god-files","detail":"3316 lines, limit 1000","file":"backend/main.py","type":"miss"}
+{"at":"2026-12-27T19:17:48.268Z","run":"2026-12-27T19:17:47.900Z-34956","source":"check-rules","kind":"no-secrets","detail":"(line hidden, it holds a possible secret)","file":"components/Auth.js","type":"miss"}
+{"at":"2026-12-27T19:17:48.268Z","run":"2026-12-27T19:17:47.900Z-34956","source":"check-rules","kind":"no-secrets","detail":"(line hidden, it holds a possible secret)","file":"eas.json","type":"miss"}

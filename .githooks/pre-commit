@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs the project's rule checker on staged files and refreshes lessons. Enable once per clone:
+#   git config core.hooksPath .githooks
+node tools/check-rules.mjs --staged
+status=$?
+node tools/lessons.mjs mine >/dev/null 2>&1
+exit $status

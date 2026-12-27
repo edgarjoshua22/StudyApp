@@ -1,0 +1,34 @@
+{
+  "note": "Which model tier builds which kind of ticket. tools/route.mjs reads this and starts a kind one tier higher after it once failed lower. For Codex, Gemini or other tools, add your model names next to claude; the tier names stay the same.",
+  "order": ["fast", "standard", "strong"],
+  "tiers": {
+    "fast": {
+      "for": "search, lookups, renames, copy and docs edits, config tweaks",
+      "claude": "haiku"
+    },
+    "standard": {
+      "for": "normal features, bug fixes, tests and UI inside one area",
+      "claude": "sonnet"
+    },
+    "strong": {
+      "for": "planning, review, architecture, security, money, data migrations, anything that failed on standard",
+      "claude": "opus"
+    }
+  },
+  "kinds": {
+    "search": "fast",
+    "docs": "fast",
+    "rename": "fast",
+    "config": "fast",
+    "test": "standard",
+    "feature": "standard",
+    "bugfix": "standard",
+    "refactor": "standard",
+    "ui": "standard",
+    "security": "strong",
+    "architecture": "strong",
+    "migration": "strong",
+    "plan": "strong",
+    "review": "strong"
+  }
+}

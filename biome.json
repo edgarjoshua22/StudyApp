@@ -1,0 +1,47 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noFocusedTests": "error",
+        "noSkippedTests": "error",
+        "noConsole": "warn"
+      },
+      "style": {
+        "noNonNullAssertion": "warn"
+      }
+    }
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/build",
+      "!**/node_modules",
+      "!stages/*/output",
+      "!_meta/lessons",
+      "!**/*.md",
+      "!tools/check-rules.mjs",
+      "!tools/check-rules.test.mjs",
+      "!tools/lessons.mjs",
+      "!tools/lessons.test.mjs",
+      "!tools/mine-transcripts.mjs",
+      "!tools/run-checks.mjs",
+      "!tools/security-scans.test.mjs",
+      "!tools/session-end.mjs",
+      "!tools/session-end.test.mjs",
+      "!tools/recall.mjs",
+      "!tools/recall.test.mjs",
+      "!tools/route.mjs",
+      "!tools/route.test.mjs"
+    ]
+  }
+}

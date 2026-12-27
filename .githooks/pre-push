@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs every check in _config/checks.json before code leaves the machine. Failures are logged as lessons.
+node tools/run-checks.mjs
+status=$?
+node tools/lessons.mjs mine >/dev/null 2>&1
+exit $status

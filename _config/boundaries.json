@@ -1,0 +1,12 @@
+{
+  "boundaries": [
+    {
+      "id": "example-ui-not-db",
+      "from": "src/ui/",
+      "to": "src/db/",
+      "message": "UI code reaches data through src/services/, never src/db/ directly.",
+      "added": "2026-12-26",
+      "why": "Example entry. Replace or delete it once your folders exist."
+    }
+  ]
+}
