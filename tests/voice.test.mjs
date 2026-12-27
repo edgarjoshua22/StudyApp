@@ -84,7 +84,7 @@ test('a waiting preload jumps ahead when it is needed now', async () => {
     log.push(k);
     return new Promise((r) => open.push(r));
   });
-  ['a', 'b', 'c'].forEach((k) => q.add(k, 'play'));
+  for (const k of ['a', 'b', 'c']) q.add(k, 'play');
   q.add('c', 'play', true);
   await tick();
   open[0]();

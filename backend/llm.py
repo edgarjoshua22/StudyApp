@@ -27,8 +27,8 @@ they stay on gemini-embedding-001 (one model, separate quota, fixed dimensions).
 """
 
 import os
-import time
 import random
+import time
 
 _client = None
 
@@ -123,7 +123,7 @@ def _is_cooling(model):
     if r is not None:
         try:
             return r.exists(_cool_key(model)) == 1
-        except Exception:  # noqa: BLE001 — fall back to local view
+        except Exception:  # noqa: BLE001, S110 — fall back to local view
             pass
     until = _cooldown_until.get(model)
     return until is not None and time.time() < until
@@ -138,7 +138,7 @@ def _cool(model, seconds):
         try:
             r.setex(_cool_key(model), seconds, "1")
             return
-        except Exception:  # noqa: BLE001 — fall back to local
+        except Exception:  # noqa: BLE001, S110 — fall back to local
             pass
     _cooldown_until[model] = time.time() + seconds
 
@@ -151,7 +151,7 @@ def _clear_cool(model):
     if r is not None:
         try:
             r.delete(_cool_key(model))
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 — it expires by itself
             pass
     _cooldown_until.pop(model, None)
 
@@ -231,7 +231,7 @@ def generate(tier, contents, *, config=None, retries_per_model=1):
                         _cool(model, _UNAVAILABLE_COOLDOWN)
                         break
                     if kind == "transient" and attempt < retries_per_model:
-                        time.sleep(0.5 * (attempt + 1) + random.random() * 0.4)
+                        time.sleep(0.5 * (attempt + 1) + random.random() * 0.4)  # noqa: S311 - retry jitter
                         attempt += 1
                         continue
                     break  # "other", or retries spent -> move to next model

@@ -1,23 +1,24 @@
 # check-rules-allow: no-god-files splitting this file is its own ticket, the owner decides when
-import os
 import io
-import re
-import math
 import json
+import logging
+import math
+import os
+import re
 import time
 import uuid
-import logging
-from datetime import datetime, timezone, date, timedelta
-from fastapi import FastAPI, BackgroundTasks, Body, Depends, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, HTMLResponse
+from datetime import UTC, date, datetime, timedelta
+
+import llm  # task-aware model router (automatic best->cheapest fallback)
 from auth import verify_user
-from ratelimit import enforce as rate_limit
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse
 from google import genai
 from google.genai import types
-from supabase import create_client
 from pypdf import PdfReader
-import llm  # task-aware model router (automatic best->cheapest fallback)
+from ratelimit import enforce as rate_limit
+from supabase import create_client
 
 logging.basicConfig(
     level=logging.INFO,
@@ -214,7 +215,7 @@ def embed_text(text: str, task_type: str) -> list[float]:
 
 
 def dot(a: list[float], b: list[float]) -> float:
-    return sum(x * y for x, y in zip(a, b))
+    return sum(x * y for x, y in zip(a, b, strict=False))
 
 
 def _parse_vec(e):
@@ -235,9 +236,9 @@ def _parse_dt(iso_dt):
         try:
             dt = datetime.fromisoformat(cand)
             if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
+                dt = dt.replace(tzinfo=UTC)
             return dt
-        except Exception:
+        except Exception:  # noqa: S112 - try the next date format
             continue
     return None
 
@@ -247,7 +248,7 @@ def _days_until(iso_dt):
     dt = _parse_dt(iso_dt)
     if dt is None:
         return None
-    return math.floor((dt - datetime.now(timezone.utc)).total_seconds() / 86400.0)
+    return math.floor((dt - datetime.now(UTC)).total_seconds() / 86400.0)
 
 
 def _mean_normalize(vecs: list[list[float]]) -> list[float]:
@@ -823,15 +824,15 @@ Return ONLY valid JSON in exactly this shape, nothing else:
 def _clean_subtopics(raw):
     """Normalise a raw lessons list into ordered, de-duped {name, intro} (max 7)."""
     clean, seen = [], set()
-    for l in raw or []:
-        if not isinstance(l, dict):
+    for lesson in raw or []:
+        if not isinstance(lesson, dict):
             continue
-        name = (l.get("name") or "").strip()
+        name = (lesson.get("name") or "").strip()
         key = name.lower()
         if not name or key in seen:
             continue
         seen.add(key)
-        clean.append({"name": name, "intro": (l.get("intro") or "").strip()})
+        clean.append({"name": name, "intro": (lesson.get("intro") or "").strip()})
         if len(clean) >= 7:
             break
     return clean
@@ -1364,7 +1365,7 @@ def _grounding_sources(resp):
             if uri:
                 out.append({"title": getattr(w, "title", None) or uri, "url": uri})
     except Exception:
-        pass
+        _log.warning("grounding: could not read the sources", exc_info=True)
     return out
 
 
@@ -1382,6 +1383,7 @@ def _answer_with_web(prompt):
             if resp and (resp.text or "").strip():
                 return resp.text, model, _grounding_sources(resp)
         except Exception:
+            _log.warning("grounding: a model failed, trying the next", exc_info=True)
             continue
     return None
 
@@ -1479,7 +1481,7 @@ def _extract_json(text: str):
         t = fence.group(1).strip()
     try:
         return json.loads(t)
-    except Exception:
+    except Exception:  # noqa: S110 - falls back to the span below
         pass
     # Fall back to the widest {...} span.
     start, end = t.find("{"), t.rfind("}")
@@ -1749,13 +1751,13 @@ def _lessons_text(classroom_id: str, lesson_ids: str):
         .data
     ) or []
     parts = []
-    for l in rows:
-        t = _lesson_source_text(l)
-        if not t and isinstance(l.get("content"), dict):
-            c = l["content"]
+    for lesson in rows:
+        t = _lesson_source_text(lesson)
+        if not t and isinstance(lesson.get("content"), dict):
+            c = lesson["content"]
             t = c.get("explanation") or c.get("text") or json.dumps(c)[:3000]
         if t:
-            parts.append(f"## {l.get('title') or 'Lesson'}\n{t[:4000]}")
+            parts.append(f"## {lesson.get('title') or 'Lesson'}\n{t[:4000]}")
     return "\n\n".join(parts)[:12000]
 
 
@@ -2190,7 +2192,7 @@ def order_from_plan(
                 "topics": topics,
                 "topic_count": len(topics),
                 "match_threshold": match_threshold,
-                "last_ordered_at": datetime.now(timezone.utc).isoformat(),
+                "last_ordered_at": datetime.now(UTC).isoformat(),
             }
         ).eq("id", plan_id).execute()
 
@@ -2408,7 +2410,7 @@ def derive_topics(
         cands.sort(key=lambda x: x[0], reverse=True)
         resolved_id = {}  # new index -> topic id (reused or freshly created)
         used_existing = set()
-        for s, i, eid in cands:
+        for _score, i, eid in cands:
             if i in resolved_id or eid in used_existing:
                 continue
             resolved_id[i] = eid
@@ -2514,14 +2516,14 @@ def derive_topics(
                     contents=intro_prompt,
                     config=types.GenerateContentConfig(response_mime_type="application/json"),
                 )
-                intros = json.loads((iresp.text or "{}")).get("intros", {})
+                intros = json.loads(iresp.text or "{}").get("intros", {})
                 for i in need:
                     txt = (intros.get(str(i)) or "").strip()
                     tid = resolved_id.get(i)
                     if txt and tid:
                         supabase.table("topics").update({"intro": txt}).eq("id", tid).execute()
         except Exception:
-            pass  # intros are a nice-to-have; never block deriving
+            _log.warning("derive: topic intros failed", exc_info=True)
 
     return {
         "classroom_id": classroom_id,
@@ -3128,19 +3130,19 @@ def _prewarm_lessons(classroom_id: str, after_lesson_id: str = None, count: int 
     burn through the whole model fallback chain. Returns how many it warmed."""
     lessons = _path_lessons_in_order(classroom_id)
     if after_lesson_id:
-        idx = next((i for i, l in enumerate(lessons) if l["id"] == after_lesson_id), -1)
+        idx = next((i for i, lesson in enumerate(lessons) if lesson["id"] == after_lesson_id), -1)
         lessons = lessons[idx + 1 :] if idx >= 0 else lessons
     warmed = 0
-    for l in lessons:
+    for lesson in lessons:
         if warmed >= count:
             break
-        if l.get("quiz_id"):
+        if lesson.get("quiz_id"):
             continue  # already cached
         # Re-check freshly in case another task just cached it (narrows races)
-        fresh = supabase.table("lessons").select("quiz_id").eq("id", l["id"]).execute().data
+        fresh = supabase.table("lessons").select("quiz_id").eq("id", lesson["id"]).execute().data
         if fresh and fresh[0].get("quiz_id"):
             continue
-        res = _ensure_lesson_quiz(l["id"])
+        res = _ensure_lesson_quiz(lesson["id"])
         if isinstance(res, dict) and res.get("error"):
             break  # don't keep hammering a capped model
         warmed += 1
@@ -3269,18 +3271,18 @@ def _prewarm_lesson_content(classroom_id: str, after_lesson_id: str = None, coun
     following read screen opens instantly. Stops on first failure (quota cap)."""
     lessons = _path_lessons_in_order(classroom_id)
     if after_lesson_id:
-        idx = next((i for i, l in enumerate(lessons) if l["id"] == after_lesson_id), -1)
+        idx = next((i for i, lesson in enumerate(lessons) if lesson["id"] == after_lesson_id), -1)
         lessons = lessons[idx + 1 :] if idx >= 0 else lessons
     warmed = 0
-    for l in lessons:
+    for lesson in lessons:
         if warmed >= count:
             break
-        if l.get("kind") != "lesson":
+        if lesson.get("kind") != "lesson":
             continue  # only teaching lessons have a read screen
-        fresh = supabase.table("lessons").select("content").eq("id", l["id"]).execute().data
+        fresh = supabase.table("lessons").select("content").eq("id", lesson["id"]).execute().data
         if fresh and fresh[0].get("content"):
             continue
-        res = _ensure_lesson_content(l["id"])
+        res = _ensure_lesson_content(lesson["id"])
         if isinstance(res, dict) and res.get("error"):
             break
         warmed += 1
@@ -3329,7 +3331,7 @@ FREE_ASKS_PER_DAY = int(os.environ.get("FREE_ASKS_PER_DAY", "10"))
 
 
 def _manila_today():
-    return (datetime.now(timezone.utc) + timedelta(hours=8)).date().isoformat()
+    return (datetime.now(UTC) + timedelta(hours=8)).date().isoformat()
 
 
 def _ask_limit(user_id: str):
@@ -3366,7 +3368,8 @@ def _wav(pcm: bytes, rate: int = 24000) -> bytes:
 
 
 def _tts_call(model: str, body: dict):
-    import urllib.request, base64
+    import base64
+    import urllib.request
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     req = urllib.request.Request(
@@ -3378,7 +3381,7 @@ def _tts_call(model: str, body: dict):
             "x-goog-api-key": os.environ["GEMINI_API_KEY"],
         },
     )
-    with urllib.request.urlopen(req, timeout=45) as r:
+    with urllib.request.urlopen(req, timeout=45) as r:  # noqa: S310 - fixed https address
         out = json.loads(r.read())
     part = out["candidates"][0]["content"]["parts"][0]["inlineData"]
     data, mime = base64.b64decode(part["data"]), part.get("mimeType", "")
@@ -3472,8 +3475,8 @@ def voice_sample(voice: str = "warm", tone: str = "plain"):
     if key not in _samples:
         try:
             _samples[key] = synthesize(SAMPLE_LINES[tone], SAMPLE_TONES[tone], voice)
-        except Exception:
-            raise HTTPException(503, "The voice is busy. Try again in a minute.")
+        except Exception as e:
+            raise HTTPException(503, "The voice is busy. Try again in a minute.") from e
     from fastapi.responses import Response
 
     return Response(content=_samples[key], media_type="audio/wav")
@@ -3493,8 +3496,8 @@ def speak(
         raise HTTPException(400, "Nothing to read.")
     try:
         audio = synthesize(text, style, voice)
-    except Exception:
-        raise HTTPException(503, "The voice is busy. Using the phone voice instead.")
+    except Exception as e:
+        raise HTTPException(503, "The voice is busy. Using the phone voice instead.") from e
     from fastapi.responses import Response
 
     return Response(content=audio, media_type="audio/wav")
@@ -3785,6 +3788,7 @@ Text:
                 )
                 parsed = json.loads(resp.text)
             except Exception:
+                _log.warning("brain: skipped a chunk that failed", exc_info=True)
                 continue
             for c in parsed.get("concepts", []):
                 label = (c.get("label") or "").strip()
@@ -3894,7 +3898,7 @@ def delete_document(document_id: str, user_id: str = Depends(verify_user)):
     try:
         supabase.storage.from_("handouts").remove([storage_path])
     except Exception:
-        pass
+        _log.warning("delete: could not remove the stored file", exc_info=True)
 
     # Remove its chunks, then the row itself (brain_nodes + lessons cascade on the FK)
     supabase.table("document_chunks").delete().eq("document_id", document_id).execute()
@@ -3923,12 +3927,12 @@ def delete_classroom(classroom_id: str, user_id: str = Depends(verify_user)):
     try:
         for i in range(0, len(paths), 100):
             supabase.storage.from_("handouts").remove(paths[i : i + 100])
-    except Exception:
+    except Exception as e:
         _log.exception("delete-classroom: could not remove files")
         raise HTTPException(
             status_code=502,
             detail="Could not delete the handouts. Nothing else was removed, please try again.",
-        )
+        ) from e
     supabase.table("classrooms").delete().eq("id", classroom_id).execute()
     try:
         recompute_connections(user_id)
@@ -3949,12 +3953,12 @@ def delete_account(user_id: str = Depends(verify_user)):
             )
             paths += [r["storage_path"] for r in rows if r.get("storage_path")]
         except Exception:
-            pass
+            _log.warning("delete-account: could not list files", exc_info=True)
     for i in range(0, len(paths), 100):
         try:
             supabase.storage.from_("handouts").remove(paths[i : i + 100])
         except Exception:
-            pass
+            _log.warning("delete-account: could not remove files", exc_info=True)
     supabase.auth.admin.delete_user(user_id)
     return {"deleted": True}
 

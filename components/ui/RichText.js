@@ -21,13 +21,12 @@ function parseInline(text) {
   // and file_name aren't mangled; the model is told to use *asterisks* for italics.
   const re = /(\*\*|__)([\s\S]+?)\1|(\*)([\s\S]+?)\3|`([^`]+)`/g;
   let last = 0;
-  let m;
-  while ((m = re.exec(text)) !== null) {
+  for (const m of text.matchAll(re)) {
     if (m.index > last) out.push({ text: text.slice(last, m.index) });
     if (m[2] !== undefined) out.push({ text: m[2], bold: true });
     else if (m[4] !== undefined) out.push({ text: m[4], italic: true });
     else if (m[5] !== undefined) out.push({ text: m[5], code: true });
-    last = re.lastIndex;
+    last = m.index + m[0].length;
   }
   if (last < text.length) out.push({ text: text.slice(last) });
   return out.length ? out : [{ text }];
@@ -71,13 +70,15 @@ function parseBlocks(text) {
       continue;
     }
 
-    let mm;
-    if ((mm = line.match(/^\s*(#{1,6})\s+(.*)$/))) {
-      blocks.push({ type: 'heading', level: mm[1].length, text: mm[2] });
-    } else if ((mm = line.match(/^\s*[-*•]\s+(.*)$/))) {
-      blocks.push({ type: 'bullet', text: mm[1] });
-    } else if ((mm = line.match(/^\s*(\d+)\.\s+(.*)$/))) {
-      blocks.push({ type: 'number', num: mm[1], text: mm[2] });
+    const heading = line.match(/^\s*(#{1,6})\s+(.*)$/);
+    const bullet = line.match(/^\s*[-*•]\s+(.*)$/);
+    const number = line.match(/^\s*(\d+)\.\s+(.*)$/);
+    if (heading) {
+      blocks.push({ type: 'heading', level: heading[1].length, text: heading[2] });
+    } else if (bullet) {
+      blocks.push({ type: 'bullet', text: bullet[1] });
+    } else if (number) {
+      blocks.push({ type: 'number', num: number[1], text: number[2] });
     } else {
       blocks.push({ type: 'para', text: line });
     }

@@ -153,7 +153,8 @@ export default function ClassroomsScreen({ navigation, session }) {
     (ls || [])
       .filter((l) => l.kind === 'lesson' || l.kind === 'review')
       .forEach((l) => {
-        const o = (out[l.classroom_id] ||= { total: 0, done: 0, last: null });
+        out[l.classroom_id] ||= { total: 0, done: 0, last: null };
+        const o = out[l.classroom_id];
         o.total += 1;
         if (when[l.id] !== undefined) {
           o.done += 1;

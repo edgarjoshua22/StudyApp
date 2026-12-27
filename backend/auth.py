@@ -1,7 +1,8 @@
-import os
 import json
+import os
 import urllib.request
-from fastapi import HTTPException, Header
+
+from fastapi import Header, HTTPException
 
 _URL = os.environ["SUPABASE_URL"].rstrip("/")
 _KEY = os.environ["SUPABASE_SERVICE_KEY"]
@@ -23,15 +24,15 @@ def verify_user(authorization: str = Header(...)) -> str:
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing Bearer token")
     token = authorization[7:].strip()
-    req = urllib.request.Request(
+    req = urllib.request.Request(  # noqa: S310 - fixed address from SUPABASE_URL
         f"{_URL}/auth/v1/user",
         headers={"apikey": _KEY, "Authorization": f"Bearer {token}"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310 - same fixed address
             data = json.loads(resp.read().decode())
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    except Exception as e:
+        raise HTTPException(status_code=401, detail="Invalid or expired token") from e
     uid = data.get("id")
     if data.get("is_anonymous"):
         raise HTTPException(status_code=403, detail="Please sign in with an email or Google.")

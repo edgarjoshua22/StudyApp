@@ -69,4 +69,4 @@ Run the `handoff` skill, or by hand: rewrite the "Resume point" in `_meta/HANDOF
 
 - Render deploys from branch `render-hosting`, not `main`, and a push did not start a deploy by itself.
 - `android/` is generated and git-ignored. Do not edit it by hand.
-- The key in `eas.json` and `.github/workflows/keep-awake.yml` is Supabase's public (anon) key. The rule checker flags it, and `new-password` in `components/Auth.js`; both are false alarms.
+- The key in `eas.json` and `.github/workflows/keep-awake.yml` is Supabase's public (anon) key. The rule checker lets anon keys through and still blocks a service_role key.

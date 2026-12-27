@@ -8,10 +8,11 @@ request is allowed rather than locking every user out over an ops problem. The
 goal here is budget protection against abuse/runaway loops, not hard security.
 """
 
-import time
 import threading
-from fastapi import HTTPException
+import time
+
 from cache import get_redis
+from fastapi import HTTPException
 
 # in-process fallback: key -> (window_start_epoch, count)
 _local = {}

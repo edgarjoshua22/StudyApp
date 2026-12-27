@@ -59,7 +59,8 @@ export default function KnowledgeMap({ route, navigation }) {
     const byTopic = {};
     for (const r of rows) {
       const key = r.topic_id && topicById[r.topic_id] ? r.topic_id : GENERAL;
-      (byTopic[key] ||= []).push(r);
+      byTopic[key] ||= [];
+      byTopic[key].push(r);
     }
 
     const grouped = Object.entries(byTopic)
