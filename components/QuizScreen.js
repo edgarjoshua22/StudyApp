@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Animated } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, Animated } from 'react-native';
+import { Text } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
@@ -27,9 +28,27 @@ function PenX() {
   );
 }
 
+// Draw a fresh set from the quiz's question bank: random questions, and the
+// answers of each in a random order, so a retry is never the same quiz.
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function drawQuiz(bank = [], show) {
+  const picked = shuffle(bank).slice(0, show || bank.length);
+  return picked.map((q) => {
+    const order = shuffle(q.choices.map((_, i) => i));
+    return { ...q, choices: order.map((i) => q.choices[i]), correct_index: order.indexOf(q.correct_index) };
+  });
+}
+
 export default function QuizScreen({ route, navigation }) {
-  const { quiz, lesson, classroomId } = route.params;    // quiz: { quiz_id, title, questions }; lesson: { id, topic_id } | undefined
-  const questions = quiz.questions || [];
+  const { quiz, lesson, classroomId } = route.params;    // quiz: { quiz_id, title, questions, show? }; lesson: { id, topic_id } | undefined
+  const [questions, setQuestions] = useState(() => drawQuiz(quiz.questions || [], quiz.show));
 
   // Phase 3: per-question concept outcomes, accumulated as the quiz is answered,
   // flushed once to the mastery engine when the quiz finishes.
@@ -102,6 +121,7 @@ export default function QuizScreen({ route, navigation }) {
   }, [finished]);
 
   function restart() {
+    setQuestions(drawQuiz(quiz.questions || [], quiz.show));
     setIndex(0);
     setSelected(null);
     setChecked(false);
@@ -130,7 +150,6 @@ export default function QuizScreen({ route, navigation }) {
     const ace = pct === 100;
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <Paper />
         <View style={styles.center}>
           <Fox size={120} mood={passed ? 'cheer' : 'sad'} style={{ marginBottom: space.md }} />
           <Text style={styles.resultTitle}>{ace ? 'Perfect score.' : passed ? 'You know this.' : 'Almost. Go again?'}</Text>
@@ -217,7 +236,6 @@ export default function QuizScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <Paper />
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Ionicons name="close" size={28} color={palette.hint} />
@@ -275,7 +293,7 @@ export default function QuizScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bg },
+  container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
   emptyText: { fontFamily: fonts.body, fontSize: 16, color: palette.inkSoft },
 

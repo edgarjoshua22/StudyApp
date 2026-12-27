@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Linking, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Alert, Linking, TouchableOpacity } from 'react-native';
+import { Text } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../lib/api';
 import { palette, space, radius, type, shadow } from '../lib/theme';
-import { Card, GradientButton } from './ui';
+import { Card, GradientButton, RichText } from './ui';
 
 // Phase 4 — the "read the lesson" screen for AI courses. Fetches the lesson's
 // cached teaching content (generated on first open), shows a tight explainer +
@@ -67,7 +68,7 @@ export default function LessonScreen({ route, navigation }) {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Ionicons name="chevron-back" size={26} color={palette.ink} onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle} numberOfLines={1}>{lesson.title || 'Lesson'}</Text>
+        <Text style={styles.headerTitle} numberOfLines={2}>{lesson.title || 'Lesson'}</Text>
         <View style={{ width: 26 }} />
       </View>
 
@@ -87,7 +88,7 @@ export default function LessonScreen({ route, navigation }) {
         <>
           <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.xl }}>
             <Text style={styles.lessonTitle}>{lesson.title}</Text>
-            <Text style={styles.explanation}>{content?.explanation}</Text>
+            <RichText text={content?.explanation || ''} style={styles.explanation} />
 
             {content?.key_points?.length ? (
               <Card style={{ marginTop: space.xl }}>

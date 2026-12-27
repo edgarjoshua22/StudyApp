@@ -4,7 +4,8 @@
 //   <KitNote>   a handwritten aside from Kit.
 // Native-driver animations only; Reduce Motion keeps Kit still.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Text, View, StyleSheet } from 'react-native';
+import { Animated, Easing, View, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import Fox from './Fox';
 import { EASE, useReducedMotion } from './motion';
 import { palette, fonts } from '../../lib/theme';

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
+import { Fox } from './ui';
+import { Text } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
@@ -145,7 +147,7 @@ export default function MatchGame({ route, navigation }) {
         <View style={styles.center}><ActivityIndicator color={palette.primary} size="large" /></View>
       ) : notEnough ? (
         <View style={styles.center}>
-          <Text style={styles.bigEmoji}>🃏</Text>
+          <Fox size={110} sticker />
           <Text style={styles.doneTitle}>Not enough cards yet</Text>
           <Text style={styles.doneSub}>Match-up needs at least {MIN_CARDS} flashcards in this subject.</Text>
           {genMsg ? <Text style={styles.genMsg}>{genMsg}</Text> : null}
@@ -161,7 +163,7 @@ export default function MatchGame({ route, navigation }) {
         </View>
       ) : won ? (
         <View style={styles.center}>
-          <Text style={styles.bigEmoji}>🎉</Text>
+          <Fox size={110} mood="cheer" sticker />
           <Text style={styles.doneTitle}>Matched them all!</Text>
           <Text style={styles.doneSub}>{roundPairs} pairs in {moves} taps · {elapsed}s</Text>
           <TouchableOpacity style={styles.cta} onPress={() => newRound()} activeOpacity={0.85}>
@@ -215,21 +217,21 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: space.lg, gap: space.md },
   tile: {
     width: '47%', minHeight: 96, borderRadius: radius.lg, padding: space.md,
-    justifyContent: 'center', alignItems: 'center', ...shadow.card, borderWidth: 2, borderColor: 'transparent',
+    justifyContent: 'center', alignItems: 'center', ...shadow.card,
   },
-  tileFront: { backgroundColor: palette.primarySoft },
+  tileFront: { borderLeftWidth: 6, borderLeftColor: palette.primary },
   tileBack: { backgroundColor: palette.bg },
-  tileSel: { borderColor: palette.primary },
-  tileWrong: { borderColor: palette.red, backgroundColor: palette.redSoft },
-  tileMatched: { backgroundColor: palette.greenSoft, borderColor: palette.greenSoft },
-  tileText: { fontSize: 14, fontWeight: '700', color: palette.ink, textAlign: 'center', lineHeight: 19 },
+  tileSel: { borderColor: palette.primary, backgroundColor: palette.note, borderWidth: 3 },
+  tileWrong: { borderColor: palette.redPen, backgroundColor: palette.redSoft },
+  tileMatched: { backgroundColor: palette.highlightGreen, borderColor: palette.green },
+  tileText: { fontSize: 15, fontWeight: '600', color: palette.ink, textAlign: 'center', lineHeight: 20 },
   tileTextMatched: { color: palette.greenDark, fontSize: 28 },
 
   bigEmoji: { fontSize: 60, marginBottom: space.md },
   doneTitle: { fontSize: 24, fontWeight: '800', color: palette.ink },
   doneSub: { fontSize: 15, color: palette.inkSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 22 },
   genMsg: { marginTop: space.lg, fontSize: 13, color: palette.inkSoft, textAlign: 'center', fontWeight: '600' },
-  cta: { marginTop: space.xl, backgroundColor: palette.primary, borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 40, minHeight: 52, justifyContent: 'center', ...shadow.card },
+  cta: { marginTop: space.xl, backgroundColor: palette.primary, borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 40, minHeight: 52, justifyContent: 'center' },
   ctaText: { color: palette.white, fontSize: 16, fontWeight: '800' },
   secondary: { marginTop: space.md, paddingVertical: 10 },
   secondaryText: { color: palette.inkSoft, fontSize: 15, fontWeight: '800' },

@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, Alert,
-  ActivityIndicator, ScrollView, Platform, Linking,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Platform, Linking } from 'react-native';
+import { Text, TextInput } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';

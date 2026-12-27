@@ -10,3 +10,4 @@ export { default as Paper, Circled } from './Paper';
 export { default as RichText } from './RichText';
 export { default as IconTile } from './IconTile';
 export { PressScale, FadeIn, AnimatedBar, Highlight, useShake, useReducedMotion, EASE } from './motion';
+export { default as ScreenHeader } from './ScreenHeader';

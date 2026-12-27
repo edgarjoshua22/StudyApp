@@ -1,12 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { Text } from './ui/AppText';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { palette, space, radius, type, shadow } from '../lib/theme';
-import { Card, ProgressBar, SectionHeader, GradientButton } from './ui';
+import { Card, ProgressBar, SectionHeader, GradientButton, Fox } from './ui';
 
 // How many of the weakest concepts to funnel into a "practice your gaps" quiz.
 const WEAK_FOR_PRACTICE = 6;
@@ -111,7 +112,7 @@ export default function KnowledgeMap({ route, navigation }) {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Ionicons name="chevron-back" size={26} color={palette.ink} onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle} numberOfLines={1}>Knowledge map</Text>
+        <Text style={styles.headerTitle} numberOfLines={2}>Knowledge map</Text>
         <View style={{ width: 26 }} />
       </View>
 
@@ -119,7 +120,7 @@ export default function KnowledgeMap({ route, navigation }) {
         <View style={styles.center}><ActivityIndicator color={palette.primary} /></View>
       ) : total === 0 ? (
         <View style={styles.center}>
-          <Text style={styles.emptyEmoji}>🗺️</Text>
+          <Fox size={96} sticker />
           <Text style={styles.emptyTitle}>Nothing mapped yet</Text>
           <Text style={styles.emptySub}>
             Take a lesson quiz or review flashcards for {classroom?.name || 'this subject'} and
@@ -128,17 +129,17 @@ export default function KnowledgeMap({ route, navigation }) {
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: 60 }}>
-          <Text style={styles.subject} numberOfLines={1}>{classroom?.name}</Text>
+          <Text style={styles.subject} numberOfLines={3}>{classroom?.name}</Text>
           <View style={styles.summaryRow}>
-            <Stat n={summary.known}    label="known"    dot="🟢" />
-            <Stat n={summary.learning} label="learning" dot="🟠" />
-            <Stat n={summary.gap}      label="gaps"     dot="🔴" />
+            <Stat n={summary.known}    label="known"    color={palette.green} />
+            <Stat n={summary.learning} label="learning" color={palette.orange} />
+            <Stat n={summary.gap}      label="gaps"     color={palette.red} />
           </View>
 
           {weakLabels.length > 0 && classroom?.origin !== 'ai_course' ? (
             <GradientButton
               title="Practice your gaps"
-              grad="coral"
+              grad="primary"
               loading={practicing}
               onPress={practiceGaps}
               icon={<Ionicons name="barbell" size={18} color={palette.white} />}
@@ -159,8 +160,8 @@ export default function KnowledgeMap({ route, navigation }) {
                     key={c.concept_key}
                     style={[styles.conceptRow, i > 0 && styles.conceptDivider]}
                   >
-                    <Text style={styles.conceptDot}>{BAND[band(c.mastery)].dot}</Text>
-                    <Text style={styles.conceptLabel} numberOfLines={1}>{c.label}</Text>
+                    <View style={[styles.conceptDot, { backgroundColor: BAND[band(c.mastery)].color }]} />
+                    <Text style={styles.conceptLabel} numberOfLines={3}>{c.label}</Text>
                     <Text style={[styles.conceptPct, { color: BAND[band(c.mastery)].color }]}>
                       {Math.round(c.mastery * 100)}%
                     </Text>
@@ -175,10 +176,10 @@ export default function KnowledgeMap({ route, navigation }) {
   );
 }
 
-function Stat({ n, label, dot }) {
+function Stat({ n, label, color }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statDot}>{dot}</Text>
+      <View style={[styles.statDot, { backgroundColor: color }]} />
       <Text style={styles.statN}>{n}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -202,13 +203,13 @@ const styles = StyleSheet.create({
     flex: 1, backgroundColor: palette.bg, borderRadius: radius.lg,
     paddingVertical: space.lg, alignItems: 'center', ...shadow.card,
   },
-  statDot: { fontSize: 18 },
+  statDot: { width: 12, height: 12, borderRadius: 6 },
   statN: { ...type.h1, marginTop: space.xs },
   statLabel: { ...type.caption },
   pct: { ...type.label, color: palette.inkSoft },
   conceptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, paddingHorizontal: space.sm },
-  conceptDivider: { borderTopWidth: 1, borderTopColor: palette.lineSoft },
-  conceptDot: { fontSize: 13, marginRight: space.sm },
+  conceptDivider: { borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
+  conceptDot: { width: 10, height: 10, borderRadius: 5, marginRight: space.sm },
   conceptLabel: { ...type.body, flex: 1 },
   conceptPct: { ...type.label },
 });

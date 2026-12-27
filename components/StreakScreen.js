@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { Text } from './ui/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { palette } from '../lib/theme';
+import { palette, fonts } from '../lib/theme';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -84,7 +85,7 @@ export default function StreakScreen({ navigation }) {
       <View style={[styles.hero, { paddingTop: insets.top + 8 }]}>
         <View style={styles.heroTop}>
           <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <Ionicons name="close" size={26} color={palette.white} />
+            <Ionicons name="chevron-back" size={26} color={palette.ink} />
           </TouchableOpacity>
           <Text style={styles.heroBarTitle}>Streak</Text>
           <View style={{ width: 26 }} />
@@ -92,22 +93,22 @@ export default function StreakScreen({ navigation }) {
         <View style={styles.heroBody}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroNum}>{streak}</Text>
-            <Text style={styles.heroLabel}>day streak!</Text>
+            <Text style={styles.heroLabel}>days in a row</Text>
           </View>
-          <Ionicons name="flame" size={96} color={palette.white} />
+          <Ionicons name="flame" size={88} color={palette.orange} />
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
         <View style={styles.freezeCard}>
-          <Ionicons name="snow" size={28} color={palette.blue} />
+          <Ionicons name="flame-outline" size={26} color={palette.orange} />
           <Text style={styles.freezeText}>
-            Keep it alive! Study any day to extend your streak. Your best run is{' '}
+            Study any lesson today to keep it going. Your best run is{' '}
             <Text style={{ fontWeight: '800', color: palette.ink }}>{longest} days</Text>.
           </Text>
         </View>
 
-        <Text style={styles.sectionTitle}>Streak Calendar</Text>
+        <Text style={styles.sectionTitle}>Days you studied</Text>
         <View style={styles.calCard}>
           <View style={styles.calHead}>
             <TouchableOpacity onPress={() => shiftMonth(-1)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -144,7 +145,7 @@ export default function StreakScreen({ navigation }) {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Streak Goal</Text>
+        <Text style={styles.sectionTitle}>Streak goal</Text>
         <View style={styles.goalCard}>
           <View style={styles.goalRow}>
             <Ionicons name="flag" size={22} color={palette.orange} />
@@ -164,20 +165,19 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
   center: { alignItems: 'center', justifyContent: 'center' },
 
-  hero: { backgroundColor: palette.orange, paddingHorizontal: 20, paddingBottom: 24,
-    borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
+  hero: { paddingHorizontal: 20, paddingBottom: 12 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroBarTitle: { color: palette.white, fontSize: 17, fontWeight: '800' },
+  heroBarTitle: { color: palette.ink, fontSize: 19, fontWeight: '800' },
   heroBody: { flexDirection: 'row', alignItems: 'center', marginTop: 18 },
-  heroNum: { color: palette.white, fontSize: 64, fontWeight: '900', lineHeight: 66 },
-  heroLabel: { color: palette.white, fontSize: 26, fontWeight: '800' },
+  heroNum: { color: palette.ink, fontSize: 72, fontWeight: '900', lineHeight: 76 },
+  heroLabel: { fontFamily: fonts.hand, color: palette.redPen, fontSize: 30 },
 
-  freezeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.bg,
-    borderRadius: 16, padding: 16, marginBottom: 22 },
+  freezeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.note,
+    borderRadius: 12, borderLeftWidth: 6, borderLeftColor: palette.noteEdge, padding: 16, marginBottom: 22 },
   freezeText: { flex: 1, color: palette.inkSoft, fontSize: 14, fontWeight: '600', lineHeight: 20 },
 
   sectionTitle: { fontSize: 20, fontWeight: '800', color: palette.ink, marginBottom: 12 },
-  calCard: { backgroundColor: palette.bg, borderRadius: 16, padding: 14, marginBottom: 24, borderWidth: 2, borderColor: palette.line },
+  calCard: { backgroundColor: palette.bg, borderRadius: 14, padding: 14, marginBottom: 24, borderWidth: 2, borderColor: palette.ink },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   calMonth: { fontSize: 16, fontWeight: '800', color: palette.ink },
   calRow: { flexDirection: 'row' },
@@ -185,11 +185,11 @@ const styles = StyleSheet.create({
   calCell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   calDay: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   calDayActive: { backgroundColor: palette.orange },
-  calDayToday: { backgroundColor: palette.gold },
+  calDayToday: { backgroundColor: palette.highlight },
   calDayText: { fontSize: 14, fontWeight: '700', color: palette.inkSoft },
   calDayTextOn: { color: palette.white },
 
-  goalCard: { backgroundColor: palette.bg, borderRadius: 16, padding: 16, borderWidth: 2, borderColor: palette.line },
+  goalCard: { backgroundColor: palette.bg, borderRadius: 14, padding: 16, borderWidth: 2, borderColor: palette.ink },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   goalText: { flex: 1, fontSize: 15, fontWeight: '800', color: palette.ink },
   goalCount: { fontSize: 14, fontWeight: '700', color: palette.inkSoft },

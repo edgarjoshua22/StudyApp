@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { Text } from './components/ui/AppText';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +26,8 @@ import SettingsScreen from './components/SettingsScreen';
 import MoreScreen from './components/MoreScreen';
 import * as Sentry from '@sentry/react-native';
 import { configureNotificationHandler } from './lib/reminders';
-import { palette } from './lib/theme';
+import { palette, fonts } from './lib/theme';
+import { Paper } from './components/ui';
 import { useFonts, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold } from '@expo-google-fonts/figtree';
 import { Caveat_700Bold } from '@expo-google-fonts/caveat';
 
@@ -45,23 +47,20 @@ if (process.env.EXPO_PUBLIC_SENTRY_DSN) {
 try { configureNotificationHandler(); } catch (_) {}
 
 const Stack = createNativeStackNavigator();
+
+// Every screen sits on the same grid paper, so the look carries across the app.
+const onPaper = ({ children }) => <View style={{ flex: 1 }}><Paper />{children}</View>;
+const NAV_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: palette.bg, card: palette.bg, primary: palette.primary, text: palette.ink, border: palette.line } };
 const Tab = createBottomTabNavigator();
 
 function HomeStack({ session }) {
   return (
-    <Stack.Navigator
-      screenOptions={{
-        headerStyle: { backgroundColor: palette.bgSoft },
-        headerTintColor: palette.primary,
-        headerTitleStyle: { fontWeight: '600', color: palette.ink },
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: palette.bgSoft },
-      }}>
-      {/* Home is full-bleed: its own bright hero replaces the header bar. */}
-      <Stack.Screen name="Classrooms" options={{ headerShown: false }}>
+    <Stack.Navigator screenLayout={onPaper}
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
+      <Stack.Screen name="Classrooms">
         {(props) => <ClassroomsScreen {...props} session={session} />}
       </Stack.Screen>
-      <Stack.Screen name="ClassroomDetail" component={ClassroomDetail} options={{ title: '' }} />
+      <Stack.Screen name="ClassroomDetail" component={ClassroomDetail} />
       <Stack.Screen name="LessonPath" component={LessonPath} options={{ headerShown: false }} />
       <Stack.Screen name="Lesson" component={LessonScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Flashcards" component={FlashcardsScreen} options={{ headerShown: false }} />
@@ -75,62 +74,72 @@ function HomeStack({ session }) {
 }
 
 // The "More" tab: a menu page that opens Profile and Settings (Settings holds
-// Log out). Presented as modal cards so they slide up over the menu.
+// Log out).
 function MoreStack({ session }) {
   return (
-    <Stack.Navigator
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bgSoft } }}>
+    <Stack.Navigator screenLayout={onPaper}
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
       <Stack.Screen name="MoreMenu">
         {(props) => <MoreScreen {...props} session={session} />}
       </Stack.Screen>
-      <Stack.Screen name="Profile" options={{ presentation: 'modal' }}>
+      <Stack.Screen name="Profile">
         {(props) => <ProfileScreen {...props} session={session} />}
       </Stack.Screen>
-      <Stack.Screen name="Settings" options={{ presentation: 'modal' }}>
+      <Stack.Screen name="Settings">
         {(props) => <SettingsScreen {...props} session={session} />}
       </Stack.Screen>
     </Stack.Navigator>
   );
 }
 
-// Bottom bar: clean line icons (no labels), active tab wrapped in a rounded
-// violet-tinted box. Icons come from Ionicons so they match the new identity.
+// Bottom bar: three labelled tabs. Labels, not just icons, because people find
+// labelled tabs faster. Tapping a tab always opens its first screen (Android's
+// bottom-navigation pattern), so Home always means Home. Lessons in progress are
+// one tap away again from the Continue card on Home.
 const NAV_ICON = {
   Home: { on: 'home', off: 'home-outline' },
   Chat: { on: 'chatbubble-ellipses', off: 'chatbubble-ellipses-outline' },
-  More: { on: 'grid', off: 'grid-outline' },
+  More: { on: 'person-circle', off: 'person-circle-outline' },
 };
+const NAV_LABEL = { Home: 'Home', Chat: 'Ask Kit', More: 'You' };
+
+// Lessons, quizzes and card reviews take the whole screen, so the tab bar steps
+// aside there; the back or close button is the way out.
+const FOCUS_SCREENS = ['Lesson', 'Quiz', 'Flashcards', 'MatchGame'];
 
 function FunTabBar({ state, navigation }) {
   const insets = useSafeAreaInsets();
+  const inner = state.routes[state.index].state;
+  if (inner && FOCUS_SCREENS.includes(inner.routes[inner.index]?.name)) return null;
   return (
     <View style={[tabStyles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {state.routes.map((route, index) => {
         const focused = state.index === index;
         const onPress = () => {
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+          if (event.defaultPrevented) return;
+          // Back to the tab's first screen, wherever it was left.
+          if (route.state?.key && route.state.index > 0) {
+            navigation.dispatch({ ...StackActions.popToTop(), target: route.state.key });
+          }
+          if (!focused) navigation.navigate(route.name);
         };
-        const onLongPress = () => navigation.emit({ type: 'tabLongPress', target: route.key });
         const icon = NAV_ICON[route.name] || { on: 'ellipse', off: 'ellipse-outline' };
+        const label = NAV_LABEL[route.name] || route.name;
         return (
           <TouchableOpacity
             key={route.key}
             style={tabStyles.item}
             onPress={onPress}
-            onLongPress={onLongPress}
             activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={route.name}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
             accessibilityState={focused ? { selected: true } : {}}
           >
             <View style={[tabStyles.iconBox, focused && tabStyles.iconBoxActive]}>
-              <Ionicons
-                name={focused ? icon.on : icon.off}
-                size={26}
-                color={focused ? palette.primary : palette.hint}
-              />
+              <Ionicons name={focused ? icon.on : icon.off} size={24} color={focused ? palette.primary : palette.inkSoft} />
             </View>
+            <Text style={[tabStyles.label, focused && tabStyles.labelActive]}>{label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -162,7 +171,7 @@ function SafeApp() {
     return () => { active = false; };
   }, [session]);
 
-  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: palette.bgSoft }} />;
+  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: palette.bg }} />;
 
   if (!session) {
     return (
@@ -177,7 +186,7 @@ function SafeApp() {
   if (onboarded === null) {
     return (
       <SafeAreaProvider>
-        <View style={{ flex: 1, backgroundColor: palette.bgSoft, justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, backgroundColor: palette.bg, justifyContent: 'center', alignItems: 'center' }}>
           <ActivityIndicator color={palette.primary} size="large" />
         </View>
         <StatusBar style="dark" />
@@ -197,13 +206,13 @@ function SafeApp() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
+      <NavigationContainer theme={NAV_THEME}>
         <Tab.Navigator
           screenOptions={{ headerShown: false }}
           tabBar={(props) => <FunTabBar {...props} />}
         >
           <Tab.Screen name="Home">{() => <HomeStack session={session} />}</Tab.Screen>
-          <Tab.Screen name="Chat">{() => <ChatScreen session={session} />}</Tab.Screen>
+          <Tab.Screen name="Chat">{(props) => <ChatScreen {...props} session={session} />}</Tab.Screen>
           <Tab.Screen name="More">{() => <MoreStack session={session} />}</Tab.Screen>
         </Tab.Navigator>
       </NavigationContainer>
@@ -256,20 +265,15 @@ export default process.env.EXPO_PUBLIC_SENTRY_DSN ? Sentry.wrap(App) : App;
 const tabStyles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.97)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: palette.line,
-    paddingTop: 8,
+    backgroundColor: palette.bg,
+    borderTopWidth: 2,
+    borderTopColor: palette.ink,
+    paddingTop: 6,
     paddingHorizontal: 6,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  iconBox: {
-    width: 64, height: 44, borderRadius: 14,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: 'transparent',
-  },
-  icon: { width: 34, height: 34 },
-  iconBoxActive: {
-    backgroundColor: palette.primarySoft,
-  },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56 },
+  iconBox: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  iconBoxActive: { backgroundColor: palette.primarySoft },
+  label: { fontFamily: fonts.ui, fontSize: 12, color: palette.inkSoft, marginTop: 2 },
+  labelActive: { color: palette.primary, fontFamily: fonts.displayMedium },
 });

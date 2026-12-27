@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Linking } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator, Linking } from 'react-native';
+import { Text } from './ui/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { PRIVACY_POLICY_URL, DELETE_ACCOUNT_URL } from '../lib/legal';
 import { palette, space, type, fonts } from '../lib/theme';
-import { Paper } from './ui';
+import { ScreenHeader } from './ui';
 
 export default function SettingsScreen({ session, navigation }) {
   const insets = useSafeAreaInsets();
@@ -51,19 +52,12 @@ export default function SettingsScreen({ session, navigation }) {
 
   return (
     <View style={styles.container}>
-      <Paper />
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.close}
-          accessibilityRole="button" accessibilityLabel="Close settings">
-          <Ionicons name="close" size={28} color={palette.inkSoft} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Settings" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: insets.bottom + 32 }}>
-        <Text style={styles.title} accessibilityRole="header">Settings</Text>
         <Text style={styles.email} numberOfLines={1}>{email}</Text>
 
-        <Row icon="notifications-outline" label="Notifications" onPress={() => navigation.goBack()} />
+        <Row icon="notifications-outline" label="Notifications" onPress={() => Linking.openSettings()} />
         <Row icon="shield-checkmark-outline" label="Privacy policy" onPress={() => Linking.openURL(PRIVACY_POLICY_URL)} />
         <Row icon="log-out-outline" label="Log out" onPress={confirmLogout} busy={busy === 'logout'} />
         <Row icon="trash-outline" label="Delete account" danger onPress={confirmDelete} busy={busy === 'delete'} />
@@ -89,7 +83,7 @@ function Row({ icon, label, onPress, danger, busy }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bg },
+  container: { flex: 1 },
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.sm },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { ...type.hero },

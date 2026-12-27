@@ -1,55 +1,59 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet,
-  Modal, ScrollView, KeyboardAvoidingView, Platform, Linking,
-} from 'react-native';
+import { View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { Text, TextInput } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
-import { palette, space, radius, shadow } from '../lib/theme';
-import { RichText } from './ui';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { palette, fonts, space, radius, shadow } from '../lib/theme';
+import { RichText, Paper, Fox, KitNote } from './ui';
 
-const AI_MODEL = 'Gemini'; // fallback label until a real answer comes back
+const LAST_CLASS = 'chat.lastClassroom';
 
 // Rotating placeholder while the tutor works (handouts first, then reasoning).
-const STAGES = ['Thinking…', 'Reading your handouts…', 'Putting it together…'];
+const STAGES = ['Thinking…', 'Checking your handouts…', 'Writing it up…'];
 
 // Explainer chips. Each RESTYLES the tutor's last answer (handled server-side by
 // /ask?style=…) rather than asking a new question — so it never re-runs retrieval.
 const EXPLAIN = [
-  { style: 'simple',  chip: '🧒 Simpler',  say: 'Explain that more simply.' },
-  { style: 'analogy', chip: '🔗 Analogy',  say: 'Give me an analogy for that.' },
-  { style: 'example', chip: '📝 Example',  say: 'Show me a worked example.' },
+  { style: 'simple',  chip: 'Simpler',  say: 'Explain that more simply.' },
+  { style: 'analogy', chip: 'Analogy',  say: 'Give me an analogy for that.' },
+  { style: 'example', chip: 'Example',  say: 'Show me a worked example.' },
 ];
 
-// 'gemini-3-flash' -> 'Gemini 3 Flash'
-function prettyModel(id) {
-  if (!id) return AI_MODEL;
-  return id
-    .split('-')
-    .map((p) => (/^\d/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
-    .join(' ');
-}
-
-export default function ChatScreen({ session }) {
+export default function ChatScreen({ session, route }) {
   const [classrooms, setClassrooms] = useState([]);
   const [selected, setSelected] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [lastModel, setLastModel] = useState(null);
   const listRef = useRef(null);
 
+  // Keep the class you picked: a class opened from a subject page wins, then
+  // the one you used last (saved on the phone), then your newest class.
+  const wanted = route?.params?.classroomId;
   useFocusEffect(useCallback(() => {
-    supabase.from('classrooms').select('*').order('created_at', { ascending: false })
-      .then(({ data }) => {
-        setClassrooms(data || []);
-        if (data && data.length && !selected) setSelected(data[0]);
-      });
-  }, []));
+    let active = true;
+    (async () => {
+      const { data } = await supabase.from('classrooms').select('*').order('created_at', { ascending: false });
+      if (!active) return;
+      const list = data || [];
+      setClassrooms(list);
+      const saved = await AsyncStorage.getItem(LAST_CLASS).catch(() => null);
+      setSelected((cur) => list.find((c) => c.id === wanted) || (cur && list.find((c) => c.id === cur.id))
+        || list.find((c) => c.id === saved) || list[0] || null);
+    })();
+    return () => { active = false; };
+  }, [wanted]));
+
+  function pick(c) {
+    setSelected(c);
+    setPickerOpen(false);
+    AsyncStorage.setItem(LAST_CLASS, c.id).catch(() => {});
+  }
 
   // Load this classroom's own saved chat history whenever the selection changes.
   // This gives each classroom a dedicated, persistent thread.
@@ -114,10 +118,10 @@ export default function ChatScreen({ session }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ history }),
+        timeout: 60000,
       });
       const data = await response.json();
       const answer = data.answer || 'Sorry, I could not find an answer.';
-      if (data.model) setLastModel(data.model);
 
       // Save the tutor's reply to this classroom's history.
       supabase.from('chat_messages').insert({
@@ -136,7 +140,7 @@ export default function ChatScreen({ session }) {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === thinkingId
-            ? { ...m, text: '⚠️ Could not reach the tutor. Make sure the backend (Docker) is running.' }
+            ? { ...m, text: '⚠️ Kit took too long to answer. Check your connection and ask again.', failed: true }
             : m
         )
       );
@@ -153,23 +157,19 @@ export default function ChatScreen({ session }) {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header: classroom selector + model badge */}
+    <View style={styles.container}>
+      <Paper />
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      {/* Which class you're asking about. Tap to switch; it stays picked. */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.classPicker} onPress={() => setPickerOpen(true)} activeOpacity={0.7}>
-          <Ionicons name="book" size={18} color={palette.blueDark} />
-          <Text style={styles.classPickerText} numberOfLines={1}>
-            {selected ? selected.name : 'No classroom'}
-          </Text>
-          <Ionicons name="chevron-down" size={18} color={palette.blueDark} />
+        <Text style={styles.headerLabel}>Asking about</Text>
+        <TouchableOpacity style={styles.classPicker} onPress={() => setPickerOpen(true)} activeOpacity={0.7}
+          accessibilityRole="button" accessibilityLabel={`Asking about ${selected ? selected.name : 'no class'}. Change class`}>
+          <Text style={styles.classPickerText}>{selected ? selected.name : 'No class yet'}</Text>
+          <Ionicons name="chevron-down" size={20} color={palette.primary} />
         </TouchableOpacity>
-        <View style={styles.modelBadge}>
-          <Ionicons name="sparkles" size={13} color={palette.purpleDark} />
-          <Text style={styles.modelText}>{lastModel ? prettyModel(lastModel) : AI_MODEL}</Text>
-        </View>
       </View>
 
-      {/* Messages */}
       <FlatList
         ref={listRef}
         data={messages}
@@ -177,13 +177,16 @@ export default function ChatScreen({ session }) {
         contentContainerStyle={{ padding: space.lg, flexGrow: 1 }}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>🧠</Text>
-            <Text style={styles.emptyText}>Ask your study buddy anything</Text>
+            <Fox size={110} sticker />
+            <Text style={styles.emptyText}>Ask Kit anything</Text>
             <Text style={styles.emptySub}>
               {selected
-                ? `Starts with your "${selected.name}" handouts, then fills the gaps with wider knowledge and the web. Tap the name above to switch.`
-                : 'Add a classroom first, then come back to ask questions.'}
+                ? (selected.origin === 'ai_course'
+                  ? `Kit answers your ${selected.name} questions from what it knows.`
+                  : `Kit answers from your ${selected.name} handouts first, then from what it knows.`)
+                : 'Add a subject on Home first, then come back with questions.'}
             </Text>
+            {selected ? <KitNote style={{ marginTop: space.lg, transform: [{ rotate: '-3deg' }] }}>try: "explain the main idea simply"</KitNote> : null}
           </View>
         }
         renderItem={({ item }) => (
@@ -195,15 +198,17 @@ export default function ChatScreen({ session }) {
             </View>
           ) : (
             <View style={[styles.bubbleRow, styles.rowLeft]}>
-              <View style={styles.aiAvatar}><Text style={styles.aiAvatarText}>🧠</Text></View>
-              <View style={[styles.bubble, styles.aiBubble]}>
-                <RichText text={item.text} style={styles.aiText} />
+              <View style={styles.aiAvatar}><Fox size={34} /></View>
+              <View style={[styles.bubble, styles.aiBubble, item.failed && styles.failBubble]}>
+                {STAGES.includes(item.text)
+                  ? <Text style={styles.waitText}>{item.text}</Text>
+                  : <RichText text={item.text.replace(/^⚠️ /, '')} style={styles.aiText} />}
                 {item.web && item.web.length ? (
                   <View style={styles.sources}>
-                    <Text style={styles.sourcesLabel}>🌐 From the web</Text>
+                    <Text style={styles.sourcesLabel}>From the web</Text>
                     {item.web.slice(0, 3).map((s, i) => (
                       <TouchableOpacity key={i} onPress={() => Linking.openURL(s.url)} activeOpacity={0.7}>
-                        <Text style={styles.sourceLink} numberOfLines={1}>• {s.title}</Text>
+                        <Text style={styles.sourceLink} numberOfLines={1}>{s.title}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -214,13 +219,12 @@ export default function ChatScreen({ session }) {
         )}
       />
 
-      {/* Input bar */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {/* Explainer chips — restyle the tutor's last answer (only once there is one) */}
         {hasAnswer && !loading ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {EXPLAIN.map((e) => (
-              <TouchableOpacity key={e.style} style={styles.chip} onPress={() => send({ style: e.style, say: e.say })} activeOpacity={0.8}>
+              <TouchableOpacity key={e.style} style={styles.chip} onPress={() => send({ style: e.style, say: e.say })} activeOpacity={0.8}
+                accessibilityRole="button">
                 <Text style={styles.chipText}>{e.chip}</Text>
               </TouchableOpacity>
             ))}
@@ -229,37 +233,38 @@ export default function ChatScreen({ session }) {
         <View style={styles.inputBar}>
           <TextInput
             style={styles.textInput}
-            placeholder={selected ? 'Type your question…' : 'Add a classroom first'}
+            placeholder={selected ? `Ask about ${selected.name}` : 'Add a subject first'}
             placeholderTextColor={palette.hint}
             value={input}
             onChangeText={setInput}
             editable={!!selected}
             multiline
+            accessibilityLabel="Your question"
           />
-          <TouchableOpacity style={[styles.sendButton, !input.trim() && styles.sendDisabled]} onPress={() => send()}>
+          <TouchableOpacity style={[styles.sendButton, (!input.trim() || loading) && styles.sendDisabled]} onPress={() => send()}
+            accessibilityRole="button" accessibilityLabel="Send">
             <Ionicons name="arrow-up" size={22} color={palette.white} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+      </SafeAreaView>
 
-      {/* Classroom picker modal */}
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={() => setPickerOpen(false)}>
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Ask in which classroom?</Text>
+            <Text style={styles.sheetTitle}>Ask about which subject?</Text>
             <ScrollView>
               {classrooms.length === 0 ? (
-                <Text style={styles.noClass}>No classrooms yet. Add one from the Home tab.</Text>
+                <Text style={styles.noClass}>No subjects yet. Add one on Home.</Text>
               ) : (
                 classrooms.map((c) => (
-                  <TouchableOpacity key={c.id} style={styles.option}
-                    onPress={() => { setSelected(c); setPickerOpen(false); }}>
-                    <Ionicons name="book-outline" size={20} color={palette.blueDark} />
-                    <View style={{ flex: 1, marginLeft: 12 }}>
+                  <TouchableOpacity key={c.id} style={styles.option} onPress={() => pick(c)} accessibilityRole="button"
+                    accessibilityState={selected?.id === c.id ? { selected: true } : {}}>
+                    <View style={{ flex: 1 }}>
                       <Text style={styles.optionName}>{c.name}</Text>
-                      <Text style={styles.optionSem}>{c.semester}</Text>
+                      {c.semester ? <Text style={styles.optionSem}>{c.semester}</Text> : null}
                     </View>
-                    {selected?.id === c.id && <Ionicons name="checkmark-circle" size={22} color={palette.green} />}
+                    {selected?.id === c.id && <Ionicons name="checkmark-circle" size={24} color={palette.primary} />}
                   </TouchableOpacity>
                 ))
               )}
@@ -267,58 +272,52 @@ export default function ChatScreen({ session }) {
           </View>
         </TouchableOpacity>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bgSoft },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: space.lg, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: palette.lineSoft, backgroundColor: palette.bg },
-  classPicker: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.blueSoft,
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, flexShrink: 1, maxWidth: '65%' },
-  classPickerText: { fontSize: 15, fontWeight: '800', color: palette.blueDark, flexShrink: 1 },
-  modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette.purpleSoft,
-    paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill },
-  modelText: { fontSize: 13, fontWeight: '800', color: palette.purpleDark },
+  container: { flex: 1, backgroundColor: palette.bg },
+  header: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, borderBottomWidth: 2, borderBottomColor: palette.ink, backgroundColor: palette.bg },
+  headerLabel: { fontFamily: fonts.hand, fontSize: 20, color: palette.redPen },
+  classPicker: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  classPickerText: { fontFamily: fonts.display, fontSize: 22, lineHeight: 27, color: palette.ink, flexShrink: 1 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 },
-  emptyEmoji: { fontSize: 56, marginBottom: space.md },
-  emptyText: { fontSize: 19, fontWeight: '800', color: palette.ink },
-  emptySub: { fontSize: 14, color: palette.inkSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 20, fontWeight: '500' },
+  emptyText: { fontFamily: fonts.display, fontSize: 24, color: palette.ink, marginTop: space.md },
+  emptySub: { fontFamily: fonts.body, fontSize: 16, color: palette.inkSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 22 },
 
   bubbleRow: { marginBottom: space.md, flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   rowRight: { justifyContent: 'flex-end' },
   rowLeft: { justifyContent: 'flex-start' },
-  aiAvatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: palette.purpleSoft, justifyContent: 'center', alignItems: 'center' },
-  aiAvatarText: { fontSize: 16 },
-  bubble: { maxWidth: '78%', paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.lg },
-  userBubble: { backgroundColor: palette.blue, borderBottomRightRadius: 4 },
-  aiBubble: { backgroundColor: palette.bg, borderBottomLeftRadius: 4, ...shadow.card },
-  userText: { color: palette.white, fontSize: 15, lineHeight: 21, fontWeight: '500' },
-  aiText: { color: palette.ink, fontSize: 15, lineHeight: 21, fontWeight: '500' },
-  sources: { marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: palette.lineSoft, gap: 3 },
-  sourcesLabel: { fontSize: 11, fontWeight: '800', color: palette.inkSoft, letterSpacing: 0.4, marginBottom: 2 },
-  sourceLink: { fontSize: 12, fontWeight: '600', color: palette.blue },
+  aiAvatar: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '80%', paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.ink },
+  userBubble: { backgroundColor: palette.primary, borderColor: palette.primaryDark, borderBottomRightRadius: 4 },
+  aiBubble: { backgroundColor: palette.bg, borderBottomLeftRadius: 4 },
+  failBubble: { borderColor: palette.redPen, borderStyle: 'dashed' },
+  userText: { fontFamily: fonts.body, color: palette.white, fontSize: 16, lineHeight: 22 },
+  aiText: { color: palette.ink, fontSize: 16, lineHeight: 23 },
+  waitText: { fontFamily: fonts.hand, fontSize: 22, color: palette.primary },
+  sources: { marginTop: 10, paddingTop: 8, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed', gap: 3 },
+  sourcesLabel: { fontFamily: fonts.ui, fontSize: 13, color: palette.inkSoft, marginBottom: 2 },
+  sourceLink: { fontFamily: fonts.ui, fontSize: 14, color: palette.primary, textDecorationLine: 'underline' },
 
   chipRow: { paddingHorizontal: space.md, paddingTop: space.sm, gap: space.sm, flexDirection: 'row' },
-  chip: { backgroundColor: palette.purpleSoft, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
-  chipText: { fontSize: 13, fontWeight: '800', color: palette.purpleDark },
+  chip: { backgroundColor: palette.bg, borderRadius: radius.pill, borderWidth: 2, borderColor: palette.ink, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
+  chipText: { fontFamily: fonts.ui, fontSize: 15, color: palette.ink },
 
-  inputBar: { flexDirection: 'row', alignItems: 'flex-end', padding: space.md, gap: space.sm,
-    borderTopWidth: 1, borderTopColor: palette.lineSoft, backgroundColor: palette.bg },
-  textInput: { flex: 1, backgroundColor: palette.bgSoft, borderRadius: radius.xl, paddingHorizontal: 16,
-    paddingTop: 12, paddingBottom: 12, fontSize: 15, maxHeight: 120, color: palette.ink },
-  sendButton: { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.primary,
-    justifyContent: 'center', alignItems: 'center', ...shadow.card },
-  sendDisabled: { backgroundColor: palette.line },
+  inputBar: { flexDirection: 'row', alignItems: 'flex-end', padding: space.md, gap: space.sm, backgroundColor: 'transparent' },
+  textInput: { flex: 1, backgroundColor: palette.bg, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.ink, paddingHorizontal: 16,
+    paddingTop: 12, paddingBottom: 12, fontSize: 16, maxHeight: 120, color: palette.ink },
+  sendButton: { width: 50, height: 50, borderRadius: 25, backgroundColor: palette.primary, justifyContent: 'center', alignItems: 'center' },
+  sendDisabled: { backgroundColor: '#9AA3B8' },
 
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  sheet: { width: '100%', maxHeight: '60%', backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.sm },
-  sheetTitle: { fontSize: 13, fontWeight: '700', color: palette.inkSoft, paddingHorizontal: 18, paddingVertical: 10 },
-  option: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 18,
-    borderTopWidth: 1, borderTopColor: palette.lineSoft },
-  optionName: { fontSize: 16, fontWeight: '700', color: palette.ink },
-  optionSem: { fontSize: 12, color: palette.inkSoft, marginTop: 2 },
+  sheet: { width: '100%', maxHeight: '60%', backgroundColor: palette.bg, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.ink, paddingVertical: space.sm },
+  sheetTitle: { fontFamily: fonts.display, fontSize: 18, color: palette.ink, paddingHorizontal: 18, paddingVertical: 10 },
+  option: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 18, minHeight: 56,
+    borderTopWidth: 1.5, borderTopColor: '#C9D3EA' },
+  optionName: { fontFamily: fonts.displayMedium, fontSize: 17, color: palette.ink },
+  optionSem: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 2 },
   noClass: { padding: 20, textAlign: 'center', color: palette.inkSoft, fontSize: 15 },
 });

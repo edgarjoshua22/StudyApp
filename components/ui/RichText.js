@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
+import { Text } from './AppText';
 import { palette, space } from '../../lib/theme';
 
 const MONO = Platform.OS === 'ios' ? 'Menlo' : 'monospace';

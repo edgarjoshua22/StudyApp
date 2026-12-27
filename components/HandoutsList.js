@@ -1,8 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
-import {
-  View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert,
-  Animated, PanResponder, Modal, TextInput, KeyboardAvoidingView, Platform, ScrollView,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Animated, PanResponder, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Text, TextInput } from './ui/AppText';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
@@ -437,7 +435,7 @@ export default function HandoutsList({ classroomId }) {
               <View style={styles.docCard}>
                 <View style={styles.docIcon}><Text style={{ fontSize: 20 }}>📄</Text></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.docName} numberOfLines={1}>{doc.file_name}</Text>
+                  <Text style={styles.docName} numberOfLines={3}>{doc.file_name}</Text>
                   <View style={styles.metaRow}>
                     <StatusBadge status={doc.status} />
                     {doc.notes ? <Text style={styles.notesTag}>· 📝 notes</Text> : null}
@@ -478,7 +476,7 @@ export default function HandoutsList({ classroomId }) {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.notesWrap}>
           <View style={styles.notesSheet}>
             <View style={styles.notesHeader}>
-              <Text style={styles.notesTitle} numberOfLines={1}>{notesDoc?.file_name}</Text>
+              <Text style={styles.notesTitle} numberOfLines={3}>{notesDoc?.file_name}</Text>
               <TouchableOpacity onPress={() => setNotesDoc(null)}><Ionicons name="close" size={26} color="#999" /></TouchableOpacity>
             </View>
             <TextInput
@@ -511,7 +509,7 @@ export default function HandoutsList({ classroomId }) {
               {orderList.map((item, index) => (
                 <View key={item.id} style={styles.reorderRow}>
                   <Text style={styles.reorderNum}>{index + 1}</Text>
-                  <Text style={styles.reorderName} numberOfLines={1}>{item.file_name}</Text>
+                  <Text style={styles.reorderName} numberOfLines={3}>{item.file_name}</Text>
                   <TouchableOpacity
                     style={[styles.arrowBtn, index === 0 && styles.arrowDisabled]}
                     onPress={() => move(index, -1)}
@@ -553,7 +551,7 @@ export default function HandoutsList({ classroomId }) {
 
             {plan ? (
               <View style={styles.planCard}>
-                <Text style={styles.planCardName} numberOfLines={1}>📋 {plan.file_name}</Text>
+                <Text style={styles.planCardName} numberOfLines={3}>📋 {plan.file_name}</Text>
                 <Text style={styles.planCardMeta}>
                   {plan.topic_count ? `${plan.topic_count} topics` : 'Not ordered yet'}
                   {plan.last_ordered_at ? ` \u00b7 last run ${new Date(plan.last_ordered_at).toLocaleDateString()}` : ''}
@@ -721,7 +719,7 @@ const styles = StyleSheet.create({
   reorderSheet: { backgroundColor: palette.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24,
     padding: 20, paddingBottom: 28, maxHeight: '85%' },
   reorderHint: { fontSize: 13, color: palette.inkSoft, marginBottom: 14, lineHeight: 19 },
-  reorderRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.bgSoft,
+  reorderRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.bg,
     borderRadius: 12, padding: 12, marginBottom: 8 },
   reorderNum: { width: 26, fontSize: 15, fontWeight: 'bold', color: palette.blue },
   reorderName: { flex: 1, fontSize: 15, fontWeight: '600', color: palette.ink, marginRight: 8 },

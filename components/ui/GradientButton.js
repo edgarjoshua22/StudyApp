@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { gradient as g, radius, palette, fonts } from '../../lib/theme';
 import { PressScale } from './motion';
 

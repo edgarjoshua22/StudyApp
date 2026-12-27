@@ -1,15 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet,
-  Alert, ActivityIndicator, Modal, ScrollView,
-} from 'react-native';
+import { View, TouchableOpacity, FlatList, StyleSheet, Alert, ActivityIndicator, Modal, ScrollView } from 'react-native';
+import { Text, TextInput } from './ui/AppText';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { palette, fonts, subjectIcon, space, radius, type, shadow } from '../lib/theme';
-import { GradientButton, KitStroll, KitNote, Paper, Circled, PressScale, FadeIn, Highlight } from './ui';
+import { GradientButton, KitStroll, Circled, PressScale, FadeIn, Highlight } from './ui';
 import { words } from '../lib/copy';
 
 const TAB_COLORS = [palette.primary, palette.redPen, palette.green, palette.orange, palette.teal];
@@ -32,12 +30,6 @@ function daysUntil(iso) {
   const t = new Date(); t.setHours(0, 0, 0, 0);
   return Math.round((new Date(y, m - 1, d) - t) / 86400000);
 }
-// "EE 155: Signals and Systems" -> "EE 155"; long plain names get trimmed.
-function shortName(n = '') {
-  const head = n.split(':')[0].trim();
-  return head.length > 22 ? head.slice(0, 20).trim() + '…' : head;
-}
-
 function Dropdown({ placeholder, value, options, onSelect }) {
   const [open, setOpen] = useState(false);
   return (
@@ -75,7 +67,8 @@ export default function ClassroomsScreen({ navigation, session }) {
   const [profile, setProfile] = useState(null);
   const [dueCount, setDueCount] = useState(0);
   const [nextExam, setNextExam] = useState(null);
-  const [steps, setSteps] = useState([]);   // today's page: last done + next two
+  const [steps, setSteps] = useState([]);   // the next stops on the current subject's path
+  const [stats, setStats] = useState({});   // { [classroomId]: { total, done, last } }
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
@@ -108,7 +101,24 @@ export default function ClassroomsScreen({ navigation, session }) {
     }
   }
 
-  useFocusEffect(useCallback(() => { fetchClassrooms(); fetchProfile(); fetchDue(); fetchExam(); }, []));
+  useFocusEffect(useCallback(() => { fetchClassrooms(); fetchProfile(); fetchDue(); fetchExam(); fetchStats(); }, []));
+
+  // How far along each subject is, and when it was last studied.
+  async function fetchStats() {
+    const { data: ls } = await supabase.from('lessons').select('id,classroom_id,kind');
+    const { data: prog } = await supabase.from('lesson_progress').select('lesson_id,completed_at').eq('user_id', session.user.id);
+    const when = Object.fromEntries((prog || []).map((p) => [p.lesson_id, p.completed_at]));
+    const out = {};
+    (ls || []).filter((l) => l.kind === 'lesson' || l.kind === 'review').forEach((l) => {
+      const o = (out[l.classroom_id] ||= { total: 0, done: 0, last: null });
+      o.total += 1;
+      if (when[l.id] !== undefined) {
+        o.done += 1;
+        if (when[l.id] && (!o.last || when[l.id] > o.last)) o.last = when[l.id];
+      }
+    });
+    setStats(out);
+  }
 
   // The nearest exam from today on, across all subjects (RLS: own rows only).
   async function fetchExam() {
@@ -131,10 +141,10 @@ export default function ClassroomsScreen({ navigation, session }) {
     const tname = Object.fromEntries((tps || []).map((t) => [t.id, t.name]));
     let i = stops.findIndex((l) => !done.has(l.id));
     if (i < 0) i = stops.length;
-    const pick = stops.slice(Math.max(0, i - 1), i + 2);
-    setSteps(pick.map((l) => ({
-      id: l.id, done: done.has(l.id),
-      label: l.kind === 'review' ? `${tname[l.topic_id] || 'Topic'} quiz` : `${tname[l.topic_id] || l.title}${tname[l.topic_id] ? `, ${l.title.toLowerCase()}` : ''}`,
+    setSteps(stops.slice(i, i + 3).map((l, k) => ({
+      id: l.id, current: k === 0,
+      title: l.kind === 'review' ? 'Topic quiz' : l.title,
+      topic: tname[l.topic_id] || null,
     })));
   }
 
@@ -200,98 +210,94 @@ export default function ClassroomsScreen({ navigation, session }) {
   // The one thing that matters today, said plainly: the next exam if there is
   // one, otherwise today's goal. This is the only loud line on the screen.
   const examClass = nextExam && classrooms.find((c) => c.id === nextExam.classroom_id);
-  const recent = examClass || classrooms[0];
+  const lastStudied = [...classrooms].filter((c) => stats[c.id]?.last)
+    .sort((a, b) => (stats[b.id].last > stats[a.id].last ? 1 : -1))[0];
+  const recent = lastStudied || examClass || classrooms[0];
+  const recentStats = recent ? stats[recent.id] : null;
   React.useEffect(() => { if (recent?.id) fetchSteps(recent.id); }, [recent?.id]);
   const days = nextExam ? daysUntil(nextExam.exam_date) : null;
-  const headline = nextExam
-    ? (days <= 0 ? `${nextExam.name} is today.` : days === 1 ? `${nextExam.name} is tomorrow.` : `${nextExam.name} in\u00a0${days}\u00a0days.`)
-    : goalDone ? `Goal done${name1 ? `, ${name1}` : ''}.`
-    : recent ? 'Pick up where you left off.' : 'Start with one subject.';
-  const subline = nextExam
-    ? (days <= 1 ? 'A quick review now beats a long night later.' : `A short lesson today keeps ${shortName(recent?.name).replace(/ /g, '\u00a0')} on track.`)
-    : goalDone ? 'Anything more today is a bonus.'
-    : recent ? `${goal ? goal - todayXp : 10} XP to today's goal.` : 'Add a subject and your first handout. Kit does the rest.';
-
   const examWords = nextExam ? (days <= 0 ? 'is today.' : days === 1 ? 'is tomorrow.' : null) : null;
-  const kitAside = nextExam ? 'one a day\nand you\'re set' : steps.length ? 'start here' : 'add a subject\nto begin';
 
   return (
     <View style={styles.container}>
-      <Paper />
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: 80 }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: 48 }}>
           <View style={styles.topBar}>
-            <Text style={styles.topSubject} numberOfLines={1}>{recent ? shortName(recent.name) : 'StudyApp'}</Text>
+            <Text style={styles.hello} numberOfLines={1}>{name1 ? `Hi, ${name1}` : 'StudyApp'}</Text>
             <PressScale style={styles.chip} onPress={() => navigation.navigate('Streak')} accessibilityLabel={`${streak} day streak`}>
               <Ionicons name="flame" size={17} color={palette.orange} />
               <Text style={styles.chipText}>{streak} {streak === 1 ? 'day' : 'days'}</Text>
             </PressScale>
           </View>
 
-          {/* The headline: the exam circled in red pen, the time left highlighted. */}
-          <FadeIn style={styles.heroBlock}>
-            {nextExam ? (
-              <>
-                <Circled><Text style={styles.hero} accessibilityRole="header">{nextExam.name}</Text></Circled>
-                <View style={styles.heroLine}>
-                  {examWords ? <Text style={styles.hero}>{examWords}</Text> : (
-                    <>
-                      <Text style={styles.hero}>in </Text>
-                      <Highlight progress={1} color={palette.highlight} delay={500}>
-                        <Text style={styles.hero}>{days} days</Text>
-                      </Highlight>
-                      <Text style={styles.hero}>.</Text>
-                    </>
-                  )}
-                </View>
-              </>
-            ) : <Text style={styles.hero} accessibilityRole="header">{headline}</Text>}
-          </FadeIn>
-
-          <View style={styles.kitRow}>
-            <KitNote style={styles.kitAside}>{kitAside} →</KitNote>
-            <KitStroll size={112} tilt={-6} mood={goalDone ? 'cheer' : 'idle'} />
-          </View>
-
-          {/* Today's page: last thing done, then what's next. */}
-          {steps.length ? (
-            <View style={styles.list}>
-              {steps.map((st) => (
-                <View key={st.id} style={styles.li} accessible accessibilityLabel={`${st.label}${st.done ? ', done' : ''}`}>
-                  <View style={[styles.box, st.done && styles.boxDone]}>
-                    {st.done ? <Ionicons name="checkmark" size={20} color={palette.primary} style={{ marginTop: -2 }} /> : null}
-                  </View>
-                  <Text style={[styles.liText, st.done && styles.liDone]} numberOfLines={1}>{st.label}</Text>
-                </View>
-              ))}
-            </View>
+          {/* One headline: the nearest exam, circled in red pen. */}
+          {nextExam ? (
+            <FadeIn style={styles.heroBlock}>
+              <Circled><Text style={styles.hero} accessibilityRole="header">{nextExam.name}</Text></Circled>
+              <View style={styles.heroLine}>
+                {examWords ? <Text style={styles.hero}>{examWords}</Text> : (
+                  <>
+                    <Text style={styles.hero}>in </Text>
+                    <Highlight progress={1} color={palette.highlight} delay={500}>
+                      <Text style={styles.hero}>{days} days</Text>
+                    </Highlight>
+                    <Text style={styles.hero}>.</Text>
+                  </>
+                )}
+              </View>
+            </FadeIn>
           ) : null}
 
+          {/* Continue: the one next step, as an index card. */}
           {recent ? (
-            <GradientButton
-              title={steps.some((x) => !x.done) ? 'Start lesson' : `Open ${shortName(recent.name)}`}
-              onPress={() => navigation.navigate('LessonPath', { classroom: recent })}
-              style={{ marginTop: space.xl }}
-              accessibilityLabel={`Start the next lesson in ${recent.name}`}
-            />
-          ) : null}
-          {recent && goal ? (
-            <Text style={styles.goalLine}>{todayXp} of {goal} XP today</Text>
-          ) : null}
+            <FadeIn style={styles.card}>
+              <View style={styles.cardHead}>
+                <Text style={styles.cardLabel}>Continue where you left off</Text>
+                <KitStroll size={64} tilt={8} mood={goalDone ? 'cheer' : 'idle'} style={styles.cardKit} />
+              </View>
+              <Text style={styles.cardSubject}>{recent.name}</Text>
+              {recentStats?.total ? (
+                <Text style={styles.cardMeta}>{recentStats.done} of {recentStats.total} lessons done</Text>
+              ) : null}
 
-          {/* Subjects are index-card tabs. */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
-            {classrooms.map((c, i) => (
-              <PressScale key={c.id} scaleTo={0.96} onPress={() => navigation.navigate('ClassroomDetail', { classroom: c })}
-                style={[styles.tab, { borderTopColor: TAB_COLORS[i % TAB_COLORS.length] }]} accessibilityLabel={c.name}>
-                <Text style={styles.tabText} numberOfLines={1}>{shortName(c.name)}</Text>
-              </PressScale>
-            ))}
-            <PressScale scaleTo={0.96} onPress={() => setShowForm((v) => !v)} style={[styles.tab, styles.tabAdd]}
+              {steps.length ? steps.map((st) => (
+                <View key={st.id} style={styles.step} accessible
+                  accessibilityLabel={`${st.current ? 'Next: ' : 'Then: '}${st.title}${st.topic ? `, ${st.topic}` : ''}`}>
+                  <View style={[styles.dot, st.current && styles.dotNow]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.stepTitle, st.current && styles.stepTitleNow]}>{st.title}</Text>
+                    {st.topic ? <Text style={styles.stepTopic}>{st.topic}</Text> : null}
+                  </View>
+                </View>
+              )) : (
+                <Text style={styles.cardMeta}>Open the subject to build its learning path.</Text>
+              )}
+
+              <GradientButton
+                title={steps.length ? 'Continue lesson' : 'Open subject'}
+                onPress={() => navigation.navigate(steps.length ? 'LessonPath' : 'ClassroomDetail', { classroom: recent })}
+                style={{ marginTop: space.lg }}
+                accessibilityLabel={steps.length ? `Continue ${steps[0].title} in ${recent.name}` : `Open ${recent.name}`}
+              />
+              {goal ? <Text style={styles.goalLine}>{todayXp} of {goal} XP today</Text> : null}
+            </FadeIn>
+          ) : (
+            <View style={styles.emptyCard}>
+              <KitStroll size={96} />
+              <Text style={styles.emptyTitle}>Start with one subject</Text>
+              <Text style={styles.emptySub}>Add a subject and upload a handout. Kit turns it into short lessons.</Text>
+            </View>
+          )}
+
+          {/* Every subject, full names, with how far along it is. */}
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionLabel}>Your {isPathfinder ? 'topics' : 'subjects'}</Text>
+            <TouchableOpacity onPress={() => setShowForm((v) => !v)} style={styles.addBtn} accessibilityRole="button"
               accessibilityLabel={showForm ? 'Close' : `Add a ${isPathfinder ? 'topic' : 'subject'}`}>
               <Ionicons name={showForm ? 'close' : 'add'} size={20} color={palette.primary} />
-            </PressScale>
-          </ScrollView>
+              <Text style={styles.addText}>{showForm ? 'Close' : 'Add'}</Text>
+            </TouchableOpacity>
+          </View>
 
           {showForm ? (
             <View style={styles.form}>
@@ -301,7 +307,7 @@ export default function ClassroomsScreen({ navigation, session }) {
                 placeholderTextColor={palette.hint}
                 value={name} onChangeText={setName} />
               <TextInput style={styles.textArea}
-                placeholder="What's this about? (topics & scope)" placeholderTextColor={palette.hint}
+                placeholder="What's this about? (topics and scope)" placeholderTextColor={palette.hint}
                 value={description} onChangeText={setDescription} multiline />
               <TextInput style={styles.textArea}
                 placeholder="Your goal, e.g. ace the finals" placeholderTextColor={palette.hint}
@@ -320,28 +326,42 @@ export default function ClassroomsScreen({ navigation, session }) {
             </View>
           ) : null}
 
-          {recent ? (
-            <View style={styles.shortcuts}>
-              <PressScale scaleTo={0.98} style={styles.line}
-                onPress={dueCount > 0 ? () => navigation.navigate('Flashcards') : undefined}
-                accessibilityLabel={`Review cards, ${dueCount} due`}>
-                <Ionicons name="albums-outline" size={22} color={palette.ink} />
-                <Text style={styles.lineTitle}>Review cards</Text>
-                <Text style={[styles.lineMeta, dueCount > 0 && styles.lineMetaOn]}>{dueCount > 0 ? `${dueCount} due` : 'All caught up'}</Text>
+          {classrooms.map((c, i) => {
+            const st = stats[c.id];
+            const pct = st?.total ? st.done / st.total : 0;
+            return (
+              <PressScale key={c.id} scaleTo={0.98} onPress={() => navigation.navigate('ClassroomDetail', { classroom: c })}
+                style={[styles.subject, { borderLeftColor: TAB_COLORS[i % TAB_COLORS.length] }]}
+                accessibilityLabel={`${c.name}${st?.total ? `, ${st.done} of ${st.total} lessons done` : ''}`}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.subjectName}>{c.name}</Text>
+                  <Text style={styles.subjectMeta}>
+                    {st?.total ? `${st.done} of ${st.total} lessons` : c.origin === 'ai_course' ? 'Course by Kit' : 'No lessons yet'}
+                  </Text>
+                  {st?.total ? (
+                    <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }]} /></View>
+                  ) : null}
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={palette.inkSoft} />
               </PressScale>
-              <PressScale scaleTo={0.98} style={styles.line}
-                onPress={() => navigation.navigate('KnowledgeMap', { classroom: recent })}>
-                <Ionicons name="git-network-outline" size={22} color={palette.ink} />
-                <Text style={styles.lineTitle}>What you know</Text>
-                <Text style={styles.lineMeta}>Map</Text>
-              </PressScale>
-            </View>
-          ) : null}
+            );
+          })}
 
-          <TouchableOpacity onPress={() => setTeachOpen(true)} style={styles.learnNew} accessibilityRole="button">
-            <Ionicons name="sparkles-outline" size={20} color={palette.primary} />
-            <Text style={styles.learnNewTitle}>Learn a topic without handouts</Text>
-          </TouchableOpacity>
+          {/* Tools */}
+          <View style={styles.shortcuts}>
+            <PressScale scaleTo={0.98} style={styles.line}
+              onPress={() => navigation.navigate('Flashcards')}
+              accessibilityLabel={`Review cards, ${dueCount} due`}>
+              <Ionicons name="albums-outline" size={22} color={palette.ink} />
+              <Text style={styles.lineTitle}>Review cards</Text>
+              <Text style={[styles.lineMeta, dueCount > 0 && styles.lineMetaOn]}>{dueCount > 0 ? `${dueCount} due` : 'All caught up'}</Text>
+            </PressScale>
+            <PressScale scaleTo={0.98} style={styles.line} onPress={() => setTeachOpen(true)}
+              accessibilityLabel="Learn a topic without handouts">
+              <Ionicons name="sparkles-outline" size={22} color={palette.ink} />
+              <Text style={styles.lineTitle}>Learn a topic without handouts</Text>
+            </PressScale>
+          </View>
         </ScrollView>
       </SafeAreaView>
 
@@ -375,16 +395,39 @@ export default function ClassroomsScreen({ navigation, session }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bg },
+  container: { flex: 1 },
 
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: space.sm },
-  topSubject: { fontFamily: fonts.display, fontSize: 17, color: palette.ink, flex: 1 },
+  hello: { fontFamily: fonts.display, fontSize: 20, color: palette.ink, flex: 1 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingLeft: space.md },
   chipText: { fontFamily: fonts.ui, fontSize: 16, color: palette.ink },
 
-  heroBlock: { marginTop: space.xl },
+  heroBlock: { marginTop: space.lg, marginBottom: space.sm },
   heroLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 2 },
-  hero: { ...type.hero, fontSize: 44, lineHeight: 50 },
+  hero: { ...type.hero, fontSize: 38, lineHeight: 44 },
+
+  card: { marginTop: space.lg, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink, borderRadius: 14,
+    padding: space.lg, shadowColor: palette.ink, shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 4, height: 4 }, elevation: 0 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardLabel: { fontFamily: fonts.hand, fontSize: 24, color: palette.redPen, flex: 1 },
+  cardKit: { marginTop: -28, marginRight: -10 },
+  cardSubject: { fontFamily: fonts.display, fontSize: 24, lineHeight: 29, color: palette.ink, marginTop: 2 },
+  cardMeta: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft, marginTop: 4, marginBottom: space.sm },
+  step: { flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: '#9AA3B8', marginTop: 5 },
+  dotNow: { borderColor: palette.primary, backgroundColor: palette.primary },
+  stepTitle: { fontFamily: fonts.body, fontSize: 17, lineHeight: 23, color: palette.inkSoft },
+  stepTitleNow: { fontFamily: fonts.displayMedium, color: palette.ink },
+  stepTopic: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.hint, marginTop: 1 },
+  emptyCard: { alignItems: 'center', marginTop: space.xxl, paddingHorizontal: space.lg },
+  emptyTitle: { ...type.h2, marginTop: space.md, textAlign: 'center' },
+
+  subject: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink,
+    borderLeftWidth: 8, borderRadius: 12, paddingVertical: 14, paddingHorizontal: space.lg, marginBottom: space.md, minHeight: 64 },
+  subjectName: { fontFamily: fonts.displayMedium, fontSize: 18, lineHeight: 23, color: palette.ink },
+  subjectMeta: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 2 },
+  track: { height: 6, borderRadius: 3, backgroundColor: palette.grid, marginTop: 8, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: palette.highlightGreen },
 
   kitRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: space.sm, marginTop: -6, marginBottom: -10 },
   kitAside: { textAlign: 'right', transform: [{ rotate: '-4deg' }], marginTop: 36 },
@@ -396,7 +439,7 @@ const styles = StyleSheet.create({
   boxDone: { borderColor: palette.primary },
   liText: { flex: 1, fontFamily: fonts.body, fontSize: 18, color: palette.ink },
   liDone: { color: palette.inkSoft, textDecorationLine: 'line-through', textDecorationColor: palette.primary },
-  goalLine: { fontFamily: fonts.hand, fontSize: 22, color: palette.inkSoft, marginTop: space.md, textAlign: 'center' },
+  goalLine: { fontFamily: fonts.hand, fontSize: 22, color: palette.inkSoft, marginTop: space.sm, textAlign: 'center' },
 
   tabsScroll: { marginTop: space.xxl, marginHorizontal: -space.xl },
   tabs: { paddingHorizontal: space.xl, gap: space.sm },
@@ -421,19 +464,19 @@ const styles = StyleSheet.create({
   formTitle: { ...type.h3, marginBottom: space.md },
   input: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderRadius: 10, backgroundColor: palette.bgSoft,
+    borderRadius: 10, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink,
     paddingHorizontal: space.lg, marginBottom: space.md, minHeight: 52,
   },
   inputText: { fontSize: 17, color: palette.ink, flex: 1 },
   placeholderText: { fontSize: 17, color: palette.hint, flex: 1 },
   textArea: {
-    borderRadius: 10, backgroundColor: palette.bgSoft,
+    borderRadius: 10, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink,
     paddingHorizontal: space.lg, paddingVertical: 14, minHeight: 76, marginBottom: space.md,
     color: palette.ink, fontSize: 17, textAlignVertical: 'top',
   },
 
   // Subjects: a plain list on the page, no boxes
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xxxl, marginBottom: space.xs },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xxl, marginBottom: space.sm },
   sectionLabel: { ...type.h2 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, paddingLeft: space.md },
   addText: { fontSize: 16, fontWeight: '600', color: palette.primary },
@@ -444,7 +487,7 @@ const styles = StyleSheet.create({
   rowSub: { fontSize: 13, color: palette.inkSoft, marginTop: 2 },
 
   empty: { paddingVertical: space.lg },
-  emptySub: { fontSize: 15, color: palette.inkSoft, lineHeight: 22 },
+  emptySub: { fontSize: 15, color: palette.inkSoft, lineHeight: 22, textAlign: 'center', marginTop: space.xs },
 
   // Sheets
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', alignItems: 'center', padding: 24 },

@@ -1,14 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView,
-  TextInput, KeyboardAvoidingView, Platform, Modal,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform, Modal } from 'react-native';
+import { Fox } from './ui';
+import { Text, TextInput } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
-import { palette, gradients, space, radius, type, shadow } from '../lib/theme';
+import { palette, space, radius, type, shadow, fonts } from '../lib/theme';
 import { schedule, keepsInSession, previewInterval } from '../lib/srs';
 
 // Review a due-flashcard queue with SM-2 scheduling. Cards can be scoped to one
@@ -189,7 +187,7 @@ export default function FlashcardsScreen({ route, navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} hitSlop={10}>
           <Ionicons name="chevron-back" size={26} color={palette.ink} />
         </TouchableOpacity>
-        <Text style={styles.topTitle} numberOfLines={1}>
+        <Text style={styles.topTitle} numberOfLines={3}>
           {classroom ? classroom.name : 'Daily review'}
         </Text>
         <Text style={styles.counter}>{loading || done ? '' : queue.length}</Text>
@@ -205,7 +203,7 @@ export default function FlashcardsScreen({ route, navigation }) {
               activeOpacity={0.85}
             >
               <Text style={[styles.segText, mode === m && styles.segTextOn]}>
-                {m === 'flip' ? '🔄 Flip' : '✍️ Recall'}
+                {m === 'flip' ? 'Flip cards' : 'Type the answer'}
               </Text>
             </TouchableOpacity>
           ))}
@@ -216,7 +214,7 @@ export default function FlashcardsScreen({ route, navigation }) {
         <View style={styles.center}><ActivityIndicator color={palette.primary} size="large" /></View>
       ) : done ? (
         <View style={styles.center}>
-          <Text style={styles.doneEmoji}>{reviewed ? '🎉' : '✅'}</Text>
+          <Fox size={110} mood={reviewed ? 'cheer' : 'happy'} sticker />
           <Text style={styles.doneTitle}>{reviewed ? 'Review complete!' : 'Nothing due'}</Text>
           <Text style={styles.doneSub}>
             {reviewed
@@ -261,7 +259,7 @@ export default function FlashcardsScreen({ route, navigation }) {
                 </Text>
                 {result.feedback ? <Text style={styles.feedback}>{result.feedback}</Text> : null}
                 {result.fallback ? <Text style={styles.feedback}>Auto-grading is unavailable right now — compare with the answer and grade yourself.</Text> : null}
-                <Text style={styles.refLabel}>ANSWER</Text>
+                <Text style={styles.refLabel}>Answer</Text>
                 <Text style={styles.refText}>{card.back}</Text>
               </View>
             )}
@@ -311,20 +309,16 @@ export default function FlashcardsScreen({ route, navigation }) {
           {/* Card */}
           <ScrollView contentContainerStyle={styles.cardWrap}>
             <TouchableOpacity activeOpacity={0.95} onPress={() => setFlipped((f) => !f)} style={{ width: '100%' }}>
-              <LinearGradient
-                colors={gradients.primary}
-                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                style={styles.card}
-              >
+              <View style={[styles.card, flipped && styles.cardFlipped]}>
                 {classroom ? (
                   <TouchableOpacity style={styles.reloadBtn} onPress={openPicker} hitSlop={12} activeOpacity={0.7}>
-                    <Ionicons name="refresh" size={20} color={palette.white} />
+                    <Ionicons name="refresh" size={20} color={palette.ink} />
                   </TouchableOpacity>
                 ) : null}
-                <Text style={styles.cardTag}>{flipped ? 'ANSWER' : 'QUESTION'}</Text>
+                <Text style={styles.cardTag}>{flipped ? 'answer' : 'question'}</Text>
                 <Text style={styles.cardText}>{flipped ? card.back : card.front}</Text>
-                {!flipped ? <Text style={styles.tapHint}>Tap to reveal</Text> : null}
-              </LinearGradient>
+                {!flipped ? <Text style={styles.tapHint}>Tap to see the answer</Text> : null}
+              </View>
             </TouchableOpacity>
           </ScrollView>
 
@@ -381,7 +375,7 @@ export default function FlashcardsScreen({ route, navigation }) {
                 return (
                   <TouchableOpacity key={h.id} style={styles.checkRow} onPress={() => setSelDocs((s) => ({ ...s, [h.id]: !s[h.id] }))} activeOpacity={0.7}>
                     <Ionicons name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? palette.primary : palette.hint} />
-                    <Text style={styles.checkLabel} numberOfLines={1}>{(h.file_name || 'Handout').replace(/\.pdf$/i, '')}</Text>
+                    <Text style={styles.checkLabel} numberOfLines={3}>{(h.file_name || 'Handout').replace(/\.pdf$/i, '')}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -410,46 +404,47 @@ const styles = StyleSheet.create({
   topTitle: { flex: 1, fontSize: 17, fontWeight: '800', color: palette.ink },
   counter: { fontSize: 16, fontWeight: '800', color: palette.inkSoft, minWidth: 24, textAlign: 'right' },
 
-  segment: { flexDirection: 'row', backgroundColor: palette.lineSoft, borderRadius: radius.pill, padding: 4, marginHorizontal: space.xl, marginBottom: space.xs },
+  segment: { flexDirection: 'row', backgroundColor: palette.bg, borderRadius: radius.pill, borderWidth: 2, borderColor: palette.ink, padding: 3, marginHorizontal: space.xl, marginBottom: space.xs },
   segBtn: { flex: 1, paddingVertical: 8, borderRadius: radius.pill, alignItems: 'center' },
-  segBtnOn: { backgroundColor: palette.bg, ...shadow.card },
+  segBtnOn: { backgroundColor: palette.primary },
   segText: { fontSize: 14, fontWeight: '800', color: palette.inkSoft },
-  segTextOn: { color: palette.primary },
+  segTextOn: { color: palette.white },
 
   cardWrap: { flexGrow: 1, justifyContent: 'center', padding: space.xl },
 
   // Recall mode
   promptCard: { backgroundColor: palette.bg, borderRadius: radius.xl, padding: space.xl, ...shadow.card },
-  promptTag: { fontSize: 10, fontWeight: '800', letterSpacing: 1, color: palette.hint, marginBottom: space.sm },
+  promptTag: { fontFamily: fonts.hand, fontSize: 22, color: palette.redPen, marginBottom: space.sm },
   promptText: { fontSize: 20, fontWeight: '800', color: palette.ink, lineHeight: 28 },
   answerInput: {
-    marginTop: space.lg, backgroundColor: palette.bg, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.line,
+    marginTop: space.lg, backgroundColor: palette.bg, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.ink,
     padding: space.lg, minHeight: 120, fontSize: 16, color: palette.ink, textAlignVertical: 'top',
   },
   resultCard: { marginTop: space.lg, backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
   verdict: { fontSize: 18, fontWeight: '800' },
   feedback: { fontSize: 15, color: palette.ink, lineHeight: 22, marginTop: space.sm },
-  refLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 1, color: palette.hint, marginTop: space.lg },
+  refLabel: { fontSize: 14, fontWeight: '700', color: palette.inkSoft, marginTop: space.lg },
   refText: { fontSize: 15, color: palette.inkSoft, lineHeight: 22, marginTop: 4, fontWeight: '600' },
 
-  card: { borderRadius: radius.xl, padding: space.xxl, minHeight: 260, justifyContent: 'center', alignItems: 'center', ...shadow.card },
-  reloadBtn: { position: 'absolute', top: 12, right: 12, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center' },
-  cardTag: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '800', letterSpacing: 1.5, marginBottom: space.lg },
-  cardText: { color: palette.white, fontSize: 22, fontWeight: '800', textAlign: 'center', lineHeight: 30 },
-  tapHint: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600', marginTop: space.xl },
+  card: { borderRadius: radius.lg, padding: space.xxl, minHeight: 280, justifyContent: 'center', alignItems: 'center', ...shadow.card, borderLeftWidth: 8, borderLeftColor: palette.redPen },
+  cardFlipped: { backgroundColor: palette.note, borderLeftColor: palette.noteEdge },
+  reloadBtn: { position: 'absolute', top: 8, right: 8, width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  cardTag: { fontFamily: fonts.hand, color: palette.redPen, fontSize: 24, marginBottom: space.md },
+  cardText: { color: palette.ink, fontSize: 24, fontWeight: '800', textAlign: 'center', lineHeight: 31 },
+  tapHint: { color: palette.inkSoft, fontSize: 15, fontWeight: '500', marginTop: space.xl },
 
   grades: { flexDirection: 'row', gap: space.sm, padding: space.lg },
   gradeBtn: { flex: 1, borderRadius: radius.lg, paddingVertical: 14, alignItems: 'center', gap: 2 },
   gradeLabel: { fontSize: 15, fontWeight: '800' },
   gradeInt: { fontSize: 11, fontWeight: '700', opacity: 0.9 },
   dim: { opacity: 0.6 },
-  revealBtn: { flex: 1, borderRadius: radius.lg, paddingVertical: 16, alignItems: 'center', backgroundColor: palette.primary, ...shadow.card },
+  revealBtn: { flex: 1, borderRadius: radius.lg, paddingVertical: 16, minHeight: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.primary },
   revealText: { color: palette.white, fontSize: 16, fontWeight: '800' },
 
   doneEmoji: { fontSize: 60, marginBottom: space.md },
   doneTitle: { fontSize: 24, fontWeight: '800', color: palette.ink },
   doneSub: { fontSize: 15, color: palette.inkSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 22 },
-  doneBtn: { marginTop: space.xl, backgroundColor: palette.primary, borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 40, minHeight: 52, justifyContent: 'center', ...shadow.card },
+  doneBtn: { marginTop: space.xl, backgroundColor: palette.primary, borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 40, minHeight: 52, justifyContent: 'center' },
   doneBtnText: { color: palette.white, fontSize: 16, fontWeight: '800' },
   genMsg: { marginTop: space.lg, fontSize: 13, color: palette.inkSoft, textAlign: 'center', fontWeight: '600' },
 

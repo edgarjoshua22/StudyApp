@@ -1,30 +1,21 @@
 import React, { useState, useCallback } from 'react';
-import {
-  View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator,
-  Modal, TextInput, KeyboardAvoidingView, Platform,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { Text, TextInput } from './ui/AppText';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import HandoutsList from './HandoutsList';
 import Prerequisites from './Prerequisites';
 import { syncExamReminders, clearExamReminders } from '../lib/reminders';
-import { palette, gradients, unitColors, subjectEmoji, space, radius, type, shadow, solid } from '../lib/theme';
+import { palette, fonts, space, radius, type, shadow, solid } from '../lib/theme';
+import { GradientButton, ScreenHeader } from './ui';
 
 const QUESTION_OPTIONS = [5, 8, 10, 15];
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// Stable accent color per classroom (so its hub matches its Home card vibe).
-function hashIndex(str = '', n = 1) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  return h % n;
-}
 
 // Manual date formatting (avoids relying on Intl options under Hermes)
 function formatExamDate(iso) {
@@ -58,7 +49,6 @@ export default function ClassroomDetail({ route, navigation }) {
   // Phase 4: AI courses have no handout, so chunk-based practice (manual quiz,
   // flashcards, match) and the handout/Manage admin don't apply — path + map only.
   const isAiCourse = classroom.origin === 'ai_course';
-  const accent = unitColors[hashIndex(classroom.id, unitColors.length)];
   const [quiz, setQuiz] = useState(null);          // the single MANUAL quiz, or null
   const [generating, setGenerating] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -85,7 +75,6 @@ export default function ClassroomDetail({ route, navigation }) {
   const [savingExam, setSavingExam] = useState(false);
 
   useFocusEffect(useCallback(() => {
-    navigation.setOptions({ title: classroom.name });
     fetchQuiz();
     fetchExams();
   }, []));
@@ -378,122 +367,54 @@ export default function ClassroomDetail({ route, navigation }) {
   const nextExam = exams.find((e) => e.exam_date && new Date(e.exam_date).getTime() > Date.now());
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: space.xl, paddingBottom: 48 }}>
-      {/* ---------- Subject hero ---------- */}
-      <LinearGradient colors={accent.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderRadius: radius.xl }]}>
-        <Text style={styles.heroEmoji}>{subjectEmoji(classroom.name)}</Text>
-        <Text style={styles.heroName}>{classroom.name}</Text>
-        {classroom.semester ? <Text style={styles.heroSem}>{classroom.semester}</Text> : null}
-        {nextExam ? (
-          <View style={styles.heroPill}>
-            <Text style={styles.heroPillText}>
-              ⏰ {nextExam.name}{countdownText(nextExam.exam_date)}
-            </Text>
-          </View>
-        ) : null}
-      </LinearGradient>
-
-      {/* ---------- LEARN: the two things you actually do ---------- */}
-
-      {/* Learning Path — the star CTA */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('LessonPath', { classroom })}
-      >
-        <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.pathBtn, { borderRadius: radius.lg }]}>
-          <Text style={styles.pathEmoji}>🗺️</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.pathBtnText}>Learning Path</Text>
-            <Text style={styles.pathBtnSub}>Your study route</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={palette.white} />
-        </LinearGradient>
-      </TouchableOpacity>
-
-      {/* Chunk-based practice (needs an uploaded handout) — hidden for AI courses */}
-      {!isAiCourse ? (
-      <>
-      <TouchableOpacity
-        style={[styles.generateBtn, solid(palette.purple, palette.purpleDark, radius.lg), generating && styles.dim]}
-        onPress={onGeneratePress}
-        disabled={generating}
-        activeOpacity={0.85}
-      >
-        {generating ? (
-          <ActivityIndicator color={palette.white} />
-        ) : (
-          <>
-            <Ionicons name="sparkles" size={20} color={palette.white} />
-            <Text style={styles.generateBtnText}>
-              {quiz ? 'Practice — new quiz' : 'Practice with a quiz'}
-            </Text>
-          </>
-        )}
-      </TouchableOpacity>
-
-      {quiz ? (
-        <TouchableOpacity style={styles.rowCard} activeOpacity={0.85} onPress={() => openQuiz(quiz)} disabled={opening}>
-          <View style={[styles.rowIcon, { backgroundColor: palette.purpleSoft }]}>
-            <Text style={{ fontSize: 20 }}>📝</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle} numberOfLines={1}>{quiz.title}</Text>
-            <Text style={styles.rowMeta}>Tap to retake · {new Date(quiz.created_at).toLocaleDateString()}</Text>
-          </View>
-          {opening
-            ? <ActivityIndicator color={palette.purple} />
-            : <Ionicons name="chevron-forward" size={20} color={palette.hint} />}
-        </TouchableOpacity>
+    <View style={styles.container}>
+    <ScreenHeader title={classroom.name} onBack={() => navigation.goBack()} />
+    <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: 48 }}>
+      {/* What this subject is and what's coming up */}
+      {classroom.semester || nextExam ? (
+        <View style={styles.metaRow}>
+          {classroom.semester ? <Text style={styles.metaText}>{classroom.semester}</Text> : null}
+          {nextExam ? (
+            <View style={styles.examTag}>
+              <Ionicons name="alarm-outline" size={15} color={palette.redPen} />
+              <Text style={styles.examTagText}>{nextExam.name}{countdownText(nextExam.exam_date)}</Text>
+            </View>
+          ) : null}
+        </View>
       ) : null}
 
-      {/* Flashcards — spaced-repetition review */}
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('Flashcards', { classroom })}
-        style={{ marginTop: space.md }}
-      >
-        <LinearGradient colors={gradients.mint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.pathBtn, { borderRadius: radius.lg }]}>
-          <Text style={styles.pathEmoji}>🃏</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.pathBtnText}>Flashcards</Text>
-            <Text style={styles.pathBtnSub}>Review & remember with spaced repetition</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={palette.white} />
-        </LinearGradient>
-      </TouchableOpacity>
+      {/* The one main action: keep going on the path */}
+      <View style={styles.mainCard}>
+        <Text style={styles.mainLabel}>Your learning path</Text>
+        <Text style={styles.mainSub}>Short lessons in order, each ending in a quick quiz.</Text>
+        <GradientButton title="Open learning path" onPress={() => navigation.navigate('LessonPath', { classroom })}
+          style={{ marginTop: space.md }} />
+      </View>
 
-      {/* Mini-game — light practice */}
-      <TouchableOpacity
-        style={[styles.rowCard, { marginTop: space.md }]}
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('MatchGame', { classroom })}
-      >
-        <View style={[styles.rowIcon, { backgroundColor: palette.orangeSoft }]}>
-          <Text style={{ fontSize: 20 }}>🎮</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.rowTitle}>Match-up</Text>
-          <Text style={styles.rowMeta}>Race to pair terms with their meanings</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={palette.hint} />
-      </TouchableOpacity>
-      </>) : null}
-
-      {/* Knowledge map — what you know vs. your gaps (Phase 3) */}
-      <TouchableOpacity
-        style={[styles.rowCard, { marginTop: space.md }]}
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('KnowledgeMap', { classroom })}
-      >
-        <View style={[styles.rowIcon, { backgroundColor: palette.primarySoft }]}>
-          <Text style={{ fontSize: 20 }}>🗺️</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.rowTitle}>Knowledge map</Text>
-          <Text style={styles.rowMeta}>See what you know and where your gaps are</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={palette.hint} />
-      </TouchableOpacity>
+      {/* Other ways to study */}
+      <Text style={styles.groupLabel}>Practice</Text>
+      <View style={styles.list}>
+        {!isAiCourse ? (
+          <>
+            <ToolRow icon="help-circle-outline" title={quiz ? 'Practice quiz' : 'Make a practice quiz'}
+              meta={quiz ? `Last made ${new Date(quiz.created_at).toLocaleDateString()}` : 'Pick handouts and how many questions'}
+              busy={generating || opening}
+              onPress={quiz ? () => openQuiz(quiz) : onGeneratePress} />
+            {quiz ? (
+              <ToolRow icon="refresh-outline" title="New practice quiz" meta="Fresh questions from your handouts"
+                busy={generating} onPress={onGeneratePress} />
+            ) : null}
+            <ToolRow icon="albums-outline" title="Flashcards" meta="Review what you're about to forget"
+              onPress={() => navigation.navigate('Flashcards', { classroom })} />
+            <ToolRow icon="git-compare-outline" title="Match-up" meta="Pair terms with their meanings"
+              onPress={() => navigation.navigate('MatchGame', { classroom })} />
+          </>
+        ) : null}
+        <ToolRow icon="git-network-outline" title="What you know" meta="Your strong topics and your gaps"
+          onPress={() => navigation.navigate('KnowledgeMap', { classroom })} />
+        <ToolRow icon="chatbubble-ellipses-outline" title="Ask Kit about this subject" meta="Questions answered from your handouts"
+          onPress={() => navigation.getParent()?.navigate('Chat', { classroomId: classroom.id })} last />
+      </View>
 
       {/* ---------- MANAGE: exams, handouts, prerequisites (tucked away) ---------- */}
       {/* Hidden for AI courses — there's nothing to upload or manage. */}
@@ -532,7 +453,7 @@ export default function ClassroomDetail({ route, navigation }) {
           </View>
 
           {exams.length === 0 ? (
-            <Text style={styles.emptyLine}>No exams yet. Add one to shape your study schedule. 📅</Text>
+            <Text style={styles.emptyLine}>No exams yet. Add one to shape your study schedule.</Text>
           ) : exams.map((ex) => {
             const n = coverageCounts[ex.id] || 0;
             return (
@@ -541,7 +462,7 @@ export default function ClassroomDetail({ route, navigation }) {
                   <Ionicons name="calendar" size={20} color={palette.blueDark} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>{ex.name}</Text>
+                  <Text style={styles.rowTitle} numberOfLines={3}>{ex.name}</Text>
                   <Text style={styles.rowMeta} numberOfLines={1}>
                     {formatExamDate(ex.exam_date)}{countdownText(ex.exam_date)} · {n} handout{n === 1 ? '' : 's'}
                   </Text>
@@ -606,7 +527,7 @@ export default function ClassroomDetail({ route, navigation }) {
                 return (
                   <TouchableOpacity key={h.id} style={styles.checkRow} onPress={() => toggleExamDoc(h.id)} activeOpacity={0.7}>
                     <Ionicons name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? palette.blue : palette.hint} />
-                    <Text style={styles.checkLabel} numberOfLines={1}>
+                    <Text style={styles.checkLabel} numberOfLines={3}>
                       {(h.file_name || 'Handout').replace(/\.pdf$/i, '')}
                     </Text>
                     {otherExam ? <Text style={styles.coverNote} numberOfLines={1}>in: {otherExam}</Text> : null}
@@ -670,9 +591,9 @@ export default function ClassroomDetail({ route, navigation }) {
                     <Ionicons
                       name={on ? 'checkbox' : 'square-outline'}
                       size={24}
-                      color={on ? palette.purple : palette.hint}
+                      color={on ? palette.primary : palette.hint}
                     />
-                    <Text style={styles.checkLabel} numberOfLines={1}>
+                    <Text style={styles.checkLabel} numberOfLines={3}>
                       {(h.file_name || 'Handout').replace(/\.pdf$/i, '')}
                     </Text>
                   </TouchableOpacity>
@@ -705,14 +626,14 @@ export default function ClassroomDetail({ route, navigation }) {
             </View>
 
             <TouchableOpacity
-              style={[styles.genConfirm, solid(palette.purple, palette.purpleDark, radius.lg), generating && styles.dim]}
+              style={[styles.genConfirm, solid(palette.primary, palette.primaryDark, radius.lg), generating && styles.dim]}
               onPress={runGenerate}
               disabled={generating}
               activeOpacity={0.85}
             >
               {generating
                 ? <ActivityIndicator color={palette.white} />
-                : <Text style={styles.genConfirmText}>GENERATE</Text>}
+                : <Text style={styles.genConfirmText}>Make quiz</Text>}
             </TouchableOpacity>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setPickerOpen(false)} disabled={generating}>
               <Text style={styles.cancelText}>Cancel</Text>
@@ -721,11 +642,41 @@ export default function ClassroomDetail({ route, navigation }) {
         </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
+    </View>
+  );
+}
+
+// One row in the Practice list.
+function ToolRow({ icon, title, meta, onPress, busy, last }) {
+  return (
+    <TouchableOpacity style={[styles.toolRow, !last && styles.toolDivider]} onPress={onPress} disabled={busy}
+      activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={title}>
+      <Ionicons name={icon} size={24} color={palette.ink} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.toolTitle}>{title}</Text>
+        {meta ? <Text style={styles.toolMeta}>{meta}</Text> : null}
+      </View>
+      {busy ? <ActivityIndicator color={palette.primary} /> : <Ionicons name="chevron-forward" size={20} color={palette.inkSoft} />}
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bgSoft },
+  container: { flex: 1 },
+
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: space.md, marginBottom: space.md },
+  metaText: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft },
+  examTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  examTagText: { fontFamily: fonts.hand, fontSize: 22, color: palette.redPen },
+  mainCard: { ...shadow.card, borderRadius: radius.lg, padding: space.lg, marginBottom: space.xl },
+  mainLabel: { fontFamily: fonts.display, fontSize: 22, color: palette.ink },
+  mainSub: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: palette.inkSoft, marginTop: 4 },
+  groupLabel: { fontFamily: fonts.hand, fontSize: 26, color: palette.primary, marginBottom: space.xs },
+  list: { ...shadow.card, borderRadius: radius.lg, paddingHorizontal: space.lg, marginBottom: space.xl },
+  toolRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 14, minHeight: 64 },
+  toolDivider: { borderBottomWidth: 1.5, borderBottomColor: '#C9D3EA', borderStyle: 'dashed' },
+  toolTitle: { fontFamily: fonts.displayMedium, fontSize: 17, color: palette.ink },
+  toolMeta: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.inkSoft, marginTop: 1 },
 
   // Hero
   hero: { alignItems: 'center', padding: space.xxl, marginBottom: space.xl },
@@ -744,8 +695,7 @@ const styles = StyleSheet.create({
   // Manage (collapsible admin)
   manageHeader: {
     flexDirection: 'row', alignItems: 'center', gap: space.sm,
-    backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.md,
-    marginTop: space.md, ...shadow.card,
+    borderRadius: radius.lg, padding: space.md, ...shadow.card,
   },
   manageSub: { fontSize: 12, color: palette.inkSoft, marginTop: 2, fontWeight: '600' },
   manageBody: { marginTop: space.lg },
@@ -753,13 +703,13 @@ const styles = StyleSheet.create({
   // Sections
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
   sectionDot: { width: 34, height: 34, borderRadius: radius.sm, justifyContent: 'center', alignItems: 'center' },
-  sectionTitle: { fontSize: 19, fontWeight: '800', color: palette.ink },
-  smallAdd: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderBottomWidth: 3 },
+  sectionTitle: { fontSize: 18, fontWeight: '800', color: palette.ink },
+  smallAdd: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
 
   emptyLine: { fontSize: 14, color: palette.inkSoft, textAlign: 'center', paddingVertical: space.md, lineHeight: 20, fontWeight: '600' },
 
   // Generic row card (exam / quiz)
-  rowCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.md, marginBottom: space.md, ...shadow.card },
+  rowCard: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: space.md, marginBottom: space.md, ...shadow.card },
   rowIcon: { width: 44, height: 44, borderRadius: radius.md, justifyContent: 'center', alignItems: 'center', marginRight: space.md },
   rowTitle: { fontSize: 16, fontWeight: '800', color: palette.ink },
   rowMeta: { fontSize: 12, color: palette.inkSoft, marginTop: 3, fontWeight: '600' },
@@ -799,12 +749,12 @@ const styles = StyleSheet.create({
 
   chipRow: { flexDirection: 'row', gap: space.sm, marginTop: space.sm, marginBottom: space.xl },
   chip: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: radius.md, borderWidth: 2, borderColor: palette.line },
-  chipOn: { borderColor: palette.purple, backgroundColor: palette.purpleSoft },
+  chipOn: { borderColor: palette.primary, backgroundColor: palette.primarySoft },
   chipText: { fontSize: 15, fontWeight: '800', color: palette.inkSoft },
-  chipTextOn: { color: palette.purpleDark },
+  chipTextOn: { color: palette.primaryDark },
 
   genConfirm: { paddingVertical: 16, alignItems: 'center' },
-  genConfirmText: { color: palette.white, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
+  genConfirmText: { color: palette.white, fontSize: 17, fontWeight: '800' },
   cancelBtn: { paddingVertical: 14, alignItems: 'center' },
   cancelText: { color: palette.hint, fontSize: 15, fontWeight: '800' },
 });

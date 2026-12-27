@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { Text } from './ui/AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,7 +48,6 @@ export default function QuestsScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <Paper />
       <View style={[styles.hero, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.heroClose}
@@ -107,7 +107,7 @@ function QuestCard({ tag, timer, banner, icon, title, have, need, reward }) {
       </View>
 
       <View style={styles.cardMain}>
-        <IconTile name={icon} color={banner} tint={palette.bgSoft} size={48} />
+        <IconTile name={icon} color={banner} tint={palette.primarySoft} size={48} />
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>{title}</Text>
           <Text style={styles.progLabel}>{have} of {need}</Text>
@@ -128,7 +128,7 @@ function QuestCard({ tag, timer, banner, icon, title, have, need, reward }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bg },
+  container: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
 
   hero: { paddingHorizontal: 20, paddingBottom: 12 },

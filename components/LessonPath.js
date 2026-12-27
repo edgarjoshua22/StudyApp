@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import {
-  View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Animated, Easing, Modal,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Animated, Easing, Modal } from 'react-native';
+import { Text } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -345,7 +344,6 @@ export default function LessonPath({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <Paper />
       {/* Sticky top stats bar (streak / XP / daily goal) */}
       <StatsBar stats={stats} insetTop={insets.top} nav={(s) => navigation.navigate(s)} />
 
@@ -498,7 +496,7 @@ export default function LessonPath({ route, navigation }) {
                     }}
                   >
                     <Text style={styles.switchEmoji}>{subjectEmoji(c.name)}</Text>
-                    <Text style={styles.switchName} numberOfLines={1}>{c.name}</Text>
+                    <Text style={styles.switchName} numberOfLines={3}>{c.name}</Text>
                     {isCurrent
                       ? <Ionicons name="checkmark-circle" size={20} color={palette.primary} />
                       : <Ionicons name="chevron-forward" size={18} color={palette.hint} />}
@@ -539,7 +537,7 @@ function PinnedBanner({ unit }) {
   return (
     <View style={styles.pinned}>
       <View style={[styles.pinnedDot, { backgroundColor: unit.color.main }]} />
-      <Text style={styles.pinnedTitle} numberOfLines={1}>{unit.title}</Text>
+      <Text style={styles.pinnedTitle} numberOfLines={3}>{unit.title}</Text>
     </View>
   );
 }
@@ -614,7 +612,7 @@ function JourneyStop({ lesson, state, busy, onPress, onKitTap, offset = 0 }) {
           <Text style={styles.startPillText}>Start {isReview ? 'quiz' : label.toLowerCase()}</Text>
         </PressScale>
       ) : (
-        <Text style={[styles.stopLabel, locked && styles.stopLabelLocked]} numberOfLines={1}>{label}</Text>
+        <Text style={[styles.stopLabel, locked && styles.stopLabelLocked]} numberOfLines={3}>{label}</Text>
       )}
     </View>
   );
@@ -645,7 +643,7 @@ function ExamTile({ unit, node, state, busy, onPress }) {
             : <Ionicons name={done ? 'ribbon' : (locked ? 'lock-closed' : 'school')} size={22} color={locked ? palette.lockedText : palette.ink} />}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.examName, locked && { color: palette.inkSoft }]} numberOfLines={1}>{node.title}</Text>
+          <Text style={[styles.examName, locked && { color: palette.inkSoft }]} numberOfLines={3}>{node.title}</Text>
           {exam && exam.exam_date ? <Text style={styles.examMeta}>{countdownLabel(exam.exam_date)}</Text> : null}
         </View>
         {!locked && !busy ? <Ionicons name="chevron-forward" size={18} color={palette.hint} /> : null}
@@ -655,7 +653,7 @@ function ExamTile({ unit, node, state, busy, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bg },
+  container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
 
   emptyTitle: { ...type.h1, marginBottom: 10 },
@@ -736,7 +734,7 @@ const styles = StyleSheet.create({
   examTile: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 12, padding: 16,
     borderWidth: 2, borderColor: palette.redPen, backgroundColor: palette.bg },
   examTileLocked: { borderColor: '#B9C2D6', borderStyle: 'dashed' },
-  examIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.bgSoft, alignItems: 'center', justifyContent: 'center' },
+  examIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.primarySoft, alignItems: 'center', justifyContent: 'center' },
   examName: { fontFamily: fonts.display, fontSize: 19, color: palette.ink },
   examMeta: { fontSize: 14, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
 

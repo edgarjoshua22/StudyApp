@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { TouchableOpacity, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { palette, radius } from '../../lib/theme';
 
 // Small rounded chip. Solid accent when active, soft tint when not.

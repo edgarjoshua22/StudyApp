@@ -1,14 +1,14 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import {
-  View, Text, TouchableOpacity, StyleSheet, ScrollView, Modal, ActivityIndicator, Alert,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, Modal, ActivityIndicator, Alert } from 'react-native';
+import { Text } from './ui/AppText';
+import { ScreenHeader, Fox } from './ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
-import { palette, space, radius, type, shadow, solid } from '../lib/theme';
+import { palette, space, radius, type, shadow, solid, fonts } from '../lib/theme';
 
 const COLORS = [
   palette.green, palette.blue, palette.orange, palette.purple,
@@ -140,29 +140,13 @@ export default function ProfileScreen({ session, navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {navigation ? (
-        <TouchableOpacity
-          style={styles.closeBtn}
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="chevron-down" size={26} color={palette.inkSoft} />
-        </TouchableOpacity>
-      ) : null}
-      {/* Identity */}
-      <View style={styles.headerRow}>
-        <View style={styles.avatar}><Text style={styles.avatarText}>{email[0].toUpperCase()}</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.email} numberOfLines={1}>{email.split('@')[0]}</Text>
-          <Text style={styles.sub}>🧠 {nodes.length} concepts mapped</Text>
-        </View>
-        <TouchableOpacity
-          style={[styles.refreshBtn, solid(palette.purple, palette.purpleDark, radius.pill)]}
-          onPress={rebuild} disabled={building} activeOpacity={0.85}
-        >
-          {building ? <ActivityIndicator color={palette.white} size="small" /> : <Ionicons name="sparkles" size={18} color={palette.white} />}
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Your progress" safeTop={false} onBack={navigation ? () => navigation.goBack() : null}
+        right={
+          <TouchableOpacity style={styles.refreshBtn} onPress={rebuild} disabled={building} activeOpacity={0.85}
+            accessibilityRole="button" accessibilityLabel="Update your concept map">
+            {building ? <ActivityIndicator color={palette.primary} size="small" /> : <Ionicons name="refresh" size={22} color={palette.ink} />}
+          </TouchableOpacity>
+        } />
 
       {/* Gamification: daily-goal ring + stat tiles */}
       <View style={styles.statsRow}>
@@ -171,31 +155,34 @@ export default function ProfileScreen({ session, navigation }) {
             <Text style={styles.ringValue}>{dailyXp}</Text>
             <Text style={styles.ringGoal}>/ {dailyGoal}</Text>
           </GoalRing>
-          <Text style={styles.ringCaption}>{goalReached ? '🏆 Goal done!' : "Today's goal"}</Text>
+          <Text style={styles.ringCaption}>{goalReached ? 'Goal done' : "Today's goal"}</Text>
         </View>
         <View style={styles.statTiles}>
-          <View style={[styles.statTile, { backgroundColor: palette.orangeSoft }]}>
-            <Text style={styles.statNum}>🔥 {streak}</Text>
-            <Text style={[styles.statLabel, { color: palette.orangeDark }]}>day streak</Text>
+          <View style={styles.statTile}>
+            <Ionicons name="flame" size={18} color={palette.orange} />
+            <Text style={styles.statNum}>{streak}</Text>
+            <Text style={styles.statLabel}>day streak</Text>
           </View>
-          <View style={[styles.statTile, { backgroundColor: '#36300f' }]}>
-            <Text style={styles.statNum}>⭐ {totalXp}</Text>
-            <Text style={[styles.statLabel, { color: palette.goldDark }]}>total XP</Text>
+          <View style={styles.statTile}>
+            <Ionicons name="star" size={18} color={palette.goldDark} />
+            <Text style={styles.statNum}>{totalXp}</Text>
+            <Text style={styles.statLabel}>total XP</Text>
           </View>
-          <View style={[styles.statTile, { backgroundColor: palette.purpleSoft }]}>
-            <Text style={styles.statNum}>🏅 {longest}</Text>
-            <Text style={[styles.statLabel, { color: palette.purpleDark }]}>best streak</Text>
+          <View style={styles.statTile}>
+            <Ionicons name="trophy" size={18} color={palette.primary} />
+            <Text style={styles.statNum}>{longest}</Text>
+            <Text style={styles.statLabel}>best streak</Text>
           </View>
         </View>
       </View>
 
       {/* Brain section label */}
-      <Text style={styles.brainLabel}>SECOND BRAIN</Text>
+      <Text style={styles.brainLabel}>Your concept map</Text>
 
       {/* Scope chips */}
       <View style={{ height: 44 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          <Chip label="Whole brain" active={scope === 'all'} onPress={() => setScope('all')} dot={palette.ink} />
+          <Chip label="Everything" active={scope === 'all'} onPress={() => setScope('all')} dot={palette.ink} />
           {classrooms.map((c) => (
             <Chip key={c.id} label={c.name} active={scope === c.id}
               onPress={() => setScope(c.id)} dot={colorByClassroom[c.id]} />
@@ -230,18 +217,18 @@ export default function ProfileScreen({ session, navigation }) {
           />
         ) : (
           <View style={styles.center}>
-            <Text style={styles.emptyEmoji}>🧠</Text>
+            <Fox size={90} sticker />
             <Text style={styles.emptyTitle}>
               {scope === 'all' ? 'Your brain is empty' : 'Nothing here yet'}
             </Text>
             <Text style={styles.emptySub}>
-              Upload handouts in a classroom, then tap the ✨ button to map your concepts.
+              Upload handouts in a subject, then map how your concepts connect.
             </Text>
             <TouchableOpacity
-              style={[styles.buildBtn, solid(palette.green, palette.greenDark, radius.lg)]}
+              style={[styles.buildBtn, solid(palette.primary, palette.primaryDark, radius.lg)]}
               onPress={rebuild} disabled={building} activeOpacity={0.85}
             >
-              {building ? <ActivityIndicator color={palette.white} /> : <Text style={styles.buildBtnText}>BUILD MY BRAIN</Text>}
+              {building ? <ActivityIndicator color={palette.white} /> : <Text style={styles.buildBtnText}>Map my concepts</Text>}
             </TouchableOpacity>
           </View>
         )}
@@ -250,9 +237,7 @@ export default function ProfileScreen({ session, navigation }) {
         )}
       </View>
 
-      <TouchableOpacity onPress={() => supabase.auth.signOut()} activeOpacity={0.7}>
-        <Text style={styles.signOut}>Sign out</Text>
-      </TouchableOpacity>
+      <View style={{ height: space.lg }} />
 
       {/* Node detail */}
       <Modal visible={!!selectedNode} transparent animationType="slide" onRequestClose={() => setSelectedNode(null)}>
@@ -381,14 +366,14 @@ canvas.addEventListener('touchend',ev=>{if(dragNode&&moved<6)post(dragNode);if(e
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bgSoft, paddingHorizontal: space.lg },
+  container: { flex: 1, paddingHorizontal: space.lg },
   closeBtn: { alignSelf: 'flex-start', paddingVertical: 4, marginTop: 2 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm, marginBottom: space.lg },
   avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: palette.green, borderBottomWidth: 3, borderBottomColor: palette.greenDark, justifyContent: 'center', alignItems: 'center' },
   avatarText: { fontSize: 24, fontWeight: '800', color: palette.white },
   email: { fontSize: 20, color: palette.ink, fontWeight: '800', textTransform: 'capitalize' },
   sub: { fontSize: 13, color: palette.inkSoft, marginTop: 2, fontWeight: '600' },
-  refreshBtn: { width: 46, height: 46, justifyContent: 'center', alignItems: 'center', borderBottomWidth: 3 },
+  refreshBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 
   statsRow: { flexDirection: 'row', alignItems: 'stretch', gap: space.md, marginBottom: space.lg },
   ringCard: { backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.md, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center', ...shadow.card },
@@ -396,26 +381,26 @@ const styles = StyleSheet.create({
   ringGoal: { fontSize: 11, color: palette.inkSoft, fontWeight: '700' },
   ringCaption: { fontSize: 11, color: palette.inkSoft, fontWeight: '700', marginTop: 6 },
   statTiles: { flex: 1, flexDirection: 'row', gap: space.sm },
-  statTile: { flex: 1, borderRadius: radius.lg, paddingVertical: space.md, alignItems: 'center', justifyContent: 'center' },
+  statTile: { flex: 1, borderRadius: radius.lg, paddingVertical: space.md, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   statNum: { fontSize: 17, fontWeight: '800', color: palette.ink },
-  statLabel: { fontSize: 11, marginTop: 3, fontWeight: '800' },
+  statLabel: { fontSize: 12, marginTop: 2, fontWeight: '600', color: palette.inkSoft, textAlign: 'center' },
 
-  brainLabel: { ...type.tiny, color: palette.inkSoft, letterSpacing: 1.2, marginBottom: space.sm, marginLeft: 2 },
+  brainLabel: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary, marginBottom: space.xs, marginLeft: 2 },
 
   chipRow: { gap: space.sm, paddingRight: space.sm, alignItems: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9,
     borderRadius: radius.pill, borderWidth: 2, borderColor: palette.line, backgroundColor: palette.bg },
-  chipActive: { borderColor: palette.green, backgroundColor: palette.greenSoft },
+  chipActive: { borderColor: palette.ink, backgroundColor: palette.primarySoft },
   chipDot: { width: 10, height: 10, borderRadius: 5 },
   chipText: { fontSize: 14, fontWeight: '700', color: palette.inkSoft, maxWidth: 140 },
-  chipTextActive: { color: palette.greenDark },
+  chipTextActive: { color: palette.ink },
 
   legendRow: { gap: 14, paddingHorizontal: 4, alignItems: 'center' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 9, height: 9, borderRadius: 5 },
   legendText: { fontSize: 12, color: palette.inkSoft, maxWidth: 140 },
 
-  graphWrap: { flex: 1, marginTop: 10, borderRadius: radius.xl, overflow: 'hidden', backgroundColor: palette.bg, ...shadow.card },
+  graphWrap: { flex: 1, marginTop: 10, borderRadius: radius.lg, overflow: 'hidden', ...shadow.card },
   web: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
   hint: { position: 'absolute', bottom: 8, alignSelf: 'center', fontSize: 11, color: palette.hint },
@@ -424,7 +409,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 19, fontWeight: '800', color: palette.ink },
   emptySub: { fontSize: 14, color: palette.inkSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 20, marginBottom: space.xl, fontWeight: '500' },
   buildBtn: { paddingVertical: 14, paddingHorizontal: 28 },
-  buildBtnText: { color: palette.white, fontWeight: '800', fontSize: 15, letterSpacing: 0.5 },
+  buildBtnText: { color: palette.white, fontWeight: '800', fontSize: 16 },
 
   signOut: { textAlign: 'center', color: palette.hint, fontSize: 14, fontWeight: '700', paddingVertical: space.lg },
 
