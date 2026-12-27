@@ -2860,6 +2860,34 @@ def speak_check():
     return _speak_check["result"]
 
 
+# Fixed demo lines so anyone choosing a voice can hear it. No user text is
+# accepted here, and each sample is made once and kept in memory.
+SAMPLE_LINES = {
+    "plain": ("Before 1521, most people in the islands lived in barangays: small, self-ruling communities "
+              "of thirty to a hundred families. Each one was led by a datu, who settled disputes with the elders "
+              "and managed trade with nearby barangays."),
+    "gossip": ("Okay, so you know how every barangay had a datu? Grabe, he was basically the boss of everything! "
+               "He settled fights with the elders, led everyone in war, and handled all the trading. "
+               "And the trading? Super big deal."),
+}
+SAMPLE_TONES = {"plain": "warm, friendly tutor, natural pace", "gossip": "excited and gossipy, like sharing juicy news with a friend"}
+_samples = {}
+
+
+@app.get("/voice-sample")
+def voice_sample(voice: str = "warm", tone: str = "plain"):
+    if voice not in TTS_VOICES or tone not in SAMPLE_LINES:
+        raise HTTPException(404, "No such sample.")
+    key = f"{voice}:{tone}"
+    if key not in _samples:
+        try:
+            _samples[key] = synthesize(SAMPLE_LINES[tone], SAMPLE_TONES[tone], voice)
+        except Exception:
+            raise HTTPException(503, "The voice is busy. Try again in a minute.")
+    from fastapi.responses import Response
+    return Response(content=_samples[key], media_type="audio/wav")
+
+
 @app.post("/speak")
 def speak(text: str = Body(..., embed=True), style: str = Body(None, embed=True), voice: str = Body(None, embed=True), user_id: str = Depends(verify_user)):
     """One piece of read-aloud audio (WAV). The app falls back to the phone voice on error."""
