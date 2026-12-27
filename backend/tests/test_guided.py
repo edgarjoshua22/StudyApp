@@ -3,7 +3,9 @@ quizzes ask only about what the lessons taught."""
 
 import copy
 import json
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 import guided
@@ -51,6 +53,10 @@ class Shape(unittest.TestCase):
         self.assertEqual((tagged["concept"], tagged["concept_key"]), ("The Leaf", "leaf"))
         self.assertIn(guided.BLANK, guided.clean_exercise(BLANK)["question"])
 
+    def test_answers_may_differ_by_capitals_only(self):
+        genes = {**CHOICE, "choices": ["AA", "Aa", "aa", "aA"]}
+        self.assertEqual(guided.clean_exercise(genes)["choices"], genes["choices"])
+
     def test_broken_exercises_are_dropped_not_repaired(self):
         broken = [
             None,
@@ -61,7 +67,7 @@ class Shape(unittest.TestCase):
             {**CHOICE, "correct_index": -1},
             {**CHOICE, "correct_index": "2"},
             {**CHOICE, "correct_index": True},
-            {**CHOICE, "choices": ["Leaf", "leaf", "Stem", "Seed"]},
+            {**CHOICE, "choices": ["Leaf", "Leaf ", "Stem", "Seed"]},
             {**CHOICE, "choices": ["Leaf", "Root"]},
             {**CHOICE, "choices": "Leaf"},
             {**TRUE, "answer": "false"},
@@ -220,6 +226,35 @@ class Lessons(unittest.TestCase):
         self.assertIn("LAST PART", self.asked[0])
         self.run_with(db, main._ensure_lesson_content, "l1", answer=lesson_json())
         self.assertEqual(self.asked, [])  # stored, so not made twice
+
+    def test_opening_a_lesson_while_it_is_prepared_makes_it_once(self):
+        db = Db(lessons=[node("l1")], document_chunks=[chunk("chunk-l1", "t0", "Text")])
+        asked = []
+
+        def slow(_tier, contents, **_k):
+            asked.append(contents)
+            time.sleep(0.1)
+            return mock.Mock(text=json.dumps(lesson_json())), "model"
+
+        with mock.patch.object(main, "supabase", db), mock.patch.object(main.llm, "generate", slow):
+            with ThreadPoolExecutor() as pool:
+                a, b = pool.map(main._ensure_lesson_content, ["l1", "l1"])
+        self.assertEqual((len(asked), a), (1, b))
+
+    def test_cards_saved_by_another_server_meanwhile_are_kept(self):
+        db = Db(lessons=[node("l1")], document_chunks=[chunk("chunk-l1", "t0", "Text")])
+        theirs = taught("THEIRS")
+
+        def other_first(_tier, contents, **_k):
+            db.t["lessons"][0]["content"] = theirs
+            return mock.Mock(text=json.dumps(lesson_json())), "model"
+
+        with (
+            mock.patch.object(main, "supabase", db),
+            mock.patch.object(main.llm, "generate", other_first),
+        ):
+            out = main._ensure_lesson_content("l1")
+        self.assertEqual((out["content"], db.t["lessons"][0]["content"]), (theirs, theirs))
 
     def test_old_text_is_served_when_remaking_fails_or_to_the_old_app(self):
         chunks = [chunk("chunk-l1", "t0", "Text")]

@@ -100,7 +100,10 @@ export default function LessonScreen({ route, navigation }) {
     if (starting) return;
     setStarting(true);
     try {
-      const res = await apiFetch(`/lesson-quiz?lesson_id=${lesson.id}`, { method: 'POST' });
+      const res = await apiFetch(`/lesson-quiz?lesson_id=${lesson.id}`, {
+        method: 'POST',
+        timeout: 90000,
+      });
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error || `Server error ${res.status}`);
       navigation.navigate('Quiz', {

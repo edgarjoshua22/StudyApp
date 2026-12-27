@@ -316,7 +316,10 @@ export default function LessonPath({ route, navigation }) {
     }
     setOpeningId(lesson.id);
     try {
-      const res = await apiFetch(`/lesson-quiz?lesson_id=${lesson.id}`, { method: 'POST' });
+      const res = await apiFetch(`/lesson-quiz?lesson_id=${lesson.id}`, {
+        method: 'POST',
+        timeout: 90000,
+      });
       const text = await res.text();
       let data;
       try {

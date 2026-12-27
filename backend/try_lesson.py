@@ -29,6 +29,6 @@ response, model = llm.generate(
 raw = json.loads(response.text)
 lesson = guided.clean_lesson(raw, from_handout=bool(source))
 print(json.dumps(lesson, indent=2, ensure_ascii=False))
-asked = [c.get("exercise") for c in raw["cards"]] + raw["practice"]
+asked = [c.get("exercise") for c in raw.get("cards", [])] + raw.get("practice", [])
 kept = lesson and [c for c in lesson["cards"] if "exercise" in c] + lesson["practice"]
 print(f"\nModel: {model}. Exercises kept: {len(kept or [])} of {len(asked)}.")

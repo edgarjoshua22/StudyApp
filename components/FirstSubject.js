@@ -166,7 +166,9 @@ export function FirstSteps() {
       <Text style={styles.step}>
         1. Under Handouts below, add your PDF and wait until Kit has read it.
       </Text>
-      <Text style={styles.step}>2. Come back up here and open your learning path.</Text>
+      <Text style={styles.step}>
+        2. Come back up here, open your learning path and tap Build my path.
+      </Text>
     </View>
   );
 }

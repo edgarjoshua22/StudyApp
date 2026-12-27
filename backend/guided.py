@@ -111,7 +111,8 @@ def _different(values, low, high):
     if not isinstance(values, list) or not low <= len(values) <= high:
         return None
     out = [str(v).strip() if isinstance(v, (str, int, float)) else "" for v in values]
-    return out if all(out) and len({v.lower() for v in out}) == len(out) else None
+    # Capitals count: AA, Aa and aa are three different answers in biology.
+    return out if all(out) and len(set(out)) == len(out) else None
 
 
 def clean_choice(q, low=4, high=4):

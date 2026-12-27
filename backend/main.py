@@ -5,6 +5,7 @@ import logging
 import math
 import os
 import re
+import threading
 import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -2877,6 +2878,15 @@ def _lesson_source_text(lesson):
     return "\n\n".join(c["content"] for c in chunks)
 
 
+# Opening a lesson while it is being prepared in the background waits for that one, so it is
+# not made (and paid for) twice. Shared by lessons that hash alike, which only costs a wait.
+_lesson_locks = [threading.Lock() for _ in range(64)]
+
+
+def _lesson_lock(lesson_id: str):
+    return _lesson_locks[hash(lesson_id) % len(_lesson_locks)]
+
+
 def _taught_lessons(lesson):
     """The teaching lessons a quiz node covers: itself, its unit, or its exam's topics."""
 
@@ -2988,39 +2998,45 @@ def _ensure_lesson_quiz(lesson_id: str):
     questions were written. The old quiz stays in the database: past attempts point to it.
     Idempotent and side-effect-safe, so it can run from a background prewarm task
     as well as from the /lesson-quiz request. Returns a dict (may contain 'error')."""
-    rows = supabase.table("lessons").select("*").eq("id", lesson_id).execute().data
-    if not rows:
-        return {"error": "Lesson not found."}
-    lesson = rows[0]
-    cached = _cached_lesson_quiz(lesson)
-    covers_many = lesson.get("kind") in ("review", "exam")
-    if cached and not covers_many:
-        return cached
+    with _lesson_lock(lesson_id):
+        rows = supabase.table("lessons").select("*").eq("id", lesson_id).execute().data
+        if not rows:
+            return {"error": "Lesson not found."}
+        lesson = rows[0]
+        cached = _cached_lesson_quiz(lesson)
+        covers_many = lesson.get("kind") in ("review", "exam")
+        if cached and not covers_many:
+            return cached
 
-    taught = _taught_lessons(lesson)
-    with_cards = sum(guided.has_cards(one.get("content")) for one in taught)
-    if cached and with_cards <= (lesson.get("content") or {}).get("taught", 0):
-        return cached
+        taught = _taught_lessons(lesson)
+        with_cards = sum(guided.has_cards(one.get("content")) for one in taught)
+        if cached and with_cards <= (lesson.get("content") or {}).get("taught", 0):
+            return cached
 
-    owner_id = _owner_of_classroom(lesson["classroom_id"])
-    if not owner_id:
-        return {"error": "Classroom not found."}
-    clean, err = _lesson_questions(lesson, taught, BANK_SIZE)
-    if err:
-        return cached or {"error": err}
-    title = lesson.get("title") or "Lesson"
-    try:
-        payload = _save_quiz(
-            lesson["classroom_id"], lesson["document_id"], owner_id, title, clean, origin="lesson"
-        )
-    except Exception as e:
-        _log.warning("saving a lesson quiz failed: %s", type(e).__name__)
-        return cached or {"error": "The quiz could not be saved. Try again."}
-    change = {"quiz_id": payload["quiz_id"]}
-    if covers_many:
-        change["content"] = {"taught": with_cards}
-    supabase.table("lessons").update(change).eq("id", lesson_id).execute()
-    return {**payload, "show": _show_count(lesson.get("kind"))}
+        owner_id = _owner_of_classroom(lesson["classroom_id"])
+        if not owner_id:
+            return {"error": "Classroom not found."}
+        clean, err = _lesson_questions(lesson, taught, BANK_SIZE)
+        if err:
+            return cached or {"error": err}
+        title = lesson.get("title") or "Lesson"
+        try:
+            payload = _save_quiz(
+                lesson["classroom_id"],
+                lesson["document_id"],
+                owner_id,
+                title,
+                clean,
+                origin="lesson",
+            )
+        except Exception as e:
+            _log.warning("saving a lesson quiz failed: %s", type(e).__name__)
+            return cached or {"error": "The quiz could not be saved. Try again."}
+        change = {"quiz_id": payload["quiz_id"]}
+        if covers_many:
+            change["content"] = {"taught": with_cards}
+        supabase.table("lessons").update(change).eq("id", lesson_id).execute()
+        return {**payload, "show": _show_count(lesson.get("kind"))}
 
 
 def _top_up_lesson_bank(lesson_id: str):
@@ -3204,28 +3220,38 @@ def _ensure_lesson_content(lesson_id: str, remake: bool = True):
     the old text is served. `remake=False` serves the old text as it is.
     Idempotent & side-effect-safe so a prewarm task can call it too. Returns a dict
     (may contain 'error')."""
-    rows = supabase.table("lessons").select("*").eq("id", lesson_id).execute().data
-    if not rows:
-        return {"error": "Lesson not found."}
-    lesson = rows[0]
-    old = lesson.get("content")
-    if old and (guided.has_cards(old) or not remake):
-        return {"content": old}
+    with _lesson_lock(lesson_id):
+        rows = supabase.table("lessons").select("*").eq("id", lesson_id).execute().data
+        if not rows:
+            return {"error": "Lesson not found."}
+        lesson = rows[0]
+        old = lesson.get("content")
+        if old and (guided.has_cards(old) or not remake):
+            return {"content": old}
 
-    # Sub-topic name (topic) and the parent course name (classroom) for context.
-    tname = _lesson_topic(lesson)
-    crow = (
-        supabase.table("classrooms").select("name").eq("id", lesson["classroom_id"]).execute().data
-    )
-    course = crow[0].get("name") if crow else None
-    level = _learner_level(_owner_of_classroom(lesson["classroom_id"]))
-    source_text = None if lesson.get("is_bridge") else _lesson_source_text(lesson)
-    # Handout lessons are called "Lesson 1": the topic says what they are about.
-    content, err = _teach(tname, source_text=source_text, course=course, level=level)
-    if err:
-        return {"content": old} if old else {"error": err}
-    supabase.table("lessons").update({"content": content}).eq("id", lesson_id).execute()
-    return {"content": content}
+        # Sub-topic name (topic) and the parent course name (classroom) for context.
+        tname = _lesson_topic(lesson)
+        crow = (
+            supabase.table("classrooms")
+            .select("name")
+            .eq("id", lesson["classroom_id"])
+            .execute()
+            .data
+        )
+        course = crow[0].get("name") if crow else None
+        level = _learner_level(_owner_of_classroom(lesson["classroom_id"]))
+        source_text = None if lesson.get("is_bridge") else _lesson_source_text(lesson)
+        # Handout lessons are called "Lesson 1": the topic says what they are about.
+        content, err = _teach(tname, source_text=source_text, course=course, level=level)
+        if err:
+            return {"content": old} if old else {"error": err}
+        # The lock covers one server process. If another one was first, its cards stay, because
+        # the student may already be reading them.
+        now = supabase.table("lessons").select("content").eq("id", lesson_id).execute().data
+        if now and guided.has_cards(now[0].get("content")):
+            return {"content": now[0]["content"]}
+        supabase.table("lessons").update({"content": content}).eq("id", lesson_id).execute()
+        return {"content": content}
 
 
 @app.post("/lesson-retell")
@@ -3529,6 +3555,8 @@ def prewarm_lessons(
     return immediately. The app calls this when the path screen opens so the
     current (and next) tile are ready before they're tapped."""
     _require_classroom_owner(user_id, classroom_id)
+    rate_limit(user_id, "prewarm-lessons", 60, 3600)
+    count = max(1, min(count, 3))  # each one is a full AI lesson
     background_tasks.add_task(_prewarm_lessons, classroom_id, None, count)
     return {"status": "warming", "count": count}
 
