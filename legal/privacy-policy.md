@@ -1,6 +1,6 @@
 # Privacy Policy — StudyApp
 
-_Last updated: July 3, 2026_
+_Last updated: December 28, 2026_
 
 StudyApp ("we", "us", "the app") helps you turn your course materials into an interactive,
 bite-sized learning path. This policy explains what we collect, why, and your choices.
@@ -13,8 +13,9 @@ contact us and we will delete it.
 ## Information we collect
 - **Account information** — your email address (and, if you use Google Sign-In, your Google account
   email and basic profile). Managed by our authentication provider, Supabase.
-- **Profile information you provide** — your name, birthdate (used only to confirm you meet the 13+ age
-  requirement), and whether you are a student or a self-directed learner.
+- **Profile information you provide** — your name, birthdate (used to confirm you meet the 13+ age
+  requirement and to fit lessons to your age), whether you are a student or a self-directed learner,
+  and your school level if you are a student.
 - **Content you create** — classrooms you create, PDFs/handouts you upload, generated topics, quizzes,
   learning paths, and your chat messages with the in-app AI tutor.
 - **Usage and diagnostic data** — basic app events and crash/error reports used to keep the app working.
@@ -32,8 +33,9 @@ We share data with these providers only as needed to run the app:
 - **Supabase** — authentication, database, and file storage for your account and content.
 - **Google Gemini API** — AI processing of your questions and uploaded materials to generate answers,
   transcriptions, quizzes, and topics. Content you submit to the tutor or upload may be sent to Google
-  for processing.
-- **Railway** — hosting for our backend server.
+  for processing, together with your age or school level so the answer fits you. Your name and email
+  are not sent.
+- **Render** — hosting for our backend server.
 - **Sentry** — crash and error reporting (diagnostic data).
 
 Each provider processes data under its own terms and security practices.

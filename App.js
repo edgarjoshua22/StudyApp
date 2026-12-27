@@ -19,6 +19,7 @@ import Auth from './components/Auth';
 import ChatScreen from './components/ChatScreen';
 import ClassroomDetail from './components/ClassroomDetail';
 import ClassroomsScreen from './components/ClassroomsScreen';
+import FirstSubject from './components/FirstSubject';
 import FlashcardsScreen from './components/FlashcardsScreen';
 import KnowledgeMap from './components/KnowledgeMap';
 import LessonPath from './components/LessonPath';
@@ -34,10 +35,12 @@ import SettingsScreen from './components/SettingsScreen';
 import StreakScreen from './components/StreakScreen';
 import { Paper } from './components/ui';
 import { Text } from './components/ui/AppText';
+import VoiceSetup from './components/VoiceSetup';
 import { setupDone } from './lib/account';
 import { configureNotificationHandler } from './lib/reminders';
 import { supabase } from './lib/supabase';
 import { fonts, palette } from './lib/theme';
+import { useVoiceModel } from './lib/voiceModel';
 
 // Crash/error monitoring. No-op unless EXPO_PUBLIC_SENTRY_DSN is set, so dev
 // builds and anyone without a DSN are unaffected. DSN is safe to ship in a
@@ -86,6 +89,9 @@ function HomeStack({ session }) {
     >
       <Stack.Screen name="Classrooms">
         {(props) => <ClassroomsScreen {...props} session={session} />}
+      </Stack.Screen>
+      <Stack.Screen name="FirstSubject">
+        {(props) => <FirstSubject {...props} session={session} />}
       </Stack.Screen>
       <Stack.Screen name="ClassroomDetail" component={ClassroomDetail} />
       <Stack.Screen name="LessonPath" component={LessonPath} options={{ headerShown: false }} />
@@ -139,7 +145,7 @@ const NAV_LABEL = { Home: 'Home', Chat: 'Ask Kit', More: 'You' };
 
 // Lessons, quizzes and card reviews take the whole screen, so the tab bar steps
 // aside there; the back or close button is the way out.
-const FOCUS_SCREENS = ['Lesson', 'Quiz', 'Flashcards', 'MatchGame'];
+const FOCUS_SCREENS = ['Lesson', 'Quiz', 'Flashcards', 'MatchGame', 'FirstSubject'];
 
 function FunTabBar({ state, navigation }) {
   const insets = useSafeAreaInsets();
@@ -203,6 +209,8 @@ function SafeApp() {
   const [session, setSession] = useState(null);
   // null = still checking the profile; true/false = onboarding done or not.
   const [onboarded, setOnboarded] = useState(null);
+  const voice = useVoiceModel();
+  const [voiceLater, setVoiceLater] = useState(false); // the download failed: go on until next start
 
   useEffect(() => {
     // Every account needs an email or Google. Guest sessions from older versions are signed out.
@@ -271,6 +279,17 @@ function SafeApp() {
     return (
       <SafeAreaProvider>
         <Onboarding session={session} onDone={() => setOnboarded(true)} />
+        <StatusBar style="dark" />
+      </SafeAreaProvider>
+    );
+  }
+
+  // Kit's voice belongs to the phone, not the account, so this also greets older accounts.
+  if ((voice.status === 'missing' || voice.status === 'loading') && !voiceLater) {
+    return (
+      <SafeAreaProvider>
+        <Paper />
+        <VoiceSetup onLater={() => setVoiceLater(true)} />
         <StatusBar style="dark" />
       </SafeAreaProvider>
     );

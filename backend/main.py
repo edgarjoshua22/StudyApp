@@ -990,7 +990,7 @@ def _learner_level(user_id: str) -> str:
     try:
         rows = (
             supabase.table("profiles")
-            .select("user_type,birthdate")
+            .select("*")  # school_level may not exist yet, and naming it would fail
             .eq("id", user_id)
             .limit(1)
             .execute()
@@ -1019,12 +1019,20 @@ def _learner_level(user_id: str) -> str:
             f"The learner is a young child (about {age}). Use very simple words, short "
             "sentences, and concrete everyday examples; avoid jargon."
         )
-    if age is not None and age < 18:
+    # What the student says about school beats a guess from age.
+    level = row.get("school_level")
+    school = {"junior_high": "junior high school", "senior_high": "senior high school"}.get(level)
+    if school:
+        return (
+            f"The learner is in {school}. Keep it clear and relatable; you may use technical "
+            "terms but briefly explain them."
+        )
+    if level != "university" and age is not None and age < 18:
         return (
             f"The learner is a teenager (about {age}). Keep it clear and relatable; you may "
             "use technical terms but briefly explain them."
         )
-    if utype == "student":
+    if level == "university" or utype == "student":
         return (
             "The learner is a college/university student. You may use proper terminology and "
             "appropriate depth."

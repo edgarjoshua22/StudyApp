@@ -10,12 +10,15 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { expo } from '../app.json';
 import { apiFetch } from '../lib/api';
 import { DELETE_ACCOUNT_URL, PRIVACY_POLICY_URL } from '../lib/legal';
 import { supabase } from '../lib/supabase';
 import { fonts, palette, space, type } from '../lib/theme';
 import { ScreenHeader } from './ui';
 import { Text } from './ui/AppText';
+
+const { version } = expo;
 
 export default function SettingsScreen({ session, navigation }) {
   const insets = useSafeAreaInsets();
@@ -89,6 +92,11 @@ export default function SettingsScreen({ session, navigation }) {
           onPress={() => Linking.openSettings()}
         />
         <Row
+          icon="footsteps-outline"
+          label="Make a subject with Kit"
+          onPress={() => navigation.navigate('Home', { screen: 'FirstSubject', initial: false })}
+        />
+        <Row
           icon="shield-checkmark-outline"
           label="Privacy policy"
           onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
@@ -111,7 +119,7 @@ export default function SettingsScreen({ session, navigation }) {
           Deleting your account removes everything right away. You can also ask for it on the web at{' '}
           {DELETE_ACCOUNT_URL}
         </Text>
-        <Text style={styles.version}>StudyApp v1.0.3</Text>
+        <Text style={styles.version}>StudyApp v{version}</Text>
       </ScrollView>
     </View>
   );

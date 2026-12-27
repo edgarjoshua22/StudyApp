@@ -12,9 +12,11 @@ import {
   View,
 } from 'react-native';
 import { apiFetch } from '../lib/api';
+import { countdownText, formatExamDate, nextHour } from '../lib/examDates';
 import { clearExamReminders, syncExamReminders } from '../lib/reminders';
 import { supabase } from '../lib/supabase';
 import { fonts, palette, radius, shadow, solid, space, type } from '../lib/theme';
+import { FirstSteps } from './FirstSubject';
 import HandoutsList from './HandoutsList';
 import PracticeSheet from './PracticeSheet';
 import Prerequisites from './Prerequisites';
@@ -22,37 +24,6 @@ import { GradientButton, ScreenHeader } from './ui';
 import { Text, TextInput } from './ui/AppText';
 import KeyboardRoom from './ui/KeyboardRoom';
 import { useDeleteSubject } from './useDeleteSubject';
-
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// Manual date formatting (avoids relying on Intl options under Hermes)
-function formatExamDate(iso) {
-  if (!iso) return 'No date set';
-  const d = new Date(iso);
-  let h = d.getHours();
-  const m = d.getMinutes().toString().padStart(2, '0');
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  h = h % 12;
-  if (h === 0) h = 12;
-  return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} · ${h}:${m} ${ampm}`;
-}
-
-function countdownText(iso) {
-  if (!iso) return '';
-  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
-  if (days < 0) return ' · past';
-  if (days === 0) return ' · today';
-  if (days === 1) return ' · tomorrow';
-  return ` · in ${days} days`;
-}
-
-function nextHour() {
-  const d = new Date();
-  d.setMinutes(0, 0, 0);
-  d.setHours(d.getHours() + 1);
-  return d;
-}
 
 export default function ClassroomDetail({ route, navigation }) {
   const { classroom } = route.params;
@@ -62,7 +33,7 @@ export default function ClassroomDetail({ route, navigation }) {
   const [quiz, setQuiz] = useState(null); // the single MANUAL quiz, or null
   const generating = false;
   const [opening, setOpening] = useState(false);
-  const [showManage, setShowManage] = useState(false); // collapse admin (exams/handouts/prereqs)
+  const [showManage, setShowManage] = useState(!!route.params.guide); // collapse admin (exams/handouts/prereqs)
 
   // What-to-practice picker
   const [practice, setPractice] = useState(null); // 'quiz' | 'match' while the picker is open
@@ -359,10 +330,12 @@ export default function ClassroomDetail({ route, navigation }) {
           </View>
         ) : null}
 
+        {route.params.guide ? <FirstSteps /> : null}
+
         {/* The one main action: keep going on the path */}
         <View style={styles.mainCard}>
           <Text style={styles.mainLabel}>Your learning path</Text>
-          <Text style={styles.mainSub}>Short lessons in order, each ending in a quick quiz.</Text>
+          <Text style={styles.mainSub}>Short lessons in order. Kit explains, then you try.</Text>
           <GradientButton
             title="Open learning path"
             onPress={() => navigation.navigate('LessonPath', { classroom })}

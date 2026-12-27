@@ -239,6 +239,17 @@ class Lessons(unittest.TestCase):
             self.run_with(db, main.lesson_content, "l1", mock.Mock(), user_id="stranger")
         self.assertIn(e.exception.status_code, (403, 404))
 
+    def test_school_level_beats_age_and_may_be_missing(self):
+        def level(**profile):
+            db = Db(profiles=[{"id": "me", "user_type": "student", **profile}])
+            return self.run_with(db, main._learner_level, "me")
+
+        teen = "2010-01-01"
+        self.assertIn("junior high", level(school_level="junior_high", birthdate="2000-01-01"))
+        self.assertIn("university", level(school_level="university", birthdate=teen))
+        self.assertIn("teenager", level(birthdate=teen))  # accounts from before the question
+        self.assertIn("university", level(birthdate="2000-01-01"))
+
     QUIZ = {"questions": [{**CHOICE}, {**CHOICE, "correct_index": 9}]}
 
     def path(self, *contents):

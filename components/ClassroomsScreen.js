@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../lib/api';
 import { words } from '../lib/copy';
+import { wantsFirstSubject } from '../lib/firstSubject';
 import { supabase } from '../lib/supabase';
 import { fonts, palette, radius, shadow, space, subjectIcon, type } from '../lib/theme';
 import SubjectCard from './SubjectCard';
@@ -140,6 +141,11 @@ export default function ClassroomsScreen({ navigation, session }) {
       fetchStats();
     }, []),
   );
+
+  // A new account goes to the first-subject guide once.
+  React.useEffect(() => {
+    wantsFirstSubject(session.user.id).then((yes) => yes && navigation.navigate('FirstSubject'));
+  }, []);
 
   // How far along each subject is, and when it was last studied.
   async function fetchStats() {

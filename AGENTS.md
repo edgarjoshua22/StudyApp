@@ -61,6 +61,7 @@ Run the `handoff` skill, or by hand: rewrite the "Resume point" in `_meta/HANDOF
 - When a bug comes back a second time, stop patching: run the `same-bug-twice` skill.
 - Small diffs: one ticket per branch and PR. Do not edit code outside the ticket.
 - Keep going through reversible work without asking the owner to confirm; stop only before push, merge, deploy, delete, spending money or messaging anyone.
+- Take the recommended answer yourself when one option is clearly better, and say so afterwards. Ask the owner only when the options are close or only they can know. This also holds inside skills that say to ask every question or wait for approval of a spec.
 - Security is part of done: `security-checklist` at spec and verify; the scans in `_config/checks.json` and CI block a push on any finding.
 - Screens go in `components/`, client helpers in `lib/`, server code in `backend/`, and there is one way to do each thing. Copy the existing pattern; if the pattern is wrong, fix it everywhere.
 - Before each verification, read `stages/04-verify/references/feature-map.md`; update it when a feature is added or moved.

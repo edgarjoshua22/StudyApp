@@ -12,14 +12,21 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { planFirstSubject } from '../lib/firstSubject';
 import { LEGAL_VERSION, PRIVACY_POLICY_URL, TERMS_URL } from '../lib/legal';
 import { supabase } from '../lib/supabase';
 import { palette, radius, shadow, solid, space, type } from '../lib/theme';
+import { downloadVoice, useVoiceModel, VOICE_MB } from '../lib/voiceModel';
 import { GradientButton, Mascot } from './ui';
 import { Text, TextInput } from './ui/AppText';
 import KeyboardRoom from './ui/KeyboardRoom';
 
 const MIN_AGE = 13;
+const LEVELS = [
+  { id: 'junior_high', emoji: '📗', title: 'Junior high school' },
+  { id: 'senior_high', emoji: '📘', title: 'Senior high school' },
+  { id: 'university', emoji: '🎓', title: 'College or university' },
+];
 
 function ageFrom(date) {
   const now = new Date();
@@ -32,15 +39,22 @@ function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// First-launch gate: legal consent -> name + birthdate (13+) -> learner type.
+// First-launch gate: legal consent -> name + birthdate (13+) -> learner type -> school level
+// (students only). Kit's voice starts loading behind it as soon as the student agrees.
 // On finish, upserts the profile with onboarding_completed=true and calls onDone.
 export default function Onboarding({ session, onDone }) {
   const [step, setStep] = useState(0);
   const [fullName, setFullName] = useState('');
   const [birthdate, setBirthdate] = useState(null);
   const [showPicker, setShowPicker] = useState(false);
-  const [userType, setUserType] = useState(null);
   const [saving, setSaving] = useState(false);
+  const voice = useVoiceModel();
+
+  function agree() {
+    setStep(1);
+    // A failure is shown, with a way to retry, on the loading page that follows.
+    if (voice.status === 'missing') downloadVoice().catch(() => {});
+  }
 
   function onPickDate(event, date) {
     setShowPicker(Platform.OS === 'ios');
@@ -62,8 +76,7 @@ export default function Onboarding({ session, onDone }) {
     setStep(2);
   }
 
-  async function finish(type) {
-    setUserType(type);
+  async function finish(type, level = null) {
     setSaving(true);
     const { error } = await supabase.from('profiles').upsert(
       {
@@ -82,6 +95,15 @@ export default function Onboarding({ session, onDone }) {
       Alert.alert('Could not save', error.message);
       return;
     }
+    // Saved apart from the rest, so a problem here never keeps a new student out.
+    if (level) {
+      const { error: levelErr } = await supabase
+        .from('profiles')
+        .update({ school_level: level })
+        .eq('id', session.user.id);
+      if (levelErr) console.warn('school level not saved:', levelErr.message);
+    }
+    await planFirstSubject(session.user.id);
     onDone?.();
   }
 
@@ -115,9 +137,14 @@ export default function Onboarding({ session, onDone }) {
               </View>
               <GradientButton
                 title="I Agree & Continue"
-                onPress={() => setStep(1)}
+                onPress={agree}
                 style={{ marginTop: space.sm }}
               />
+              {voice.status === 'missing' ? (
+                <Text style={styles.size}>
+                  Setup also downloads Kit's voice once ({VOICE_MB} MB). Wi-Fi is best.
+                </Text>
+              ) : null}
             </>
           )}
 
@@ -125,7 +152,8 @@ export default function Onboarding({ session, onDone }) {
             <>
               <Text style={styles.title}>Tell us about you</Text>
               <Text style={styles.sub}>
-                StudyApp is for ages {MIN_AGE}+. We use your birthdate only to confirm this.
+                StudyApp is for ages {MIN_AGE}+. We use your birthdate to confirm this and to fit
+                lessons to your age.
               </Text>
 
               <Text style={styles.label}>YOUR NAME</Text>
@@ -180,7 +208,7 @@ export default function Onboarding({ session, onDone }) {
                   <TouchableOpacity
                     style={styles.choiceCard}
                     activeOpacity={0.85}
-                    onPress={() => finish('student')}
+                    onPress={() => setStep(3)}
                   >
                     <Text style={styles.choiceEmoji}>🎓</Text>
                     <View style={{ flex: 1 }}>
@@ -210,6 +238,30 @@ export default function Onboarding({ session, onDone }) {
               )}
             </>
           )}
+
+          {step === 3 && (
+            <>
+              <Text style={styles.title}>What level are you in?</Text>
+              <Text style={styles.sub}>Kit writes your lessons to fit.</Text>
+              {saving ? (
+                <ActivityIndicator style={{ marginTop: 30 }} color={palette.green} />
+              ) : (
+                LEVELS.map((l) => (
+                  <TouchableOpacity
+                    key={l.id}
+                    style={styles.choiceCard}
+                    activeOpacity={0.85}
+                    onPress={() => finish('student', l.id)}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.choiceEmoji}>{l.emoji}</Text>
+                    <Text style={[styles.choiceTitle, { flex: 1 }]}>{l.title}</Text>
+                    <Ionicons name="chevron-forward" size={22} color={palette.hint} />
+                  </TouchableOpacity>
+                ))
+              )}
+            </>
+          )}
         </ScrollView>
       </KeyboardRoom>
     </SafeAreaView>
@@ -230,6 +282,8 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     fontWeight: '500',
   },
+
+  size: { ...type.caption, textAlign: 'center', marginTop: space.md },
 
   legalCard: {
     backgroundColor: palette.bg,
