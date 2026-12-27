@@ -29,6 +29,7 @@ try {
 }
 
 const failed = [];
+const skipped = [];
 for (const c of checks) {
   if (c.enabled === false || (only && c.name !== only)) continue;
   if (Array.isArray(c.when) && c.when.length && !files.some((f) => c.when.some((ext) => f.endsWith(ext)))) {
@@ -38,6 +39,7 @@ for (const c of checks) {
   // A laptop without the tool should still be able to push; CI sets CI=true, so there a missing tool fails.
   if (c.needs && !process.env.CI && spawnSync(c.needs, ["--version"], { shell: true, stdio: "ignore" }).status !== 0) {
     console.log(`- ${c.name}: skipped: ${c.needs} not installed, CI still runs it`);
+    skipped.push(c.name);
     continue;
   }
   process.stdout.write(`- ${c.name}: ${c.cmd}\n`);
@@ -57,5 +59,5 @@ for (const c of checks) {
 
 const toLog = failed.filter((f) => !f.logsItself).map((f) => ({ source: "checks", kind: f.name, detail: f.detail }));
 logEvents(toLog);
-console.log(failed.length ? `\nrun-checks: ${failed.length} failed: ${failed.map((f) => f.name).join(", ")}` : "\nrun-checks: all passed");
+console.log(failed.length ? `\nrun-checks: ${failed.length} failed: ${failed.map((f) => f.name).join(", ")}` : `\nrun-checks: all passed${skipped.length ? `, but NOT checked here: ${skipped.join(", ")}` : ""}`);
 process.exit(failed.length ? 1 : 0);
