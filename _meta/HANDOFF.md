@@ -6,13 +6,13 @@ Keep it short: it is a pointer to the work, not a copy of it.
 ## Resume point
 
 - Last updated: 2026-12-28 by Claude Code / Opus 5.6
-- Working on: release 1.0.5, branch `feat/guided-lessons` (on top of `fix/flashcard-grading`, local). Spec: `stages/01-spec/output/release-1-0-5-spec.md`, tickets: `stages/02-plan/output/release-1-0-5-tickets.md`
+- Working on: release 1.0.5, branch `feat/guided-lessons` (pull requests 1 and 2 are merged into `main` at 97f7499). Spec: `stages/01-spec/output/release-1-0-5-spec.md`, tickets: `stages/02-plan/output/release-1-0-5-tickets.md`
 - Done and proven by tests and a browser build at 360 px width: T1 to T8 (guided lessons, transcript, topic quizzes and exams from taught cards, school level, voice page, first-subject guide, pronunciation)
-- Done but NOT proven: no lesson has been made with the real AI (T9), the signed-in screens have not run on a real phone, and the new SQL has not been run
+- Released on 2026-12-28 with the owner's yes: `school_level` column added in Supabase, `main` merged, server deployed from `render-hosting` at 97f7499 (deploy dep-dcop4rjtqb8s738i2o30, /health ok; roll back to dep-dcokueqvcj2c738reaf0), APK in `D:\StudyApp-builds\StudyApp-1.0.5-arm64.apk`
+- NOT proven: no lesson from the real AI has been read (T9), and the signed-in app has not run on a real phone
 - Proven on the Android emulator on 2026-12-28 with a debug build: the app starts, and the voice page downloads the real voice, offers "Try again" 5 seconds after the internet is cut, continues, and ends with every file whole. The emulator is signed out, so the rest of the app was not seen there
-- Next step: T9, then the release order in T10: SQL, merge, server, APK
+- Next step: the owner tests the APK on a phone, starting with one guided lesson; then fix what they find
 - Waiting on the owner: the "Owner" list below
-- Pull request 1 (`fix/flashcard-grading` into `main`) holds all work before 1.0.5's lessons. Its CI passed on 4abb925
 - The live `profiles` table lets a student change any column of their own row, so also their XP and streak. Seen on 2026-12-28 (read only), not changed. It is older than this release and deserves its own ticket
 - Exams made before 1.0.5 keep a list of at most 80 handout pieces, so a very long one can still miss late topics until its path is rebuilt
 - `pipx` is installed on the owner's PC (`python -m pipx`; `D:\Python\Scripts` is not on PATH, so run-checks still skips the two scans there and says so; run by hand on 2026-12-28 they found nothing)
@@ -58,7 +58,6 @@ Kit said each word in two sentences and a speech recogniser wrote down what it h
 
 ## Owner
 
-- Run `backend/sql/school_level.sql` in Supabase > SQL Editor before the 1.0.5 app is shared. Without it everything works, only the school level is not kept.
 - Read the changed privacy policy (`legal/privacy-policy.md`, hosted from `docs/` after a merge): it now says that age or school level goes to Google with the lesson request, which the server already did for age, and names Render instead of Railway.
 - T9: make one real lesson with `backend/try_lesson.py` and read it.
 - Supabase > Authentication > Sign In / Providers: turn "Allow anonymous sign-ins" OFF. This closes item 9 for the live project; old app versions can still make guest accounts until then.
