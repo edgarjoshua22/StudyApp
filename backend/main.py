@@ -3229,6 +3229,29 @@ def delete_document(document_id: str, user_id: str = Depends(verify_user)):
     return {"deleted": True, "bridges": bridges}
 
 
+@app.post("/delete-classroom")
+def delete_classroom(classroom_id: str, user_id: str = Depends(verify_user)):
+    """Delete a subject for good. Stored files go first, so a failure leaves the
+    subject in place to retry; every table row cascades from classrooms."""
+    _require_classroom_owner(user_id, classroom_id)
+    paths = []
+    for table in ("documents", "lesson_plans"):
+        rows = supabase.table(table).select("storage_path").eq("classroom_id", classroom_id).execute().data
+        paths += [r["storage_path"] for r in rows if r.get("storage_path")]
+    try:
+        for i in range(0, len(paths), 100):
+            supabase.storage.from_("handouts").remove(paths[i:i + 100])
+    except Exception:
+        _log.exception("delete-classroom: could not remove files")
+        raise HTTPException(status_code=502, detail="Could not delete the handouts. Nothing else was removed, please try again.")
+    supabase.table("classrooms").delete().eq("id", classroom_id).execute()
+    try:
+        recompute_connections(user_id)
+    except Exception:
+        _log.exception("delete-classroom: reconnect failed")   # the subject is already gone
+    return {"deleted": True}
+
+
 @app.post("/delete-account")
 def delete_account(user_id: str = Depends(verify_user)):
     """Delete the caller's account for good (Google Play rule: in-app deletion).

@@ -12,6 +12,7 @@ import { syncExamReminders, clearExamReminders } from '../lib/reminders';
 import { palette, fonts, space, radius, type, shadow, solid } from '../lib/theme';
 import { GradientButton, ScreenHeader } from './ui';
 import PracticeSheet from './PracticeSheet';
+import { useDeleteSubject } from './useDeleteSubject';
 
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -292,22 +293,7 @@ export default function ClassroomDetail({ route, navigation }) {
 
   // ----- Classroom delete -----
 
-  function confirmDelete() {
-    Alert.alert(
-      'Delete classroom?',
-      `"${classroom.name}" will be removed. This can't be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: deleteClassroom },
-      ]
-    );
-  }
-
-  async function deleteClassroom() {
-    const { error } = await supabase.from('classrooms').delete().eq('id', classroom.id);
-    if (error) Alert.alert('Could not delete', error.message);
-    else navigation.goBack();
-  }
+  const [askDelete, deleteDialog] = useDeleteSubject(() => navigation.goBack());
 
   // Map exam id -> name, for the "in: X" coverage tag
   const examNameById = {};
@@ -317,6 +303,7 @@ export default function ClassroomDetail({ route, navigation }) {
 
   return (
     <View style={styles.container}>
+    {deleteDialog}
     <ScreenHeader title={classroom.name} onBack={() => navigation.goBack()} />
     <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: 48 }}>
       {/* What this subject is and what's coming up */}
@@ -440,7 +427,7 @@ export default function ClassroomDetail({ route, navigation }) {
 
           <Prerequisites classroom={classroom} />
 
-          <TouchableOpacity style={styles.deleteButton} onPress={confirmDelete} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.deleteButton} onPress={() => askDelete(classroom, { always: true })} activeOpacity={0.7}>
             <Ionicons name="trash-outline" size={18} color={palette.red} />
             <Text style={styles.deleteButtonText}>Delete classroom</Text>
           </TouchableOpacity>

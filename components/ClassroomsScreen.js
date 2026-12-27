@@ -9,6 +9,8 @@ import { apiFetch } from '../lib/api';
 import { palette, fonts, subjectIcon, space, radius, type, shadow } from '../lib/theme';
 import { GradientButton, KitStroll, Circled, PressScale, FadeIn, Highlight } from './ui';
 import { words } from '../lib/copy';
+import SubjectCard from './SubjectCard';
+import { useDeleteSubject } from './useDeleteSubject';
 
 const TAB_COLORS = [palette.primary, palette.redPen, palette.green, palette.orange, palette.teal];
 const SEMESTERS = ['1st Semester', '2nd Semester', 'Mid Year'];
@@ -76,6 +78,11 @@ export default function ClassroomsScreen({ navigation, session }) {
   const [teachOpen, setTeachOpen] = useState(false);
   const [teachTopic, setTeachTopic] = useState('');
   const [building, setBuilding] = useState(false);
+
+  const [askDelete, deleteDialog] = useDeleteSubject((gone) => {
+    setClassrooms((all) => all.filter((c) => c.id !== gone.id));
+    fetchDue(); fetchExam(); fetchStats();
+  });
 
   const isPathfinder = profile?.user_type === 'pathfinder';
   const w = words(profile?.user_type);
@@ -332,26 +339,11 @@ export default function ClassroomsScreen({ navigation, session }) {
             </View>
           ) : null}
 
-          {classrooms.map((c, i) => {
-            const st = stats[c.id];
-            const pct = st?.total ? st.done / st.total : 0;
-            return (
-              <PressScale key={c.id} scaleTo={0.98} onPress={() => navigation.navigate('ClassroomDetail', { classroom: c })}
-                style={[styles.subject, { borderLeftColor: TAB_COLORS[i % TAB_COLORS.length] }]}
-                accessibilityLabel={`${c.name}${st?.total ? `, ${st.done} of ${st.total} lessons done` : ''}`}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.subjectName}>{c.name}</Text>
-                  <Text style={styles.subjectMeta}>
-                    {st?.total ? `${st.done} of ${st.total} lessons` : c.origin === 'ai_course' ? 'Course by Kit' : 'No lessons yet'}
-                  </Text>
-                  {st?.total ? (
-                    <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }]} /></View>
-                  ) : null}
-                </View>
-                <Ionicons name="chevron-forward" size={20} color={palette.inkSoft} />
-              </PressScale>
-            );
-          })}
+          {classrooms.map((c, i) => (
+            <SubjectCard key={c.id} subject={c} stats={stats[c.id]} color={TAB_COLORS[i % TAB_COLORS.length]}
+              onOpen={() => navigation.navigate('ClassroomDetail', { classroom: c })}
+              onDelete={() => askDelete(c)} />
+          ))}
 
           {/* Tools */}
           <View style={styles.shortcuts}>
@@ -370,6 +362,8 @@ export default function ClassroomsScreen({ navigation, session }) {
           </View>
         </ScrollView>
       </SafeAreaView>
+
+      {deleteDialog}
 
       {/* Phase 4: "teach me anything" topic sheet */}
       <Modal visible={teachOpen} transparent animationType="fade" onRequestClose={() => !building && setTeachOpen(false)}>
@@ -428,13 +422,6 @@ const styles = StyleSheet.create({
   stepTopic: { fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.hint, marginTop: 1 },
   emptyCard: { alignItems: 'center', marginTop: space.xxl, paddingHorizontal: space.lg },
   emptyTitle: { ...type.h2, marginTop: space.md, textAlign: 'center' },
-
-  subject: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink,
-    borderLeftWidth: 8, borderRadius: 12, paddingVertical: 14, paddingHorizontal: space.lg, marginBottom: space.md, minHeight: 64 },
-  subjectName: { fontFamily: fonts.displayMedium, fontSize: 18, lineHeight: 23, color: palette.ink },
-  subjectMeta: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 2 },
-  track: { height: 6, borderRadius: 3, backgroundColor: palette.grid, marginTop: 8, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: palette.highlightGreen },
 
   kitRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: space.sm, marginTop: -6, marginBottom: -10 },
   kitAside: { textAlign: 'right', transform: [{ rotate: '-4deg' }], marginTop: 36 },
