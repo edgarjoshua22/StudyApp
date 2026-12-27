@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, TextInput } from './ui/AppText';
 import { apiFetch } from '../lib/api';
-import { speak, stopSpeaking, useVoiceInput, getVoice, setVoice } from '../lib/voice';
+import { speak, stopSpeaking, useVoiceInput, getVoice, setVoice, listPhoneVoices, openPhoneVoiceSettings, saveAudio } from '../lib/voice';
 import { palette, fonts, space, radius } from '../lib/theme';
 
 const PLAIN = 'Read it as it is';
@@ -34,6 +34,8 @@ export default function ListenPanel({ lesson, plainText }) {
   const [retold, setRetold] = useState(null);  // { style, text }
   const [err, setErr] = useState(null);
   const [who, setWho] = useState('warm');
+  const [phoneVoices, setPhoneVoices] = useState(null);   // shown when the student opens "Phone voices"
+  const [saving, setSaving] = useState(false);
   const voice = useVoiceInput((said) => { setCustom(said); play(said); });
 
   useEffect(() => {
@@ -75,6 +77,20 @@ export default function ListenPanel({ lesson, plainText }) {
   }
 
   function stop() { stopSpeaking(); setPlaying(false); }
+  function pick(v) { setWho(v); setVoice(v); if (playing) stop(); }
+  async function togglePhone() {
+    if (phoneVoices) return setPhoneVoices(null);
+    setPhoneVoices(await listPhoneVoices());
+  }
+  async function save() {
+    setErr(null); setSaving(true);
+    try {
+      const text = style !== PLAIN && retold?.style === style ? retold.text : plainText;
+      await saveAudio(text, { style: TONE[style] || `${style}, expressive and natural`, name: `${lesson.title || 'Lesson'} (${style})` });
+    } catch (e) {
+      setErr('Kit could not save the audio just now. Try again in a minute.');
+    } finally { setSaving(false); }
+  }
   const ways = [...PRESETS, ...mine];
 
   return (
@@ -91,12 +107,35 @@ export default function ListenPanel({ lesson, plainText }) {
       <Text style={styles.label}>Kit's voice</Text>
       <View style={styles.chips}>
         {VOICES.map(([k, name]) => (
-          <TouchableOpacity key={k} style={[styles.chip, who === k && styles.chipOn]} onPress={() => { setWho(k); setVoice(k); if (playing) stop(); }}
+          <TouchableOpacity key={k} style={[styles.chip, who === k && styles.chipOn]} onPress={() => pick(k)}
             accessibilityRole="button" accessibilityState={who === k ? { selected: true } : {}} accessibilityLabel={`${name} voice`}>
             <Text style={[styles.chipText, who === k && styles.chipTextOn]}>{name}</Text>
           </TouchableOpacity>
         ))}
+        <TouchableOpacity style={[styles.chip, who.startsWith('phone:') && styles.chipOn]} onPress={togglePhone}
+          accessibilityRole="button" accessibilityLabel="Voices on your phone">
+          <Text style={[styles.chipText, who.startsWith('phone:') && styles.chipTextOn]}>Phone voices</Text>
+        </TouchableOpacity>
       </View>
+      {phoneVoices ? (
+        <View style={styles.phoneBox}>
+          {phoneVoices.length === 0 ? <Text style={styles.small}>No voices found on this phone yet.</Text> : phoneVoices.map((v) => {
+            const on = who === `phone:${v.identifier}`;
+            return (
+              <TouchableOpacity key={v.identifier} style={styles.phoneRow} onPress={() => pick(`phone:${v.identifier}`)}
+                accessibilityRole="button" accessibilityState={on ? { selected: true } : {}}>
+                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? palette.primary : palette.inkSoft} />
+                <Text style={styles.phoneName} numberOfLines={1}>{v.name}</Text>
+                <Text style={styles.small}>{v.language}</Text>
+              </TouchableOpacity>
+            );
+          })}
+          <TouchableOpacity onPress={openPhoneVoiceSettings} style={styles.more} accessibilityRole="link">
+            <Ionicons name="download-outline" size={18} color={palette.primary} />
+            <Text style={styles.moreText}>Download more voices in your phone settings</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <Text style={styles.label}>How should Kit explain it?</Text>
       <View style={styles.chips}>
@@ -129,6 +168,11 @@ export default function ListenPanel({ lesson, plainText }) {
           </>
         )}
       </TouchableOpacity>
+      <TouchableOpacity style={styles.saveBtn} onPress={save} disabled={saving || busy}
+        accessibilityRole="button" accessibilityLabel="Save this lesson as audio">
+        {saving ? <ActivityIndicator color={palette.ink} /> : <Ionicons name="download-outline" size={20} color={palette.ink} />}
+        <Text style={styles.saveText}>{saving ? 'Making your audio…' : 'Save audio to listen offline'}</Text>
+      </TouchableOpacity>
       {busy ? <Text style={styles.hint}>Kit is rewriting it {style.toLowerCase()}…</Text> : null}
       {err ? <Text style={styles.err}>{err}</Text> : null}
 
@@ -143,6 +187,14 @@ export default function ListenPanel({ lesson, plainText }) {
 }
 
 const styles = StyleSheet.create({
+  phoneBox: { borderWidth: 2, borderColor: palette.rule, borderRadius: radius.md, padding: space.sm, marginBottom: space.sm },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
+  phoneName: { flex: 1, fontFamily: fonts.ui, fontSize: 15, color: palette.ink },
+  small: { fontFamily: fonts.ui, fontSize: 13, color: palette.inkSoft },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  moreText: { fontFamily: fonts.displayMedium, fontSize: 14, color: palette.primary, flexShrink: 1 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 48, marginTop: space.sm, borderRadius: radius.md, borderWidth: 2, borderColor: palette.ink },
+  saveText: { fontFamily: fonts.displayMedium, fontSize: 15, color: palette.ink },
   card: { backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink, borderRadius: radius.lg, padding: space.lg, marginBottom: space.xl },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flex: 1, fontFamily: fonts.display, fontSize: 18, color: palette.ink },
