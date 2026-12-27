@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { supabase } from '../lib/supabase';
-import { palette } from '../lib/theme';
-import { GradientButton, Mascot } from './ui';
+import Svg, { Path } from 'react-native-svg';
+import { palette, fonts, type } from '../lib/theme';
+import { GradientButton, Fox, Paper } from './ui';
 
 // Lets the in-app browser dismiss cleanly after the OAuth redirect.
 WebBrowser.maybeCompleteAuthSession();
@@ -27,7 +27,7 @@ export default function Auth() {
     setLoading(true);
     const { error } = await supabase.auth.signUp({ email, password });
     if (error) Alert.alert('Sign up failed', error.message);
-    else Alert.alert('Success', 'Account created — you can log in now.');
+    else Alert.alert('Check your email', 'Open the link we sent to confirm your account, then log in here.');
     setLoading(false);
   }
 
@@ -60,73 +60,78 @@ export default function Auth() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <Mascot size={84} style={{ alignSelf: 'center', marginBottom: 16 }} />
-      <Text style={styles.title}>StudyApp</Text>
-      <Text style={styles.subtitle}>Learn anything, your way</Text>
+    <View style={styles.container}>
+      <Paper />
+      <SafeAreaView style={styles.inner}>
+        <View style={{ alignItems: 'center', marginBottom: 10 }}><Fox size={96} /></View>
+        <Text style={styles.title} accessibilityRole="header">StudyApp</Text>
+        <Text style={styles.subtitle}>your handouts, turned into lessons</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        placeholderTextColor={palette.hint}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        placeholderTextColor={palette.hint}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-      />
+        {loading ? (
+          <ActivityIndicator style={{ marginTop: 24 }} color={palette.primary} />
+        ) : (
+          <>
+            {/* Google first: one tap, no password, no confirmation email. */}
+            <TouchableOpacity style={styles.googleButton} onPress={signInWithGoogle} activeOpacity={0.85}
+              accessibilityRole="button" accessibilityLabel="Continue with Google">
+              <GoogleG />
+              <Text style={styles.googleText}>Continue with Google</Text>
+            </TouchableOpacity>
 
-      {loading ? (
-        <ActivityIndicator style={{ marginTop: 20 }} color={palette.green} />
-      ) : (
-        <>
-          <GradientButton title="Log In" onPress={signIn} style={{ marginTop: 8 }} />
-          <TouchableOpacity style={[styles.button, styles.outline]} onPress={signUp}>
-            <Text style={[styles.buttonText, styles.outlineText]}>Sign Up</Text>
-          </TouchableOpacity>
+            <View style={styles.dividerRow}>
+              <View style={styles.divider} />
+              <Text style={styles.dividerText}>or use email</Text>
+              <View style={styles.divider} />
+            </View>
 
-          <View style={styles.dividerRow}>
-            <View style={styles.divider} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.divider} />
-          </View>
+            <TextInput style={styles.input} placeholder="Email" placeholderTextColor={palette.hint}
+              value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address"
+              autoComplete="email" accessibilityLabel="Email" />
+            <TextInput style={styles.input} placeholder="Password" placeholderTextColor={palette.hint}
+              value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
+              autoComplete="password" accessibilityLabel="Password" />
 
-          <TouchableOpacity style={styles.googleButton} onPress={signInWithGoogle} activeOpacity={0.85}>
-            <Ionicons name="logo-google" size={20} color="#ea4335" />
-            <Text style={styles.googleText}>Continue with Google</Text>
-          </TouchableOpacity>
-        </>
-      )}
-    </SafeAreaView>
+            <GradientButton title="Log in" onPress={signIn} style={{ marginTop: 4 }} />
+            <TouchableOpacity style={styles.signUp} onPress={signUp} accessibilityRole="button">
+              <Text style={styles.signUpText}>New here? Create an account</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </SafeAreaView>
+    </View>
+  );
+}
+
+// Google's "G" mark, as Google's sign-in branding asks for.
+function GoogleG() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 48 48">
+      <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <Path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <Path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <Path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: palette.bgSoft },
-  title: { fontSize: 36, fontWeight: 'bold', textAlign: 'center', color: palette.blue },
-  subtitle: { fontSize: 16, textAlign: 'center', color: palette.inkSoft, marginBottom: 30 },
-  input: { borderWidth: 2, borderColor: palette.line, borderRadius: 10, padding: 14, marginBottom: 12,
-    fontSize: 16, backgroundColor: palette.bg, color: palette.ink },
-  button: { backgroundColor: palette.blue, padding: 16, borderRadius: 10, marginTop: 8 },
-  buttonText: { color: palette.white, fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
-  outline: { backgroundColor: 'transparent', borderWidth: 2, borderColor: palette.blue },
-  outlineText: { color: palette.blue },
-
-  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 18, gap: 12 },
-  divider: { flex: 1, height: 1, backgroundColor: palette.line },
-  dividerText: { color: palette.hint, fontSize: 13, fontWeight: '700' },
+  container: { flex: 1, backgroundColor: palette.bg },
+  inner: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
+  title: { ...type.hero, textAlign: 'center' },
+  subtitle: { fontFamily: fonts.hand, fontSize: 24, textAlign: 'center', color: palette.primary, marginTop: 4, marginBottom: 28 },
 
   googleButton: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: palette.white, borderRadius: 10, padding: 14,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 56,
+    backgroundColor: palette.white, borderRadius: 14, borderWidth: 2, borderColor: palette.ink,
   },
-  googleText: { color: '#1f1f1f', fontSize: 16, fontWeight: '700' },
+  googleText: { color: palette.ink, fontSize: 17, fontFamily: fonts.displayMedium },
+
+  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 20, gap: 12 },
+  divider: { flex: 1, height: 1.5, backgroundColor: '#C9D3EA' },
+  dividerText: { color: palette.inkSoft, fontSize: 14, fontFamily: fonts.body },
+
+  input: { borderWidth: 2, borderColor: palette.ink, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, marginBottom: 12,
+    fontSize: 16, backgroundColor: palette.bg, color: palette.ink, fontFamily: fonts.body },
+  signUp: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  signUpText: { color: palette.primary, fontSize: 16, fontFamily: fonts.ui },
 });
