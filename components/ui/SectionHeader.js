@@ -11,11 +11,7 @@ export default function SectionHeader({ title, emoji, right, color = palette.pri
           <Text style={{ fontSize: 16 }}>{emoji}</Text>
         </View>
       ) : null}
-      {/* A highlighter swash under the title, as if marked in a handout */}
-      <View>
-        <View style={styles.swash} />
-        <Text style={styles.title}>{title}</Text>
-      </View>
+      <Text style={styles.title}>{title}</Text>
       <View style={{ flex: 1 }} />
       {right}
     </View>
@@ -24,10 +20,6 @@ export default function SectionHeader({ title, emoji, right, color = palette.pri
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
-  dot: { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: palette.ink },
-  title: { fontSize: 20, fontWeight: '900', color: palette.ink, letterSpacing: -0.2 },
-  swash: {
-    position: 'absolute', left: -4, right: -6, bottom: 1, height: 11,
-    backgroundColor: palette.highlight, borderRadius: 3, transform: [{ rotate: '-1deg' }],
-  },
+  dot: { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', },
+  title: { fontSize: 22, fontWeight: '700', color: palette.ink, letterSpacing: -0.4 },
 });

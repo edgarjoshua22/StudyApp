@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { palette } from '../lib/theme';
+import { palette, shadow, type } from '../lib/theme';
+import { Mascot, IconTile, AnimatedBar, FadeIn } from './ui';
 
 function ymd(d) { return d.toLocaleDateString('en-CA'); }
 
@@ -52,37 +53,41 @@ export default function QuestsScreen({ navigation }) {
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Ionicons name="close" size={26} color={palette.white} />
+          <Ionicons name="close" size={26} color={palette.primary} />
         </TouchableOpacity>
         <View style={styles.heroBody}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>Quests</Text>
-            <Text style={styles.heroSub}>Complete quests to earn rewards!</Text>
+            <Text style={styles.heroSub}>Finish these to earn rewards.</Text>
           </View>
-          <Text style={styles.heroMascot}>🦊</Text>
+          <Mascot size={64} />
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
+        <FadeIn delay={0}>
         <QuestCard
           tag="Weekend quest"
           timer="2d"
-          banner={palette.greenSoft}
-          icon="barbell"
+          banner={palette.orange}
+          icon="flame"
           title="Practice 3 days in a row"
           have={weekend.have}
           need={weekend.need}
         />
+        </FadeIn>
+        <FadeIn delay={90}>
         <QuestCard
           tag="Daily quest"
           timer="today"
-          banner={palette.pad}
+          banner={palette.pink}
           icon="flash"
           title={`Earn ${dailyGoal} XP`}
           have={daily.have}
           need={daily.need}
           reward
         />
+        </FadeIn>
       </ScrollView>
     </View>
   );
@@ -101,17 +106,16 @@ function QuestCard({ tag, timer, banner, icon, title, have, need, reward }) {
         </View>
       </View>
 
-      <View style={[styles.banner, { backgroundColor: banner }]}>
-        <Ionicons name={icon} size={52} color={palette.ink} />
+      <View style={styles.cardMain}>
+        <IconTile name={icon} color={banner} size={48} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardTitle}>{title}</Text>
+          <Text style={styles.progLabel}>{have} of {need}</Text>
+        </View>
       </View>
 
-      <Text style={styles.cardTitle}>{title}</Text>
-
       <View style={styles.progressRow}>
-        <View style={styles.progTrack}>
-          <View style={[styles.progFill, done && { backgroundColor: palette.greenSoft }, { width: `${pct * 100}%` }]} />
-          <Text style={styles.progLabel}>{have} / {need}</Text>
-        </View>
+        <AnimatedBar progress={pct} color={done ? palette.green : banner} track={palette.track} height={10} style={{ flex: 1 }} />
         {reward && (
           <Ionicons name={done ? 'gift' : 'gift-outline'} size={30} color={done ? palette.goldDark : palette.hint} />
         )}
@@ -127,26 +131,20 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
   center: { alignItems: 'center', justifyContent: 'center' },
 
-  hero: { backgroundColor: palette.primary, paddingHorizontal: 20, paddingBottom: 24, borderBottomWidth: 3, borderColor: palette.ink },
+  hero: { paddingHorizontal: 20, paddingBottom: 12 },
   heroClose: { alignSelf: 'flex-start' },
   heroBody: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
-  heroTitle: { color: palette.white, fontSize: 30, fontWeight: '900' },
-  heroSub: { color: palette.white, fontSize: 16, fontWeight: '600', marginTop: 6, opacity: 0.95, maxWidth: 220 },
-  heroMascot: { fontSize: 64 },
+  heroTitle: { ...type.display },
+  heroSub: { fontSize: 15, color: palette.inkSoft, fontWeight: '500', marginTop: 4 },
 
-  card: { backgroundColor: palette.bg, borderRadius: 18, padding: 16, marginBottom: 16,
-    borderWidth: 2, borderColor: palette.ink, borderBottomWidth: 4 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  cardTag: { fontSize: 13, fontWeight: '800', color: palette.inkSoft },
+  card: { backgroundColor: palette.bg, borderRadius: 22, padding: 18, marginBottom: 16, ...shadow.card },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  cardTag: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
   timerPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  timerText: { fontSize: 13, fontWeight: '700', color: palette.inkSoft },
-
-  banner: { height: 110, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 14, borderWidth: 2, borderColor: palette.ink },
-
-  cardTitle: { fontSize: 19, fontWeight: '800', color: palette.ink, marginBottom: 12 },
+  timerText: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
+  cardMain: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
+  cardTitle: { fontSize: 18, fontWeight: '700', color: palette.ink, letterSpacing: -0.3 },
+  progLabel: { fontSize: 13, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  progTrack: { flex: 1, height: 26, backgroundColor: palette.bg, borderRadius: 13, overflow: 'hidden', justifyContent: 'center', borderWidth: 2, borderColor: palette.ink },
-  progFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: palette.highlight },
-  progLabel: { alignSelf: 'center', fontSize: 13, fontWeight: '900', color: palette.ink },
 });

@@ -8,8 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
-import { palette, unitColor, subjectEmoji, space, radius, type, shadow, solid } from '../lib/theme';
-import { GradientButton } from './ui';
+import { palette, unitColor, subjectIcon, space, radius, type, shadow } from '../lib/theme';
+import { GradientButton, Card, IconTile, Mascot, PressScale, FadeIn, Rings } from './ui';
 import { words } from '../lib/copy';
 
 const SEMESTERS = ['1st Semester', '2nd Semester', 'Mid Year'];
@@ -63,11 +63,13 @@ function Dropdown({ placeholder, value, options, onSelect }) {
   );
 }
 
-function StatChip({ icon, value, label }) {
+// One line of the rings legend: a colored dot, a big number, a small label.
+function RingStat({ color, value, label }) {
   return (
-    <View style={styles.chip}>
-      <Text style={styles.chipValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <Text style={styles.chipLabel} numberOfLines={1}>{icon} {label}</Text>
+    <View style={styles.ringStat}>
+      <View style={[styles.ringDot, { backgroundColor: color }]} />
+      <Text style={styles.ringValue}>{value}</Text>
+      <Text style={styles.ringLabel}>{label}</Text>
     </View>
   );
 }
@@ -172,69 +174,62 @@ export default function ClassroomsScreen({ navigation, session }) {
   const goal = profile?.daily_goal || 0;
   const todayXp = profile?.daily_xp_date === localToday() ? (profile?.daily_xp || 0) : 0;
 
-  const Hero = (
-    // A sheet of yellow pad paper: blue ruled lines, red margin, a bit of tape.
-    <View style={styles.hero}>
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-        <View key={i} style={[styles.padRule, { top: 46 + i * 28 }]} />
-      ))}
-      <View style={styles.padMargin} />
-      <View style={styles.tape} />
-      <Text style={styles.heroOverline}>{greetingWord()},</Text>
-      <Text style={styles.heroName}>
-        {firstName(profile?.full_name) || nameFromEmail(session.user.email)}
-      </Text>
-      <Text style={styles.heroSub}>{w.heroSub}</Text>
-      <View style={styles.chipRow}>
-        <StatChip icon="🔥" value={streak} label="streak" />
-        <StatChip icon="⚡" value={xp} label="XP" />
-        <StatChip icon="🎯" value={goal ? `${todayXp}/${goal}` : todayXp} label="today" />
+  // Large title, the way first-party apps greet you, with the study buddy beside it.
+  const Header = (
+    <FadeIn style={styles.header}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.greeting}>{greetingWord()}</Text>
+        <Text style={styles.title}>{firstName(profile?.full_name) || nameFromEmail(session.user.email)}</Text>
       </View>
-    </View>
+      <Mascot size={52} />
+    </FadeIn>
   );
 
-  // "Today" hub: one real action (jump back into your most recent path) plus
-  // teasers for methods landing in later phases (Phase 2 review, Phase 4 learn-new).
+  // Today at a glance: rings fill toward the daily XP goal and a 7-day streak.
+  const TodayCard = (
+    <FadeIn delay={80}>
+      <Card style={styles.todayCard}>
+        <Rings
+          size={104}
+          rings={[
+            { progress: goal ? todayXp / goal : 0, color: palette.pink, track: palette.pinkSoft },
+            { progress: Math.min(streak, 7) / 7, color: palette.orange, track: palette.orangeSoft },
+          ]}
+        />
+        <View style={{ flex: 1, gap: 10 }}>
+          <RingStat color={palette.pink} value={goal ? `${todayXp}/${goal}` : todayXp} label="XP today" />
+          <RingStat color={palette.orange} value={streak} label="day streak" />
+          <RingStat color={palette.indigo} value={xp.toLocaleString()} label="XP in total" />
+        </View>
+      </Card>
+    </FadeIn>
+  );
+
   const recent = classrooms[0];
   const Today = recent ? (
-    <View style={styles.today}>
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('LessonPath', { classroom: recent })}
-      >
-        <View style={styles.continue}>
-          <View style={styles.continueIcon}><Text style={{ fontSize: 26 }}>{subjectEmoji(recent.name)}</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.continueOverline}>Pick up where you left off</Text>
-            <Text style={styles.continueTitle} numberOfLines={1}>{recent.name}</Text>
-          </View>
-          <View style={styles.continueGo}><Ionicons name="play" size={20} color={palette.ink} /></View>
+    <FadeIn delay={160} style={styles.today}>
+      <Card onPress={() => navigation.navigate('LessonPath', { classroom: recent })} style={styles.continue}>
+        <IconTile name={subjectIcon(recent.name)} color={unitColor(0).main} size={48} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.continueOverline}>Continue learning</Text>
+          <Text style={styles.continueTitle} numberOfLines={1}>{recent.name}</Text>
         </View>
-      </TouchableOpacity>
+        <View style={styles.playBtn}><Ionicons name="play" size={18} color={palette.white} style={{ marginLeft: 2 }} /></View>
+      </Card>
 
       <View style={styles.teaserRow}>
-        {dueCount > 0 ? (
-          <TouchableOpacity style={[styles.teaser, styles.teaserLive]} activeOpacity={0.85}
-            onPress={() => navigation.navigate('Flashcards')}>
-            <Text style={styles.teaserEmoji}>🔁</Text>
-            <Text style={styles.teaserTitle}>Review</Text>
-            <View style={styles.duePill}><Text style={styles.dueText}>{dueCount} due</Text></View>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.teaser}>
-            <Text style={styles.teaserEmoji}>🔁</Text>
-            <Text style={styles.teaserTitle}>Review</Text>
-            <View style={styles.soonPill}><Text style={styles.soonText}>All done</Text></View>
-          </View>
-        )}
-        <TouchableOpacity style={[styles.teaser, styles.teaserMap]} activeOpacity={0.85}
-          onPress={() => navigation.navigate('KnowledgeMap', { classroom: recent })}>
-          <Text style={styles.teaserEmoji}>🗺️</Text>
+        <Card style={styles.teaser} onPress={dueCount > 0 ? () => navigation.navigate('Flashcards') : undefined}>
+          <IconTile name="repeat" color={palette.green} size={36} />
+          <Text style={styles.teaserTitle}>Review</Text>
+          <Text style={styles.teaserSub}>{dueCount > 0 ? `${dueCount} cards due` : 'All caught up'}</Text>
+        </Card>
+        <Card style={styles.teaser} onPress={() => navigation.navigate('KnowledgeMap', { classroom: recent })}>
+          <IconTile name="git-network" color={palette.purple} size={36} />
           <Text style={styles.teaserTitle}>Knowledge map</Text>
-          <View style={styles.mapPill}><Text style={styles.mapText}>What you know</Text></View>
-        </TouchableOpacity>
+          <Text style={styles.teaserSub}>What you know</Text>
+        </Card>
       </View>
-    </View>
+    </FadeIn>
   ) : null;
 
   return (
@@ -245,17 +240,8 @@ export default function ClassroomsScreen({ navigation, session }) {
         contentContainerStyle={{ padding: space.xl, paddingBottom: 140 }}
         ListHeaderComponent={
           <View>
-            {Hero}
-            <TouchableOpacity activeOpacity={0.9} onPress={() => setTeachOpen(true)}>
-              <View style={styles.learnNew}>
-                <Text style={styles.learnNewEmoji}>✨</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.learnNewTitle}>Learn something new</Text>
-                  <Text style={styles.learnNewSub}>Type any topic and get a mini-course. No upload needed.</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={22} color={palette.ink} />
-              </View>
-            </TouchableOpacity>
+            {Header}
+            {TodayCard}
             {!showForm ? Today : null}
             {showForm ? (
               <View style={styles.form}>
@@ -290,44 +276,51 @@ export default function ClassroomsScreen({ navigation, session }) {
             ) : null}
             {classrooms.length > 0 ? (
               <View style={styles.sectionRow}>
-                <View>
-                  <View style={styles.swash} />
-                  <Text style={styles.sectionLabel}>Your {w.units}</Text>
-                </View>
+                <Text style={styles.sectionLabel}>Your {w.units}</Text>
                 <Text style={styles.sectionCount}>{classrooms.length}</Text>
               </View>
             ) : null}
+            <FadeIn delay={240}>
+              <Card onPress={() => setTeachOpen(true)} style={styles.learnNew}>
+                <IconTile name="sparkles" color={palette.indigo} size={36} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.learnNewTitle}>Learn something new</Text>
+                  <Text style={styles.learnNewSub}>Type any topic and get a short course.</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={palette.hint} />
+              </Card>
+            </FadeIn>
           </View>
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>📚</Text>
+            <Mascot size={72} />
             <Text style={styles.emptyText}>No {w.units} yet</Text>
             <Text style={styles.emptySub}>{w.addFirst}</Text>
           </View>
         }
         renderItem={({ item, index }) => {
           const c = unitColor(index);
+          const first = index === 0, last = index === classrooms.length - 1;
           return (
-            <TouchableOpacity style={styles.card} activeOpacity={0.85}
-              onPress={() => navigation.navigate('ClassroomDetail', { classroom: item })}>
-              <View style={[styles.cardIcon, { backgroundColor: c.soft }]}>
-                <Text style={styles.cardEmoji}>{subjectEmoji(item.name)}</Text>
+            <PressScale scaleTo={0.98}
+              onPress={() => navigation.navigate('ClassroomDetail', { classroom: item })}
+              style={[styles.row, first && styles.rowFirst, last && styles.rowLast]}>
+              <IconTile name={subjectIcon(item.name)} color={c.main} size={40} />
+              <View style={[styles.rowBody, !last && styles.rowDivider]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowName} numberOfLines={1}>{item.name}</Text>
+                  {item.semester ? <Text style={styles.rowSub} numberOfLines={1}>{item.semester}</Text> : null}
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={palette.hint} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardName} numberOfLines={1}>{item.name}</Text>
-                <Text style={styles.cardSemester} numberOfLines={1}>{item.semester}</Text>
-              </View>
-              <View style={styles.cardArrow}>
-                <Ionicons name="chevron-forward" size={20} color={palette.ink} />
-              </View>
-            </TouchableOpacity>
+            </PressScale>
           );
         }}
       />
-      <TouchableOpacity style={styles.fab} onPress={() => setShowForm((v) => !v)} activeOpacity={0.85}>
-        <Ionicons name={showForm ? 'close' : 'add'} size={32} color={palette.ink} />
-      </TouchableOpacity>
+      <PressScale style={styles.fab} onPress={() => setShowForm((v) => !v)} scaleTo={0.9}>
+        <Ionicons name={showForm ? 'close' : 'add'} size={30} color={palette.white} />
+      </PressScale>
 
       {/* Phase 4: "teach me anything" topic sheet */}
       <Modal visible={teachOpen} transparent animationType="fade" onRequestClose={() => !building && setTeachOpen(false)}>
@@ -361,131 +354,76 @@ export default function ClassroomsScreen({ navigation, session }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
 
-  // Hero: yellow pad page
-  hero: {
-    backgroundColor: palette.pad, borderRadius: radius.md, padding: space.xl, paddingLeft: 40,
-    marginBottom: space.xl, marginTop: space.sm, overflow: 'hidden', ...shadow.card,
-    transform: [{ rotate: '-0.6deg' }],
-  },
-  padRule: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: palette.padLine, opacity: 0.7 },
-  padMargin: { position: 'absolute', top: 0, bottom: 0, left: 26, width: 2, backgroundColor: palette.padMargin },
-  tape: {
-    position: 'absolute', top: -6, right: 34, width: 70, height: 22,
-    backgroundColor: 'rgba(214,196,150,0.55)', transform: [{ rotate: '4deg' }],
-  },
-  heroOverline: { color: palette.inkSoft, fontSize: 16, fontWeight: '700' },
-  heroName: { color: palette.ink, fontSize: 34, fontWeight: '900', letterSpacing: -0.8, marginTop: 0 },
-  heroSub: { color: palette.ink, fontSize: 15, fontWeight: '600', marginTop: 2, marginBottom: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', marginTop: space.sm, marginBottom: space.lg },
+  greeting: { fontSize: 15, fontWeight: '600', color: palette.inkSoft },
+  title: { ...type.display },
 
-  // "Learn something new" card + topic sheet
-  learnNew: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.greenSoft,
-    borderRadius: radius.lg, padding: space.lg, marginBottom: space.xl, ...shadow.card,
-  },
-  learnNewEmoji: { fontSize: 28 },
-  learnNewTitle: { color: palette.ink, fontSize: 17, fontWeight: '900' },
-  learnNewSub: { color: palette.inkSoft, fontSize: 13, fontWeight: '600', marginTop: 2 },
-  teachHint: { ...type.caption, marginBottom: space.md, lineHeight: 19 },
-  teachCancel: { ...type.label, color: palette.inkSoft },
-  chipRow: { flexDirection: 'row', gap: space.sm },
-  chip: {
-    flex: 1, backgroundColor: palette.bg, borderRadius: radius.sm, borderWidth: 2, borderColor: palette.ink,
-    paddingVertical: 6, paddingHorizontal: 8,
-  },
-  chipValue: { color: palette.ink, fontSize: 20, fontWeight: '900' },
-  chipLabel: { color: palette.inkSoft, fontSize: 11, fontWeight: '700' },
+  todayCard: { flexDirection: 'row', alignItems: 'center', gap: space.xl, padding: space.xl, marginBottom: space.lg },
+  ringStat: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  ringDot: { width: 8, height: 8, borderRadius: 4, alignSelf: 'center' },
+  ringValue: { fontSize: 20, fontWeight: '700', color: palette.ink, letterSpacing: -0.4 },
+  ringLabel: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
 
-  // Today hub
   today: { marginBottom: space.xl },
-  continue: {
-    flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.primary,
-    borderRadius: radius.lg, padding: space.lg, ...shadow.card,
-  },
-  continueIcon: {
-    width: 48, height: 48, borderRadius: radius.sm, backgroundColor: palette.bg,
-    borderWidth: 2, borderColor: palette.ink, justifyContent: 'center', alignItems: 'center',
-  },
-  continueOverline: { color: palette.primarySoft, fontSize: 13, fontWeight: '700' },
-  continueTitle: { color: palette.white, fontSize: 19, fontWeight: '900', marginTop: 1 },
-  continueGo: {
-    width: 42, height: 42, borderRadius: 21, backgroundColor: palette.highlight,
-    borderWidth: 2, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center',
+  continue: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  continueOverline: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
+  continueTitle: { fontSize: 18, fontWeight: '700', color: palette.ink, letterSpacing: -0.3, marginTop: 1 },
+  playBtn: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: palette.primary,
+    alignItems: 'center', justifyContent: 'center',
   },
   teaserRow: { flexDirection: 'row', gap: space.md, marginTop: space.md },
-  teaser: {
-    flex: 1, backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.md,
-    alignItems: 'center', gap: 4, ...shadow.card,
-  },
-  teaserEmoji: { fontSize: 26 },
-  teaserTitle: { fontSize: 14, fontWeight: '900', color: palette.ink },
-  soonPill: { backgroundColor: palette.lineSoft, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
-  soonText: { fontSize: 11, fontWeight: '700', color: palette.inkSoft },
-  teaserLive: { backgroundColor: palette.greenSoft },
-  teaserMap: { backgroundColor: palette.blueSoft },
-  mapPill: { backgroundColor: palette.bg, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
-  mapText: { fontSize: 11, fontWeight: '700', color: palette.ink },
-  duePill: { backgroundColor: palette.bg, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
-  dueText: { fontSize: 11, fontWeight: '800', color: palette.greenDark },
+  teaser: { flex: 1, padding: space.lg, gap: 4 },
+  teaserTitle: { fontSize: 16, fontWeight: '700', color: palette.ink, marginTop: space.sm, letterSpacing: -0.2 },
+  teaserSub: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
+
+  learnNew: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginBottom: space.md },
+  learnNewTitle: { fontSize: 16, fontWeight: '700', color: palette.ink, letterSpacing: -0.2 },
+  learnNewSub: { fontSize: 13, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
+  teachHint: { ...type.caption, marginBottom: space.md, lineHeight: 19 },
+  teachCancel: { ...type.label, color: palette.primary },
 
   // Add form
   form: { marginBottom: space.lg, backgroundColor: palette.bg, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
   formTitle: { ...type.h3, marginBottom: space.md },
   input: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderWidth: 2, borderColor: palette.ink, borderRadius: radius.md,
-    paddingHorizontal: space.lg, marginBottom: space.md, minHeight: 56, backgroundColor: palette.bg,
+    borderRadius: radius.md, backgroundColor: palette.lineSoft,
+    paddingHorizontal: space.lg, marginBottom: space.md, minHeight: 52,
   },
-  inputText: { fontSize: 16, color: palette.ink, flex: 1 },
-  placeholderText: { fontSize: 16, color: palette.hint, flex: 1 },
+  inputText: { fontSize: 17, color: palette.ink, flex: 1 },
+  placeholderText: { fontSize: 17, color: palette.hint, flex: 1 },
   textArea: {
-    borderWidth: 2, borderColor: palette.ink, borderRadius: radius.md,
+    borderRadius: radius.md, backgroundColor: palette.lineSoft,
     paddingHorizontal: space.lg, paddingVertical: 14, minHeight: 76, marginBottom: space.md,
-    backgroundColor: palette.bg, color: palette.ink, fontSize: 16, textAlignVertical: 'top',
-  },
-  saveButton: { ...solid(palette.green, palette.greenDark, radius.md), paddingVertical: 16, marginTop: space.xs },
-  saveButtonText: { color: palette.white, fontSize: 16, fontWeight: '800', textAlign: 'center', letterSpacing: 0.5 },
-
-  // Section label
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md, marginLeft: space.xs },
-  sectionLabel: { fontSize: 20, fontWeight: '900', color: palette.ink, letterSpacing: -0.2 },
-  sectionCount: { fontSize: 15, fontWeight: '800', color: palette.inkSoft },
-  swash: {
-    position: 'absolute', left: -4, right: -6, bottom: 1, height: 11,
-    backgroundColor: palette.highlight, borderRadius: 3, transform: [{ rotate: '-1deg' }],
+    color: palette.ink, fontSize: 17, textAlignVertical: 'top',
   },
 
-  // Classroom card
-  card: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: palette.bg,
-    borderRadius: radius.lg, padding: space.md, paddingRight: space.lg, marginBottom: space.md,
-    overflow: 'hidden', ...shadow.card,
-  },
-  cardIcon: {
-    width: 54, height: 54, borderRadius: radius.sm, borderWidth: 2, borderColor: palette.ink,
-    justifyContent: 'center', alignItems: 'center', marginRight: space.md,
-  },
-  cardEmoji: { fontSize: 28 },
-  cardName: { fontSize: 18, fontWeight: '900', color: palette.ink },
-  cardSemester: { fontSize: 13, color: palette.inkSoft, marginTop: 3, fontWeight: '600' },
-  cardArrow: { width: 34, height: 34, borderRadius: radius.sm, justifyContent: 'center', alignItems: 'center', marginLeft: space.sm },
+  // Subjects: one grouped list, like iOS Settings
+  sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: space.md, paddingHorizontal: space.xs },
+  sectionLabel: { ...type.h2 },
+  sectionCount: { fontSize: 15, fontWeight: '600', color: palette.inkSoft },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.bg, paddingLeft: space.lg },
+  rowFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, marginTop: space.sm },
+  rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingRight: space.lg },
+  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
+  rowName: { fontSize: 17, fontWeight: '600', color: palette.ink, letterSpacing: -0.3 },
+  rowSub: { fontSize: 13, color: palette.inkSoft, marginTop: 2 },
 
-  // Empty
-  empty: { alignItems: 'center', marginTop: 40, paddingHorizontal: 30 },
-  emptyEmoji: { fontSize: 56, marginBottom: space.lg },
-  emptyText: { fontSize: 20, fontWeight: '800', color: palette.ink },
-  emptySub: { fontSize: 15, color: palette.inkSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 22 },
+  empty: { alignItems: 'center', marginTop: 40, paddingHorizontal: 30, gap: space.sm },
+  emptyText: { ...type.h2, marginTop: space.md },
+  emptySub: { fontSize: 15, color: palette.inkSoft, textAlign: 'center', lineHeight: 22 },
 
-  // FAB
   fab: {
-    position: 'absolute', right: 24, bottom: 24, width: 64, height: 64, borderRadius: 32,
-    backgroundColor: palette.highlight,
-    justifyContent: 'center', alignItems: 'center', ...shadow.lift,
+    position: 'absolute', right: 22, bottom: 22, width: 60, height: 60, borderRadius: 30,
+    backgroundColor: palette.primary, justifyContent: 'center', alignItems: 'center', ...shadow.lift,
   },
 
-  // Dropdown sheet
-  backdrop: { flex: 1, backgroundColor: 'rgba(27,37,89,0.45)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  sheet: { width: '100%', maxHeight: '60%', backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.sm, ...shadow.lift },
-  sheetTitle: { fontSize: 13, fontWeight: '700', color: palette.inkSoft, paddingHorizontal: 18, paddingVertical: 10 },
-  option: { paddingVertical: 16, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: palette.lineSoft },
+  // Sheets
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  sheet: { width: '100%', maxHeight: '60%', backgroundColor: palette.bg, borderRadius: radius.xl, padding: space.sm, ...shadow.lift },
+  sheetTitle: { fontSize: 13, fontWeight: '600', color: palette.inkSoft, paddingHorizontal: 18, paddingVertical: 10 },
+  option: { paddingVertical: 16, paddingHorizontal: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
   optionText: { fontSize: 17, color: palette.ink },
 });
