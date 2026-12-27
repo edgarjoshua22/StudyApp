@@ -47,6 +47,8 @@ class Shape(unittest.TestCase):
     def test_all_five_types_get_through(self):
         for raw in (CHOICE, ORDER, MATCH, TRUE, BLANK):
             self.assertEqual(guided.clean_exercise(raw)["type"], raw["type"])
+        tagged = guided.clean_exercise({**CHOICE, "concept": "The Leaf"})
+        self.assertEqual((tagged["concept"], tagged["concept_key"]), ("The Leaf", "leaf"))
         self.assertIn(guided.BLANK, guided.clean_exercise(BLANK)["question"])
 
     def test_broken_exercises_are_dropped_not_repaired(self):

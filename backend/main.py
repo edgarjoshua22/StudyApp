@@ -956,7 +956,7 @@ def _save_quiz(classroom_id, document_id, owner_id, title, clean, origin="manual
             "correct_index": q["correct_index"],
             "explanation": q["explanation"],
             "concept_label": (q.get("concept") or "").strip() or None,
-            "concept_key": (_concept_key(q.get("concept")) or None),
+            "concept_key": (guided.concept_key(q.get("concept")) or None),
         }
         for i, q in enumerate(clean)
     ]
@@ -978,22 +978,6 @@ def _save_quiz(classroom_id, document_id, owner_id, title, clean, origin="manual
             for r in rows
         ],
     }
-
-
-_CONCEPT_ARTICLE_RE = re.compile(r"^(the|a|an)\s+", re.IGNORECASE)
-
-
-def _concept_key(label: str) -> str:
-    """Canonical identity for a concept label, so the same concept from separate
-    generation calls merges into ONE mastery row. Handles the drift the LLM
-    actually produces across calls: casing, a leading article ("The Calvin cycle"
-    vs "Calvin cycle"), surrounding punctuation, and repeated whitespace.
-    Returns "" for empty/blank labels (caller stores NULL → doesn't contribute).
-    """
-    k = (label or "").strip().lower()
-    k = _CONCEPT_ARTICLE_RE.sub("", k)
-    k = re.sub(r"\s+", " ", k).strip(" .,:;!?\"'()[]")
-    return k
 
 
 def _learner_level(user_id: str) -> str:
@@ -1866,7 +1850,7 @@ def generate_flashcards(
             "front": c["front"],
             "back": c["back"],
             "concept_label": (c.get("concept") or "").strip() or None,
-            "concept_key": (_concept_key(c.get("concept")) or None),
+            "concept_key": (guided.concept_key(c.get("concept")) or None),
         }
         for c in clean
     ]
@@ -3062,7 +3046,7 @@ def _top_up_lesson_bank(lesson_id: str):
                 "correct_index": q["correct_index"],
                 "explanation": q["explanation"],
                 "concept_label": (q.get("concept") or "").strip() or None,
-                "concept_key": (_concept_key(q.get("concept")) or None),
+                "concept_key": (guided.concept_key(q.get("concept")) or None),
             }
             for i, q in enumerate(clean)
         ]

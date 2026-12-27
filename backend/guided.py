@@ -86,6 +86,22 @@ Return ONLY valid JSON in this shape, nothing else:
     return prompt
 
 
+_ARTICLE_RE = re.compile(r"^(the|a|an)\s+", re.IGNORECASE)
+
+
+def concept_key(label: str) -> str:
+    """Canonical identity for a concept label, so the same concept from separate
+    generation calls merges into ONE mastery row. Handles the drift the LLM
+    actually produces across calls: casing, a leading article ("The Calvin cycle"
+    vs "Calvin cycle"), surrounding punctuation, and repeated whitespace.
+    Returns "" for empty/blank labels (caller stores NULL → doesn't contribute).
+    """
+    k = (label or "").strip().lower()
+    k = _ARTICLE_RE.sub("", k)
+    k = re.sub(r"\s+", " ", k).strip(" .,:;!?\"'()[]")
+    return k
+
+
 def _text(value) -> str:
     return value.strip() if isinstance(value, str) else ""
 
@@ -146,6 +162,7 @@ def clean_exercise(raw):
         "question": question,
         **answer,
         **{k: _text(raw.get(k)) for k in ("hint", "explanation", "concept")},
+        "concept_key": concept_key(_text(raw.get("concept"))),
     }
 
 
