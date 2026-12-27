@@ -3,7 +3,7 @@
 _Last updated: July 3, 2026_
 
 StudyApp ("we", "us", "the app") helps you turn your course materials into an interactive,
-Duolingo-style learning experience. This policy explains what we collect, why, and your choices.
+bite-sized learning path. This policy explains what we collect, why, and your choices.
 
 ## Who this app is for
 StudyApp is intended for users **13 years of age or older**. We do not knowingly collect personal
