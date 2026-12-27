@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { signUpProblem } from '../lib/account';
 import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
 import KeyboardRoom from './ui/KeyboardRoom';
@@ -17,20 +18,30 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);   // the 'Create your account' form
 
   async function signIn() {
+    if (!email.trim() || !password) return Alert.alert('Email and password', 'Enter both to log in.');
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) Alert.alert('Login failed', error.message);
     setLoading(false);
   }
 
   async function signUp() {
+    const problem = signUpProblem(email, password);
+    if (problem) return Alert.alert('Almost there', problem);
     setLoading(true);
-    const { error } = await supabase.auth.signUp({ email, password });
-    if (error) Alert.alert('Sign up failed', error.message);
-    else Alert.alert('Check your email', 'Open the link we sent to confirm your account, then log in here.');
+    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
     setLoading(false);
+    if (error) return Alert.alert('Sign up failed', error.message);
+    // Supabase answers an address that already has an account with an empty identity list.
+    if (data.user?.identities?.length === 0) {
+      setCreating(false);
+      return Alert.alert('You already have an account', 'Log in with this email, or use Continue with Google.');
+    }
+    setCreating(false);
+    Alert.alert('Check your email', `Open the link we sent to ${email.trim()} to confirm your account, then log in here.`);
   }
 
   // Google (Gmail) sign-in via Supabase OAuth + an in-app browser. We open the
@@ -41,7 +52,8 @@ export default function Auth() {
       const redirectTo = Linking.createURL('auth-callback');
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo, skipBrowserRedirect: true },
+        // Always ask which Google account, so one phone can hold several.
+        options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
       });
       if (error) throw error;
 
@@ -69,7 +81,7 @@ export default function Auth() {
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', marginBottom: 10 }}><Fox size={96} /></View>
         <Text style={styles.title} accessibilityRole="header">StudyApp</Text>
-        <Text style={styles.subtitle}>your handouts, turned into lessons</Text>
+        <Text style={styles.subtitle}>{creating ? 'create your account' : 'your handouts, turned into lessons'}</Text>
 
         {loading ? (
           <ActivityIndicator style={{ marginTop: 24 }} color={palette.primary} />
@@ -93,11 +105,12 @@ export default function Auth() {
               autoComplete="email" accessibilityLabel="Email" />
             <TextInput style={styles.input} placeholder="Password" placeholderTextColor={palette.hint}
               value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
-              autoComplete="password" accessibilityLabel="Password" />
+              autoComplete={creating ? 'new-password' : 'password'} accessibilityLabel="Password" />
+            {creating ? <Text style={styles.hint}>At least 8 characters. We'll email you a link to confirm it's you.</Text> : null}
 
-            <GradientButton title="Log in" onPress={signIn} style={{ marginTop: 4 }} />
-            <TouchableOpacity style={styles.signUp} onPress={signUp} accessibilityRole="button">
-              <Text style={styles.signUpText}>New here? Create an account</Text>
+            <GradientButton title={creating ? 'Create account' : 'Log in'} onPress={creating ? signUp : signIn} style={{ marginTop: 4 }} />
+            <TouchableOpacity style={styles.signUp} onPress={() => setCreating(!creating)} accessibilityRole="button">
+              <Text style={styles.signUpText}>{creating ? 'Have an account? Log in' : 'New here? Create an account'}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -138,6 +151,7 @@ const styles = StyleSheet.create({
 
   input: { borderWidth: 2, borderColor: palette.ink, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, marginBottom: 12,
     fontSize: 16, backgroundColor: palette.bg, color: palette.ink, fontFamily: fonts.body },
+  hint: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: -4, marginBottom: 10 },
   signUp: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   signUpText: { color: palette.primary, fontSize: 16, fontFamily: fonts.ui },
 });

@@ -159,8 +159,14 @@ function SafeApp() {
   const [onboarded, setOnboarded] = useState(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    // Every account needs an email or Google. Guest sessions from older versions are signed out.
+    const accept = (s) => {
+      const guest = !!s && !s.user?.email;
+      setSession(guest ? null : s);
+      if (guest) setTimeout(() => supabase.auth.signOut().catch(() => {}), 0);
+    };
+    supabase.auth.getSession().then(({ data }) => accept(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange((_e, s) => accept(s));
     return () => listener.subscription.unsubscribe();
   }, []);
 

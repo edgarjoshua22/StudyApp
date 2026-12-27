@@ -33,6 +33,8 @@ def verify_user(authorization: str = Header(...)) -> str:
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     uid = data.get("id")
+    if data.get("is_anonymous"):
+        raise HTTPException(status_code=403, detail="Please sign in with an email or Google.")
     if not uid:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     return uid

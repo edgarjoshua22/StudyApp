@@ -5,7 +5,7 @@ import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-nat
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './ui/AppText';
 import { apiFetch } from '../lib/api';
-import { speak, prepare, stopSpeaking, getVoice, setVoice, saveAudio } from '../lib/voice';
+import { speak, prepare, stopSpeaking, getVoice, setVoice, saveAudio, setSpeed as setVoiceSpeed } from '../lib/voice';
 import { useVoiceModel, downloadVoice, VOICE_MB } from '../lib/voiceModel';
 import { VOICES } from '../lib/speechText';
 import { palette, fonts, space, radius } from '../lib/theme';
@@ -59,7 +59,16 @@ export default function ListenPanel({ lesson, plainText }) {
   }
 
   function stop() { stopSpeaking(); setSound('idle'); }
-  async function pick(v) { stop(); await setVoice(v); setWho(v); }
+  // A new voice or speed takes over at once if Kit is already reading.
+  async function pick(v) {
+    const reading = sound !== 'idle';
+    stop(); await setVoice(v); setWho(v);
+    if (reading) play();
+  }
+  function faster() {
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    setSpeed(next); setVoiceSpeed(next);
+  }
   async function getModel() {
     setErr(null);
     try { await downloadVoice(); } catch (e) { setErr(e.message); }
@@ -107,7 +116,7 @@ export default function ListenPanel({ lesson, plainText }) {
       <View style={styles.head}>
         <Ionicons name="headset-outline" size={22} color={palette.ink} />
         <Text style={styles.title}>Listen to this lesson</Text>
-        <TouchableOpacity onPress={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}
+        <TouchableOpacity onPress={faster}
           style={styles.speed} accessibilityRole="button" accessibilityLabel={`Speed ${speed} times. Change speed`}>
           <Text style={styles.speedText}>{speed}x</Text>
         </TouchableOpacity>

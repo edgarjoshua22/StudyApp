@@ -154,7 +154,8 @@ export default function LessonPath({ route, navigation }) {
         }
         u.color = unitColor(i);
         u.exam = examById[docExamId[u.document_id]] || null;
-        u.handouts = [...new Set(u.lessons.map((l) => names[l.document_id]).filter(Boolean))];
+        // AI-made lessons carry a handout id only to find their exam; they don't use the handout.
+        u.handouts = [...new Set(u.lessons.filter((l) => !l.is_bridge).map((l) => names[l.document_id]).filter(Boolean))];
       });
 
       // Pace, from the actual lesson nodes on the path (stays true across reloads)

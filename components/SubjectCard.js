@@ -1,20 +1,22 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './ui/AppText';
 import { PressScale } from './ui';
 import { palette, fonts, space } from '../lib/theme';
 
-const HOLD_MS = 3000;
-const TAP_MS = 500;   // held longer than this but let go early: a cancelled hold, not a tap
+const HOLD_MS = 2000;
+const TAP_MS = 450;   // let go before this: a tap, and no red shows. After it: a hold, which can still be cancelled
 
-// A subject on the home screen. Tap opens it. Holding it for three seconds
+// A subject on the home screen. Tap opens it. Holding it for two seconds
 // fills it with red, then shows a Delete button; tapping the card puts it back.
 export default function SubjectCard({ subject, stats, color, onOpen, onDelete }) {
   const [armed, setArmed] = useState(false);
   const fill = useRef(new Animated.Value(0)).current;
   const pressedAt = useRef(0);
   const full = useRef(false);
+  const redLater = useRef(null);
+  useEffect(() => () => clearTimeout(redLater.current), []);
 
   const fillTo = (toValue, duration) =>
     Animated.timing(fill, { toValue, duration, easing: Easing.linear, useNativeDriver: true }).start();
@@ -27,8 +29,12 @@ export default function SubjectCard({ subject, stats, color, onOpen, onDelete })
       <PressScale scaleTo={0.98}
         style={[styles.card, { borderLeftColor: armed ? palette.redPen : color }]}
         delayLongPress={HOLD_MS}
-        onPressIn={() => { pressedAt.current = Date.now(); if (!full.current) fillTo(1, HOLD_MS); }}
-        onPressOut={() => { if (!full.current) fillTo(0, 200); }}
+        onPressIn={() => {
+          pressedAt.current = Date.now();
+          clearTimeout(redLater.current);
+          if (!full.current) redLater.current = setTimeout(() => fillTo(1, HOLD_MS - TAP_MS), TAP_MS);
+        }}
+        onPressOut={() => { clearTimeout(redLater.current); if (!full.current) fillTo(0, 200); }}
         onLongPress={() => { full.current = true; setArmed(true); }}
         onPress={() => {
           if (full.current) reset();
