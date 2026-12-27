@@ -26,6 +26,8 @@ import MoreScreen from './components/MoreScreen';
 import * as Sentry from '@sentry/react-native';
 import { configureNotificationHandler } from './lib/reminders';
 import { palette } from './lib/theme';
+import { useFonts, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold } from '@expo-google-fonts/figtree';
+import { Caveat_700Bold } from '@expo-google-fonts/caveat';
 
 // Crash/error monitoring. No-op unless EXPO_PUBLIC_SENTRY_DSN is set, so dev
 // builds and anyone without a DSN are unaffected. DSN is safe to ship in a
@@ -49,9 +51,9 @@ function HomeStack({ session }) {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: palette.primary },
-        headerTintColor: palette.white,
-        headerTitleStyle: { fontWeight: '800' },
+        headerStyle: { backgroundColor: palette.bgSoft },
+        headerTintColor: palette.primary,
+        headerTitleStyle: { fontWeight: '600', color: palette.ink },
         headerShadowVisible: false,
         contentStyle: { backgroundColor: palette.bgSoft },
       }}>
@@ -137,6 +139,9 @@ function FunTabBar({ state, navigation }) {
 }
 
 function SafeApp() {
+  // Figtree and Caveat are the app's faces; the app shows nothing until it is ready so
+  // headings never jump from the fallback font.
+  const [fontsReady] = useFonts({ Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold, Figtree_800ExtraBold, Caveat_700Bold });
   const [session, setSession] = useState(null);
   // null = still checking the profile; true/false = onboarding done or not.
   const [onboarded, setOnboarded] = useState(null);
@@ -156,6 +161,8 @@ function SafeApp() {
       .then(({ data }) => { if (active) setOnboarded(!!data?.onboarding_completed); });
     return () => { active = false; };
   }, [session]);
+
+  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: palette.bgSoft }} />;
 
   if (!session) {
     return (
@@ -249,8 +256,8 @@ export default process.env.EXPO_PUBLIC_SENTRY_DSN ? Sentry.wrap(App) : App;
 const tabStyles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    backgroundColor: palette.bgSoft,
-    borderTopWidth: 2,
+    backgroundColor: 'rgba(255,255,255,0.97)',
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: palette.line,
     paddingTop: 8,
     paddingHorizontal: 6,
@@ -263,7 +270,6 @@ const tabStyles = StyleSheet.create({
   },
   icon: { width: 34, height: 34 },
   iconBoxActive: {
-    borderColor: palette.primary,
     backgroundColor: palette.primarySoft,
   },
 });

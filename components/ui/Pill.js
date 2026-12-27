@@ -17,6 +17,6 @@ export default function Pill({ label, active, color = palette.primary, soft = pa
 }
 
 const styles = StyleSheet.create({
-  pill: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  pill: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: radius.pill, alignSelf: 'flex-start', },
   text: { fontSize: 14, fontWeight: '800' },
 });
