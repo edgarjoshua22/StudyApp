@@ -2833,11 +2833,31 @@ def synthesize(text: str, style: str = None, voice: str = None) -> bytes:
         ]
         for body in tries:
             try:
-                return _tts_call(model, body)
+                audio = _tts_call(model, body)
+                _log.info("tts ok with %s", model)
+                return audio
             except Exception as e:
                 last = e
                 _log.warning("tts %s failed: %s", model, str(e)[:200])
     raise RuntimeError(f"voice unavailable: {last}")
+
+
+_speak_check = {"at": 0.0, "result": None}
+
+
+@app.get("/speak-check")
+def speak_check():
+    """Is the natural voice working? Says one word at most every 10 minutes and
+    reports only whether it worked, never any audio."""
+    now = time.time()
+    if now - _speak_check["at"] > 600:
+        _speak_check["at"] = now
+        try:
+            audio = synthesize("Hi.")
+            _speak_check["result"] = {"ok": True, "bytes": len(audio), "wav": audio[:4] == b"RIFF"}
+        except Exception as e:
+            _speak_check["result"] = {"ok": False, "error": str(e)[:300]}
+    return _speak_check["result"]
 
 
 @app.post("/speak")

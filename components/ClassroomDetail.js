@@ -560,7 +560,7 @@ function ToolRow({ icon, title, meta, onPress, busy, last }) {
 }
 
 const styles = StyleSheet.create({
-  notesCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginTop: space.md, backgroundColor: palette.note, borderWidth: 2, borderColor: palette.ink, borderRadius: radius.lg, transform: [{ rotate: '-0.6deg' }] },
+  notesCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginTop: space.md, marginBottom: space.md, backgroundColor: palette.note, borderWidth: 2, borderColor: palette.ink, borderRadius: radius.lg, transform: [{ rotate: '-0.6deg' }] },
   container: { flex: 1 },
 
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md, marginBottom: space.md },
