@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, KeyboardAvoidingView, Platform, Linking, Alert } from 'react-native';
+import { View, TouchableOpacity, FlatList, StyleSheet, Modal, ScrollView, Linking, Alert } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
+import KeyboardRoom from './ui/KeyboardRoom';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -253,7 +254,7 @@ export default function ChatScreen({ session, route }) {
         )}
       />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardRoom>
         {hasAnswer && !loading ? (
           <View style={styles.chipRow}>
             {EXPLAIN.map((e) => (
@@ -287,7 +288,7 @@ export default function ChatScreen({ session, route }) {
             <Ionicons name="arrow-up" size={22} color={palette.white} />
           </TouchableOpacity>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
       </SafeAreaView>
 
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>

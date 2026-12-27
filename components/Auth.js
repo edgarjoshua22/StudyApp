@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
+import KeyboardRoom from './ui/KeyboardRoom';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -63,7 +64,9 @@ export default function Auth() {
   return (
     <View style={styles.container}>
       <Paper />
-      <SafeAreaView style={styles.inner}>
+      <SafeAreaView style={{ flex: 1 }}>
+      <KeyboardRoom style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', marginBottom: 10 }}><Fox size={96} /></View>
         <Text style={styles.title} accessibilityRole="header">StudyApp</Text>
         <Text style={styles.subtitle}>your handouts, turned into lessons</Text>
@@ -98,6 +101,8 @@ export default function Auth() {
             </TouchableOpacity>
           </>
         )}
+      </ScrollView>
+      </KeyboardRoom>
       </SafeAreaView>
     </View>
   );
@@ -117,7 +122,7 @@ function GoogleG() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
-  inner: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
+  inner: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24 },
   title: { ...type.hero, textAlign: 'center' },
   subtitle: { fontFamily: fonts.hand, fontSize: 24, textAlign: 'center', color: palette.primary, marginTop: 4, marginBottom: 28 },
 

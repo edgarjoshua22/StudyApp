@@ -613,7 +613,7 @@ function JourneyStop({ lesson, state, busy, onPress, onKitTap, offset = 0 }) {
         {current && (
           // Kit lives on the path: it walks over and waits beside your next step.
           <View style={[styles.kitSpot, offset > 0 ? { right: size + 18, alignItems: 'flex-end' } : { left: size + 18 }]}>
-            <KitNote style={{ transform: [{ rotate: offset > 0 ? '-5deg' : '4deg' }] }}>you're here</KitNote>
+            <KitNote style={{ alignSelf: 'stretch', textAlign: offset > 0 ? 'right' : 'left', paddingHorizontal: 5, transform: [{ rotate: offset > 0 ? '-5deg' : '4deg' }] }}>you're here</KitNote>
             <KitStroll size={70} tilt={offset > 0 ? -8 : 8} delay={500} onPress={onKitTap} />
           </View>
         )}
@@ -725,7 +725,7 @@ const styles = StyleSheet.create({
   chapTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chapBadge: { width: 34, height: 34, borderRadius: 17, borderWidth: 2.5, borderColor: palette.redPen, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
   chapBadgeText: { color: palette.redPen, fontFamily: fonts.hand, fontSize: 24, lineHeight: 28 },
-  chapCount: { fontFamily: fonts.hand, fontSize: 22, color: palette.inkSoft },
+  chapCount: { fontFamily: fonts.hand, fontSize: 22, paddingRight: 5, color: palette.inkSoft },
   chapTitle: { fontFamily: fonts.display, fontSize: 25, lineHeight: 30, color: palette.ink, marginTop: 12 },
   chapIntro: { fontFamily: fonts.body, fontSize: 16, color: palette.inkSoft, lineHeight: 23, marginTop: 6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },

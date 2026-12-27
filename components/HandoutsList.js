@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Animated, PanResponder, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Animated, PanResponder, Modal, ScrollView } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
+import KeyboardRoom from './ui/KeyboardRoom';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
@@ -464,7 +465,7 @@ export default function HandoutsList({ classroomId }) {
 
       {/* Rename modal */}
       <Modal visible={!!renameDoc} transparent animationType="fade" onRequestClose={() => setRenameDoc(null)}>
-        <View style={styles.backdrop}>
+        <KeyboardRoom style={styles.backdrop}>
           <View style={styles.dialog}>
             <Text style={styles.dialogTitle}>Rename handout</Text>
             <TextInput
@@ -480,12 +481,12 @@ export default function HandoutsList({ classroomId }) {
               <TouchableOpacity onPress={saveRename}><Text style={styles.dialogSave}>SAVE</Text></TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardRoom>
       </Modal>
 
       {/* Notes editor */}
       <Modal visible={!!notesDoc} transparent animationType="slide" onRequestClose={() => setNotesDoc(null)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.notesWrap}>
+        <KeyboardRoom style={styles.notesWrap}>
           <View style={styles.notesSheet}>
             <View style={styles.notesHeader}>
               <Text style={styles.notesTitle} numberOfLines={3}>{notesDoc?.file_name}</Text>
@@ -505,7 +506,7 @@ export default function HandoutsList({ classroomId }) {
               {savingNotes ? <ActivityIndicator color={palette.white} /> : <Text style={styles.notesSaveText}>SAVE NOTES</Text>}
             </TouchableOpacity>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       {/* Reorder sheet */}
@@ -550,7 +551,7 @@ export default function HandoutsList({ classroomId }) {
 
       {/* Lesson plan sheet (5c) */}
       <Modal visible={planOpen} transparent animationType="slide" onRequestClose={() => setPlanOpen(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.notesWrap}>
+        <KeyboardRoom style={styles.notesWrap}>
           <View style={styles.reorderSheet}>
             <View style={styles.notesHeader}>
               <Text style={styles.notesTitle}>Lesson plan</Text>
@@ -600,7 +601,7 @@ export default function HandoutsList({ classroomId }) {
               </TouchableOpacity>
             ) : null}
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
     </View>
   );
@@ -725,7 +726,7 @@ const styles = StyleSheet.create({
   notesInput: { minHeight: 200, maxHeight: 360, borderWidth: 2, borderColor: palette.line, borderRadius: 14,
     padding: 14, fontSize: 15, color: palette.ink, lineHeight: 22 },
   notesSave: { backgroundColor: palette.primary,
-    paddingVertical: 15, borderRadius: 14, alignItems: 'center', marginTop: 16, ...shadow.card },
+    paddingVertical: 15, borderRadius: 14, alignItems: 'center', marginTop: 16 },
   notesSaveText: { color: palette.white, fontWeight: 'bold', fontSize: 15, letterSpacing: 0.5 },
 
   reorderSheet: { backgroundColor: palette.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24,

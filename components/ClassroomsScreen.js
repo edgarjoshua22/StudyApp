@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, TouchableOpacity, FlatList, StyleSheet, Alert, ActivityIndicator, Modal, ScrollView } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
+import KeyboardRoom from './ui/KeyboardRoom';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -228,7 +229,8 @@ export default function ClassroomsScreen({ navigation, session }) {
   return (
     <View style={styles.container}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: 48 }}>
+        <KeyboardRoom style={{ flex: 1 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: 48 }}>
           <View style={styles.topBar}>
             <Text style={styles.hello} numberOfLines={1}>{name1 ? `Hi, ${name1}` : 'StudyApp'}</Text>
             <PressScale style={styles.chip} onPress={() => navigation.navigate('Streak')} accessibilityLabel={`${streak} day streak`}>
@@ -361,18 +363,19 @@ export default function ClassroomsScreen({ navigation, session }) {
             </PressScale>
           </View>
         </ScrollView>
+        </KeyboardRoom>
       </SafeAreaView>
 
       {deleteDialog}
 
       {/* Phase 4: "teach me anything" topic sheet */}
       <Modal visible={teachOpen} transparent animationType="fade" onRequestClose={() => !building && setTeachOpen(false)}>
-        <View style={styles.backdrop}>
+        <KeyboardRoom style={styles.backdrop}>
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>Learn something new</Text>
             <Text style={styles.teachHint}>What do you want to learn? I'll build a short course and teach it — no upload needed.</Text>
             <TextInput
-              style={[styles.input, styles.inputText]}
+              style={[styles.input, styles.inputText, { flex: 0 }]}
               placeholder="e.g. The water cycle, How neural nets work"
               placeholderTextColor={palette.hint}
               value={teachTopic} onChangeText={setTeachTopic}
@@ -388,7 +391,7 @@ export default function ClassroomsScreen({ navigation, session }) {
               <Text style={styles.teachCancel}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardRoom>
       </Modal>
     </View>
   );
@@ -446,7 +449,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54, borderBottomWidth: 1.5, borderBottomColor: palette.rule, borderStyle: 'dashed' },
   lineTitle: { flex: 1, fontFamily: fonts.body, fontSize: 17, color: palette.ink },
   lineMeta: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft },
-  lineMetaOn: { fontFamily: fonts.hand, fontSize: 22, color: palette.redPen },
+  lineMetaOn: { fontFamily: fonts.hand, fontSize: 22, paddingRight: 5, color: palette.redPen },
 
   learnNew: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52, marginTop: space.md },
   learnNewTitle: { fontFamily: fonts.ui, fontSize: 16, color: palette.primary },

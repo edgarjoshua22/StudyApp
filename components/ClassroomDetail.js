@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
-import { View, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator, Modal } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
+import KeyboardRoom from './ui/KeyboardRoom';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -436,7 +437,7 @@ export default function ClassroomDetail({ route, navigation }) {
 
       {/* ---------- Exam add/edit sheet ---------- */}
       <Modal visible={examModalOpen} transparent animationType="slide" onRequestClose={() => setExamModalOpen(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalWrap}>
+        <KeyboardRoom style={styles.modalWrap}>
           <View style={styles.sheet}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{editingExam ? 'Edit exam' : 'Add exam'}</Text>
@@ -515,7 +516,7 @@ export default function ClassroomDetail({ route, navigation }) {
               />
             )}
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       </Modal>
 
       <PracticeSheet visible={!!practice} kind={practice || 'quiz'} classroom={classroom}

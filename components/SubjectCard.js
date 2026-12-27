@@ -17,7 +17,7 @@ export default function SubjectCard({ subject, stats, color, onOpen, onDelete })
   const full = useRef(false);
 
   const fillTo = (toValue, duration) =>
-    Animated.timing(fill, { toValue, duration, easing: Easing.linear, useNativeDriver: false }).start();
+    Animated.timing(fill, { toValue, duration, easing: Easing.linear, useNativeDriver: true }).start();
   const reset = () => { full.current = false; setArmed(false); fillTo(0, 200); };
 
   const pct = stats?.total ? stats.done / stats.total : 0;
@@ -37,8 +37,7 @@ export default function SubjectCard({ subject, stats, color, onOpen, onDelete })
         accessibilityLabel={`${subject.name}${stats?.total ? `, ${stats.done} of ${stats.total} lessons done` : ''}`}
         accessibilityActions={[{ name: 'activate' }, { name: 'delete', label: 'Delete subject' }]}
         onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'delete' ? onDelete() : onOpen())}>
-        <Animated.View pointerEvents="none" style={[styles.red, { opacity: armed ? 1 : 0.45,
-          width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        <Animated.View pointerEvents="none" style={[styles.red, { opacity: armed ? 1 : 0.45, transform: [{ scaleX: fill }] }]} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.name, white]}>{subject.name}</Text>
           <Text style={[styles.meta, white]}>
@@ -51,11 +50,13 @@ export default function SubjectCard({ subject, stats, color, onOpen, onDelete })
         {armed ? <View style={styles.deleteSpace} /> : <Ionicons name="chevron-forward" size={20} color={palette.inkSoft} />}
       </PressScale>
       {armed ? (
-        <TouchableOpacity style={styles.delete} onPress={() => { reset(); onDelete(); }}
-          accessibilityRole="button" accessibilityLabel={`Delete ${subject.name}`}>
-          <Ionicons name="trash-outline" size={18} color={palette.redPen} />
-          <Text style={styles.deleteText}>Delete</Text>
-        </TouchableOpacity>
+        <View style={styles.deleteWrap} pointerEvents="box-none">
+          <TouchableOpacity style={styles.delete} onPress={() => { reset(); onDelete(); }}
+            accessibilityRole="button" accessibilityLabel={`Delete ${subject.name}`}>
+            <Ionicons name="trash-outline" size={18} color={palette.redPen} />
+            <Text style={styles.deleteText}>Delete</Text>
+          </TouchableOpacity>
+        </View>
       ) : null}
     </View>
   );
@@ -64,13 +65,14 @@ export default function SubjectCard({ subject, stats, color, onOpen, onDelete })
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink,
     borderLeftWidth: 8, borderRadius: 12, paddingVertical: 14, paddingHorizontal: space.lg, marginBottom: space.md, minHeight: 64, overflow: 'hidden' },
-  red: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: palette.redPen },
+  red: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, transformOrigin: 'left', backgroundColor: palette.redPen },
   name: { fontFamily: fonts.displayMedium, fontSize: 18, lineHeight: 23, color: palette.ink },
   meta: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 2 },
   track: { height: 6, borderRadius: 3, backgroundColor: palette.grid, marginTop: 8, overflow: 'hidden' },
   done: { height: 6, borderRadius: 3, backgroundColor: palette.highlightGreen },
   deleteSpace: { width: 104 },
-  delete: { position: 'absolute', right: space.lg, top: 0, bottom: space.md, marginVertical: 'auto', height: 44, width: 104,
+  deleteWrap: { position: 'absolute', right: space.lg, top: 0, bottom: space.md, justifyContent: 'center' },
+  delete: { height: 44, width: 104,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 10, backgroundColor: palette.bg },
   deleteText: { fontFamily: fonts.ui, fontSize: 16, color: palette.redPen },
 });

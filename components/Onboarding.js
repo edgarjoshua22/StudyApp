@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, ScrollView, Platform, Linking } from 'react-native';
 import { Text, TextInput } from './ui/AppText';
+import KeyboardRoom from './ui/KeyboardRoom';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
@@ -70,6 +71,7 @@ export default function Onboarding({ session, onDone }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <KeyboardRoom style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Mascot size={76} style={{ alignSelf: 'center', marginBottom: space.md }} />
 
@@ -165,6 +167,7 @@ export default function Onboarding({ session, onDone }) {
           </>
         )}
       </ScrollView>
+      </KeyboardRoom>
     </SafeAreaView>
   );
 }
