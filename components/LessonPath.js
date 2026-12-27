@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { palette, radius, space, shadow, subjectEmoji, unitColor, type, fonts } from '../lib/theme';
-import { GradientButton, ProgressBar as UIProgressBar, Kit3D, KitStroll, PressScale, FadeIn } from './ui';
+import { GradientButton, ProgressBar as UIProgressBar, Fox, KitStroll, KitNote, Paper, PressScale, FadeIn } from './ui';
 import { MASCOT } from './ui/Mascot';
 
 // What Kit says. Tapping Kit shows the next line.
@@ -323,7 +323,7 @@ export default function LessonPath({ route, navigation }) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <View style={styles.center}>
-          <Kit3D size={150} style={{ marginBottom: 8 }} />
+          <Fox size={110} style={{ marginBottom: 12 }} />
           <Text style={styles.emptyTitle}>No learning path yet</Text>
           <Text style={styles.emptyText}>
             Build a path from your topics. Each topic becomes a chapter of short lessons,
@@ -345,6 +345,7 @@ export default function LessonPath({ route, navigation }) {
 
   return (
     <View style={styles.container}>
+      <Paper />
       {/* Sticky top stats bar (streak / XP / daily goal) */}
       <StatsBar stats={stats} insetTop={insets.top} nav={(s) => navigation.navigate(s)} />
 
@@ -593,9 +594,10 @@ function JourneyStop({ lesson, state, busy, onPress, onKitTap, offset = 0 }) {
       <View style={{ alignItems: 'center', justifyContent: 'center' }}>
         {current && (
           // Kit lives on the path: it walks over and waits beside your next step.
-          <KitStroll size={120} from={offset > 0 ? 'left' : 'right'} distance={180} delay={500}
-            onPress={onKitTap}
-            style={[styles.kitSpot, offset > 0 ? { right: size - 4 } : { left: size - 4 }]} />
+          <View style={[styles.kitSpot, offset > 0 ? { right: size + 18, alignItems: 'flex-end' } : { left: size + 18 }]}>
+            <KitNote style={{ transform: [{ rotate: offset > 0 ? '-5deg' : '4deg' }] }}>you're here</KitNote>
+            <KitStroll size={70} tilt={offset > 0 ? -8 : 8} delay={500} onPress={onKitTap} />
+          </View>
         )}
         {current && <View pointerEvents="none" style={[styles.currentRing, { width: size + 16, height: size + 16, borderRadius: (size + 16) / 2 }]} />}
         <PressScale onPress={onPress} disabled={busy} scaleTo={0.92}
@@ -662,10 +664,10 @@ const styles = StyleSheet.create({
 
   // Top stats bar
   statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 48, paddingBottom: 4, backgroundColor: palette.bg },
+    paddingHorizontal: 48, paddingBottom: 4 },
   statPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
     minHeight: 44, paddingHorizontal: 12 },
-  statValue: { fontFamily: fonts.display, fontSize: 16, color: palette.ink },
+  statValue: { fontFamily: fonts.ui, fontSize: 16, color: palette.ink },
   backBtn: { position: 'absolute', left: 4, zIndex: 20, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   switchBtn: { position: 'absolute', right: 4, zIndex: 20, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   switchBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', padding: 28 },
@@ -686,8 +688,8 @@ const styles = StyleSheet.create({
   // Top strip: the course name is the one loud line; Kit sits beside it
   topStrip: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  pathTitle: { fontFamily: fonts.displayBold, fontSize: 32, lineHeight: 36, letterSpacing: -0.6, color: palette.ink },
-  pathSub: { fontSize: 16, lineHeight: 23, color: palette.inkSoft, marginTop: 10 },
+  pathTitle: { fontFamily: fonts.display, fontSize: 34, lineHeight: 39, letterSpacing: -0.8, color: palette.ink },
+  pathSub: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: palette.inkSoft, marginTop: 10 },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
   pbLabel: { fontSize: 14, color: palette.inkSoft, fontWeight: '600' },
 
@@ -698,32 +700,32 @@ const styles = StyleSheet.create({
 
   // Chapter: a heading on the page, not a box
   section: { marginTop: 36 },
-  chap: { marginHorizontal: 20, paddingTop: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  chap: { marginHorizontal: 20, paddingTop: 20, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
   chapTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chapBadge: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
-  chapBadgeText: { color: palette.ink, fontFamily: fonts.display, fontSize: 15 },
-  chapCount: { fontSize: 14, fontWeight: '600', color: palette.inkSoft },
-  chapTitle: { fontFamily: fonts.display, fontSize: 24, lineHeight: 29, color: palette.ink, marginTop: 12 },
-  chapIntro: { fontSize: 16, color: palette.inkSoft, lineHeight: 23, marginTop: 6 },
+  chapBadge: { width: 34, height: 34, borderRadius: 17, borderWidth: 2.5, borderColor: palette.redPen, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
+  chapBadgeText: { color: palette.redPen, fontFamily: fonts.hand, fontSize: 24, lineHeight: 28 },
+  chapCount: { fontFamily: fonts.hand, fontSize: 22, color: palette.inkSoft },
+  chapTitle: { fontFamily: fonts.display, fontSize: 25, lineHeight: 30, color: palette.ink, marginTop: 12 },
+  chapIntro: { fontFamily: fonts.body, fontSize: 16, color: palette.inkSoft, lineHeight: 23, marginTop: 6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10, maxWidth: 240, backgroundColor: palette.bgSoft },
-  chipText: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, maxWidth: 240, backgroundColor: palette.note, borderLeftWidth: 3, borderLeftColor: palette.noteEdge },
+  chipText: { fontFamily: fonts.body, fontSize: 13, color: palette.ink },
 
   // The winding path
   trail: { paddingVertical: 18 },
   stopRow: { alignItems: 'center', marginVertical: 10 },
-  kitSpot: { position: 'absolute', bottom: -30 },
-  currentRing: { position: 'absolute', borderWidth: 6, borderColor: palette.primarySoft },
+  kitSpot: { position: 'absolute', bottom: -6, width: 130 },
+  currentRing: { position: 'absolute', borderWidth: 2.5, borderColor: palette.primary, borderStyle: 'dashed' },
   stop: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  stopNow: { backgroundColor: palette.primary, ...shadow.lift },
-  stopDone: { backgroundColor: palette.primarySoft },
-  stopLocked: { backgroundColor: palette.bgSoft, borderWidth: 1.5, borderColor: palette.lineSoft },
-  stopLabel: { fontSize: 14, fontWeight: '500', color: palette.inkSoft, marginTop: 8, maxWidth: 160, textAlign: 'center' },
+  stopNow: { backgroundColor: palette.primary, borderWidth: 2.5, borderColor: palette.ink },
+  stopDone: { backgroundColor: palette.bg, borderWidth: 2.5, borderColor: palette.primary },
+  stopLocked: { backgroundColor: palette.bg, borderWidth: 2, borderColor: '#B9C2D6', borderStyle: 'dashed' },
+  stopLabel: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 8, maxWidth: 160, textAlign: 'center' },
   stopLabelLocked: { color: palette.lockedText },
 
-  startPill: { marginTop: 14, backgroundColor: palette.ink, borderRadius: radius.pill, minHeight: 44,
-    paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
-  startPillText: { color: palette.white, fontWeight: '700', fontSize: 16 },
+  startPill: { marginTop: 14, backgroundColor: palette.primary, borderRadius: 12, minHeight: 46,
+    paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: palette.ink },
+  startPillText: { color: palette.white, fontFamily: fonts.display, fontSize: 16 },
 
   checkpointRow: { alignItems: 'center', marginVertical: 6, paddingHorizontal: 24 },
   checkpointPill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14, maxWidth: 280 },
@@ -731,9 +733,9 @@ const styles = StyleSheet.create({
 
   // Exam: a marked row on the page
   examWrap: { marginTop: 24, marginBottom: 4, paddingHorizontal: 20 },
-  examTile: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.lg, padding: 16,
-    borderWidth: 1.5, borderColor: palette.ink },
-  examTileLocked: { borderColor: palette.lineSoft },
+  examTile: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 12, padding: 16,
+    borderWidth: 2, borderColor: palette.redPen, backgroundColor: palette.bg },
+  examTileLocked: { borderColor: '#B9C2D6', borderStyle: 'dashed' },
   examIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.bgSoft, alignItems: 'center', justifyContent: 'center' },
   examName: { fontFamily: fonts.display, fontSize: 19, color: palette.ink },
   examMeta: { fontSize: 14, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },

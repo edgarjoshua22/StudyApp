@@ -1,17 +1,18 @@
 import React from 'react';
 import { Text, ActivityIndicator, StyleSheet, View } from 'react-native';
-import { gradient as g, radius, palette } from '../../lib/theme';
+import { gradient as g, radius, palette, fonts } from '../../lib/theme';
 import { PressScale } from './motion';
 
-// The main call to action: a filled capsule that springs when pressed.
-// The name is kept so existing screens don't change. `grad` is a color name or array.
+// The main call to action: ballpen blue with a hard ink shadow, like a
+// stamped label. The name is kept so existing screens don't change.
 export default function GradientButton({
   title, children, onPress, grad = 'primary', disabled, loading,
-  style, textStyle, icon, r = radius.md, height = 52, ...rest
+  style, textStyle, icon, r = 14, height = 56, ...rest
 }) {
   const color = disabled ? palette.lockedNode : (Array.isArray(grad) ? grad[0] : g(grad)[0]);
   return (
-    <PressScale onPress={onPress} disabled={disabled || loading} style={style} accessibilityLabel={rest.accessibilityLabel || title}>
+    <PressScale onPress={onPress} disabled={disabled || loading} style={[styles.wrap, style]} accessibilityLabel={rest.accessibilityLabel || title}>
+      {!disabled ? <View style={[styles.ink, { borderRadius: r }]} /> : null}
       <View style={[styles.btn, { backgroundColor: color, borderRadius: r, minHeight: height }]}>
         {loading ? <ActivityIndicator color={palette.white} /> : (
           <View style={styles.row}>
@@ -25,7 +26,9 @@ export default function GradientButton({
 }
 
 const styles = StyleSheet.create({
+  wrap: { paddingRight: 4, paddingBottom: 4 },
+  ink: { position: 'absolute', left: 4, top: 4, right: 0, bottom: 0, backgroundColor: palette.ink },
   btn: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, flexDirection: 'row' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  text: { color: palette.white, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
+  text: { color: palette.white, fontSize: 18, fontFamily: fonts.display, letterSpacing: -0.2 },
 });

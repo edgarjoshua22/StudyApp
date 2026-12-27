@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch, API_BASE } from '../lib/api';
 import { PRIVACY_POLICY_URL } from '../lib/legal';
-import { palette, space, type } from '../lib/theme';
+import { palette, space, type, fonts } from '../lib/theme';
+import { Paper } from './ui';
 
 export default function SettingsScreen({ session, navigation }) {
   const insets = useSafeAreaInsets();
@@ -50,6 +51,7 @@ export default function SettingsScreen({ session, navigation }) {
 
   return (
     <View style={styles.container}>
+      <Paper />
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.close}
           accessibilityRole="button" accessibilityLabel="Close settings">
@@ -91,10 +93,10 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.sm },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { ...type.hero },
-  email: { fontSize: 16, color: palette.inkSoft, marginTop: space.sm, marginBottom: space.xxl },
+  email: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary, marginTop: space.sm, marginBottom: space.xl },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-  rowText: { flex: 1, fontSize: 17, fontWeight: '500' },
+    borderBottomWidth: 1.5, borderBottomColor: '#C9D3EA', borderStyle: 'dashed' },
+  rowText: { flex: 1, fontFamily: fonts.body, fontSize: 17 },
   note: { fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginTop: space.xl },
   version: { color: palette.hint, fontSize: 13, marginTop: space.lg },
 });

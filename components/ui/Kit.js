@@ -1,93 +1,55 @@
-// Kit, in 3D. Kit is modelled and lit in 3D, then baked into short animated
-// WebP clips (assets/kit), so a phone only plays images: no 3D engine, no jank.
-//   <Kit3D>     Kit standing, idling; tap for a wave.
-//   <KitStroll> walks in from an edge, settles, waves now and then.
-//   <KitPeek>   leans out of the screen toward you to react, then ducks away.
-// Reduce Motion: Kit stands still (a single frame) and never moves across.
+// Kit lives in the margins of your notebook as a sticker.
+//   <KitStroll> slaps onto the page (a little tilt and bounce), wobbles now and then.
+//   <KitPeek>   sticks itself to a screen edge to react during quizzes, then peels off.
+//   <KitNote>   a handwritten aside from Kit.
+// Native-driver animations only; Reduce Motion keeps Kit still.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, View, StyleSheet, useWindowDimensions } from 'react-native';
-import { Image } from 'expo-image';
+import { Animated, Easing, Text, View, StyleSheet } from 'react-native';
+import Fox from './Fox';
 import { EASE, useReducedMotion } from './motion';
+import { palette, fonts } from '../../lib/theme';
 
-const SRC = {
-  idle: require('../../assets/kit/kit-idle.webp'),
-  cheer: require('../../assets/kit/kit-cheer.webp'),
-  sad: require('../../assets/kit/kit-sad.webp'),
-  wave: require('../../assets/kit/kit-wave.webp'),
-  walk: require('../../assets/kit/kit-walk.webp'),
-  peek: require('../../assets/kit/kit-peek.webp'),
-  still: require('../../assets/kit/kit-idle-still.png'),
-};
-const LEN = { cheer: 1000, sad: 1714, wave: 1200, walk: 800, peek: 2000, idle: 2000 };
-const RATIO = 420 / 360;   // clip height / width
-
-// size = width in dp. `anim` is the resting move; `play` runs a move once.
-export function Kit3D({ size = 160, anim = 'idle', mirror = false, interactive = true, onPress, style, shadow = true }) {
+export function KitStroll({ size = 110, mood = 'idle', tilt = -6, delay = 250, onPress, style }) {
   const reduced = useReducedMotion();
-  const [once, setOnce] = useState(null);
-  const n = useRef(0);
-  const play = (a) => { n.current += 1; setOnce({ a, k: n.current }); };
-  useEffect(() => {
-    if (!once) return;
-    const t = setTimeout(() => setOnce(null), LEN[once.a] * (once.a === 'wave' ? 2 : 1));
-    return () => clearTimeout(t);
-  }, [once?.k]);
-
-  const showing = reduced ? 'still' : (once ? once.a : anim);
-  const body = (
-    <View style={[{ width: size, height: size * RATIO }, style]}>
-      {shadow ? <View pointerEvents="none" style={[styles.shadow, { width: size * 0.42, height: size * 0.06, left: size * 0.25, bottom: size * 0.17 }]} /> : null}
-      <Image
-        key={`${showing}-${once?.k || 0}`}
-        source={SRC[showing]}
-        style={{ width: size, height: size * RATIO, transform: mirror ? [{ scaleX: -1 }] : undefined }}
-        contentFit="contain" autoplay={!reduced} cachePolicy="memory"
-        accessible={false}
-      />
-    </View>
-  );
-  if (!interactive) return body;
-  return (
-    <Pressable onPress={() => { play('wave'); onPress?.(); }} accessibilityRole="button" accessibilityLabel="Kit the fox, your study buddy">{body}</Pressable>
-  );
-}
-
-// Walks in from `from` ('right' | 'left') to its spot, then idles and waves now and then.
-export function KitStroll({ size = 160, from = 'right', distance, delay = 250, anim = 'idle', onPress, style }) {
-  const reduced = useReducedMotion();
-  const { width } = useWindowDimensions();
-  const start = (distance ?? width) * (from === 'left' ? -1 : 1);
-  const x = useRef(new Animated.Value(reduced ? 0 : start)).current;
-  const [walking, setWalking] = useState(!reduced);
-  const [beat, setBeat] = useState(anim);
+  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const wob = useRef(new Animated.Value(0)).current;
+  const [beat, setBeat] = useState(mood);
 
   useEffect(() => {
-    if (reduced) { x.setValue(0); setWalking(false); return; }
-    const a = Animated.timing(x, { toValue: 0, duration: 1700, delay, easing: Easing.out(Easing.quad), useNativeDriver: true });
-    a.start(() => { setWalking(false); setBeat('wave'); setTimeout(() => setBeat(anim), 2400); });
-    return () => a.stop();
+    if (reduced) { v.setValue(1); return; }
+    Animated.spring(v, { toValue: 1, delay, friction: 5, tension: 70, useNativeDriver: true }).start();
   }, [reduced]);
 
+  // Every so often Kit wiggles on the page and grins, so it never feels pasted on.
   useEffect(() => {
-    if (reduced || walking) return;
+    if (reduced) return;
     let t;
-    const tick = () => { setBeat('wave'); setTimeout(() => setBeat(anim), 2400); t = setTimeout(tick, 11000 + Math.random() * 7000); };
-    t = setTimeout(tick, 9000);
+    const tick = () => {
+      Animated.sequence([
+        Animated.timing(wob, { toValue: 1, duration: 160, easing: EASE, useNativeDriver: true }),
+        Animated.timing(wob, { toValue: -1, duration: 200, easing: EASE, useNativeDriver: true }),
+        Animated.timing(wob, { toValue: 0, duration: 220, easing: EASE, useNativeDriver: true }),
+      ]).start();
+      setBeat('happy'); setTimeout(() => setBeat(mood), 900);
+      t = setTimeout(tick, 9000 + Math.random() * 6000);
+    };
+    t = setTimeout(tick, 6000);
     return () => clearTimeout(t);
-  }, [walking, reduced, anim]);
-  useEffect(() => setBeat(anim), [anim]);
+  }, [reduced, mood]);
+  useEffect(() => setBeat(mood), [mood]);
 
-  // The walk clip faces right; mirror it when walking toward the left.
+  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] });
+  const rotate = Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [tilt - 14, tilt] }), wob.interpolate({ inputRange: [-1, 1], outputRange: [-5, 5] }))
+    .interpolate({ inputRange: [-90, 90], outputRange: ['-90deg', '90deg'] });
   return (
-    <Animated.View style={[style, { transform: [{ translateX: x }] }]}>
-      <Kit3D size={size} anim={walking ? 'walk' : beat} mirror={walking && from === 'right'} onPress={onPress} />
+    <Animated.View style={[style, { opacity: v, transform: [{ scale }, { rotate }] }]}>
+      <Fox size={size} mood={beat} onPress={onPress} />
     </Animated.View>
   );
 }
 
-// Leans out from a side edge, big, over the content, then ducks away.
 // event: { kind: 'right' | 'wrong' | 'curious', key }. Never blocks touches.
-export function KitPeek({ event, size = 220 }) {
+export function KitPeek({ event, size = 132 }) {
   const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(null);
@@ -96,11 +58,11 @@ export function KitPeek({ event, size = 220 }) {
     if (!event) return;
     setShown(event);
     v.setValue(0);
-    const hold = event.kind === 'curious' ? 1500 : 1700;
     const a = Animated.sequence([
-      Animated.timing(v, { toValue: 1, duration: reduced ? 0 : 420, easing: EASE, useNativeDriver: true }),
-      Animated.delay(hold),
-      Animated.timing(v, { toValue: 0, duration: reduced ? 0 : 340, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      reduced ? Animated.timing(v, { toValue: 1, duration: 0, useNativeDriver: true })
+        : Animated.spring(v, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
+      Animated.delay(event.kind === 'curious' ? 1400 : 1700),
+      Animated.timing(v, { toValue: 0, duration: reduced ? 0 : 260, easing: Easing.in(Easing.quad), useNativeDriver: true }),
     ]);
     a.start(({ finished }) => finished && setShown(null));
     return () => a.stop();
@@ -109,21 +71,28 @@ export function KitPeek({ event, size = 220 }) {
   if (!shown) return null;
   const left = shown.kind === 'wrong';
   const sign = left ? -1 : 1;
-  const translateX = v.interpolate({ inputRange: [0, 1], outputRange: [sign * size, sign * size * 0.3] });
-  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] });
-  const anim = shown.kind === 'right' ? 'cheer' : shown.kind === 'wrong' ? 'sad' : 'peek';
+  const translateX = v.interpolate({ inputRange: [0, 1], outputRange: [sign * size, sign * size * 0.28] });
+  const rotate = v.interpolate({ inputRange: [0, 1], outputRange: [`${-sign * 40}deg`, `${-sign * 14}deg`] });
+  const mood = shown.kind === 'right' ? 'cheer' : shown.kind === 'wrong' ? 'sad' : 'idle';
+  const line = shown.kind === 'right' ? 'nailed it' : shown.kind === 'wrong' ? 'so close' : 'hmm…';
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Animated.View style={{
-        position: 'absolute', top: shown.kind === 'curious' ? '10%' : '24%', [left ? 'left' : 'right']: 0,
-        transform: [{ translateX }, { scale }, { rotate: `${-sign * 12}deg` }],
+        position: 'absolute', top: shown.kind === 'curious' ? '12%' : '40%', [left ? 'left' : 'right']: 0,
+        alignItems: left ? 'flex-end' : 'flex-start', transform: [{ translateX }, { rotate }],
       }}>
-        <Kit3D size={size} anim={anim} interactive={false} shadow={false} />
+        <Text style={[styles.peekNote, left ? { marginRight: size * 0.18 } : { marginLeft: size * 0.1 }]}>{line}</Text>
+        <Fox size={size} mood={mood} interactive={false} />
       </Animated.View>
     </View>
   );
 }
 
+export function KitNote({ children, style }) {
+  return <Text style={[styles.note, style]}>{children}</Text>;
+}
+
 const styles = StyleSheet.create({
-  shadow: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(10,20,60,0.28)', transform: [{ scaleY: 0.8 }] },
+  note: { fontFamily: fonts.hand, fontSize: 24, lineHeight: 25, color: palette.primary },
+  peekNote: { fontFamily: fonts.hand, fontSize: 26, color: palette.primary },
 });

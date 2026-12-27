@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { palette, space, radius, type, shadow, fonts } from '../lib/theme';
-import { Mascot, Kit3D, KitPeek, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
+import { Mascot, Fox, KitPeek, Paper, GradientButton, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
 import { Ionicons as Icon } from '@expo/vector-icons';
 
 export default function QuizScreen({ route, navigation }) {
@@ -110,13 +110,14 @@ export default function QuizScreen({ route, navigation }) {
     const ace = pct === 100;
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <Paper />
         <View style={styles.center}>
-          <Kit3D size={190} anim={passed ? 'cheer' : 'sad'} />
+          <Fox size={120} mood={passed ? 'cheer' : 'sad'} style={{ marginBottom: space.md }} />
           <Text style={styles.resultTitle}>{ace ? 'Perfect score.' : passed ? 'You know this.' : 'Almost. Go again?'}</Text>
 
           <View style={styles.scoreCard}>
             <Text style={styles.resultScore}>{score} / {questions.length}</Text>
-            <AnimatedBar progress={pct / 100} color={passed ? palette.green : palette.orange} track={palette.track} height={10} style={styles.resultBar} />
+            <AnimatedBar progress={pct / 100} color={passed ? palette.primary : palette.redPen} track={palette.grid} height={8} style={styles.resultBar} />
             <Text style={styles.resultPct}>{pct}% correct</Text>
           </View>
 
@@ -142,9 +143,7 @@ export default function QuizScreen({ route, navigation }) {
           )}
 
           <View style={styles.footerStretch}>
-            <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: palette.primary }]} onPress={restart} activeOpacity={0.85}>
-              <Text style={styles.primaryBtnText}>Try again</Text>
-            </TouchableOpacity>
+            <GradientButton title="Try again" onPress={restart} />
             <TouchableOpacity style={styles.secondaryBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
               <Text style={styles.secondaryBtnText}>Done</Text>
             </TouchableOpacity>
@@ -198,12 +197,13 @@ export default function QuizScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <Paper />
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Ionicons name="close" size={28} color={palette.hint} />
         </TouchableOpacity>
-        <AnimatedBar progress={progress / 100} color={palette.green} track={palette.track} height={8} style={{ flex: 1 }} />
-        <Text style={styles.counter}>{index + 1} / {questions.length}</Text>
+        <AnimatedBar progress={progress / 100} color={palette.primary} track={palette.grid} height={6} style={{ flex: 1 }} />
+        <Text style={styles.counter}>{index + 1} of {questions.length}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
@@ -211,48 +211,37 @@ export default function QuizScreen({ route, navigation }) {
           <Text style={styles.question}>{q.question}</Text>
         </View>
         {q.choices.map((choice, i) => {
-          const st = choiceState(i);
+          const right = checked && i === q.correct_index;
+          const wrong = checked && i === selected && !isCorrect;
+          const picked = !checked && i === selected;
           return (
-            <Animated.View key={i} style={checked && i === selected && !isCorrect ? shakeStyle : null}>
-              <PressScale style={st.box} scaleTo={0.97} disabled={checked} onPress={() => setSelected(i)}>
-                <Text style={[st.txt, { flex: 1 }]}>{choice}</Text>
-                {st.icon ? <Ionicons name={st.icon} size={22} color={st.iconColor} /> : null}
+            <Animated.View key={i} style={wrong ? shakeStyle : null}>
+              <PressScale style={[styles.choice, picked && styles.choicePicked]} scaleTo={0.98} disabled={checked}
+                onPress={() => setSelected(i)} accessibilityLabel={`${'abcd'[i] || i + 1}, ${choice}${right ? ', correct' : wrong ? ', wrong' : ''}`}>
+                <View style={[styles.letter, picked && styles.letterPicked, right && styles.letterRight, wrong && styles.letterWrong]}>
+                  <Text style={[styles.letterText, (picked || right) && { color: palette.white }, wrong && { color: palette.redPen }]}>{'abcdefgh'[i]}</Text>
+                </View>
+                <Text style={[styles.choiceText, wrong && styles.choiceWrong, right && styles.choiceRight]}>{choice}</Text>
+                {right ? <Text style={styles.tick}>yes!</Text> : null}
               </PressScale>
             </Animated.View>
           );
         })}
+        {checked && q.explanation ? (
+          <FadeIn key={`why${index}`} style={styles.why}>
+            <Text style={styles.whyText}>{q.explanation}</Text>
+          </FadeIn>
+        ) : null}
       </ScrollView>
-
-      {checked && (
-        <FadeIn key={index} style={[styles.feedback, isCorrect ? styles.feedbackGood : styles.feedbackBad]}>
-          <View style={styles.feedbackHead}>
-            <Ionicons name={isCorrect ? 'checkmark-circle' : 'close-circle'} size={24} color={isCorrect ? palette.green : palette.red} />
-            <Text style={[styles.feedbackTitle, isCorrect ? styles.feedbackTitleGood : styles.feedbackTitleBad]}>
-              {isCorrect ? 'Right.' : 'Not quite.'}
-            </Text>
-          </View>
-          {q.explanation ? <Text style={styles.feedbackText}>{q.explanation}</Text> : null}
-        </FadeIn>
-      )}
 
       <KitPeek event={peek} />
 
       <View style={styles.footer}>
-        <TouchableOpacity
-          style={[
-            styles.primaryBtn,
-            selected === null
-              ? styles.btnDisabled
-              : { backgroundColor: checked ? (isCorrect ? palette.green : palette.orange) : palette.primary },
-          ]}
+        <GradientButton
+          title={!checked ? 'Check' : isLast ? 'Finish' : 'Next'}
           onPress={onAction}
           disabled={selected === null}
-          activeOpacity={0.85}
-        >
-          <Text style={[styles.primaryBtnText, selected === null && styles.btnTextDisabled]}>
-            {!checked ? 'Check' : isLast ? 'Finish' : 'Continue'}
-          </Text>
-        </TouchableOpacity>
+        />
       </View>
     </SafeAreaView>
   );
@@ -261,56 +250,46 @@ export default function QuizScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
-
-  askRow: { gap: space.lg, marginBottom: space.xxl, marginTop: space.sm },
-  emptyText: { fontSize: 16, color: palette.inkSoft, fontWeight: '500' },
+  emptyText: { fontFamily: fonts.body, fontSize: 16, color: palette.inkSoft },
 
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm },
-  counter: { fontSize: 13, color: palette.inkSoft, fontWeight: '600' },
+  counter: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary },
 
-  body: { padding: space.xl },
-  question: { fontFamily: fonts.displayBold, fontSize: 28, color: palette.ink, lineHeight: 34, letterSpacing: -0.4 },
+  body: { padding: space.xl, paddingBottom: 120 },
+  askRow: { marginBottom: space.xl, marginTop: space.sm },
+  question: { fontFamily: fonts.display, fontSize: 29, color: palette.ink, lineHeight: 35, letterSpacing: -0.5 },
 
-  choice: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: 18, minHeight: 60, marginBottom: space.md, backgroundColor: palette.bgSoft, borderWidth: 2, borderColor: palette.bgSoft },
-  choiceSelected: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: 18, marginBottom: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.primary, backgroundColor: palette.primarySoft },
-  choiceCorrect: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: 18, marginBottom: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.green, backgroundColor: palette.greenSoft },
-  choiceWrong: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: 18, marginBottom: space.md, backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.red, backgroundColor: palette.redSoft },
-  choiceText: { fontSize: 17, color: palette.ink, fontWeight: '500' },
-  choiceTextSelected: { fontSize: 17, color: palette.primaryDark, fontWeight: '600' },
-  choiceTextCorrect: { fontSize: 17, color: palette.greenDark, fontWeight: '600' },
-  choiceTextWrong: { fontSize: 17, color: palette.redDark, fontWeight: '600' },
+  // Answers read like a handwritten multiple-choice sheet.
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 8, borderRadius: 12, paddingHorizontal: 6 },
+  choicePicked: { backgroundColor: palette.primarySoft },
+  letter: { width: 40, height: 40, borderRadius: 20, borderWidth: 2.5, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
+  letterPicked: { backgroundColor: palette.primary, borderColor: palette.primary },
+  letterRight: { backgroundColor: palette.primary, borderColor: palette.primary },
+  letterWrong: { borderColor: palette.redPen },
+  letterText: { fontFamily: fonts.hand, fontSize: 26, lineHeight: 30, color: palette.ink },
+  choiceText: { flex: 1, fontFamily: fonts.body, fontSize: 19, color: palette.ink },
+  choiceWrong: { color: palette.red, textDecorationLine: 'line-through', textDecorationColor: palette.redPen },
+  choiceRight: { fontFamily: fonts.ui, color: palette.primaryDark },
+  tick: { fontFamily: fonts.hand, fontSize: 28, color: palette.primary, transform: [{ rotate: '-6deg' }] },
 
-  feedback: { marginHorizontal: space.lg, marginBottom: space.sm, padding: space.lg, borderRadius: radius.lg },
-  feedbackGood: { backgroundColor: palette.greenSoft },
-  feedbackBad: { backgroundColor: palette.redSoft },
-  feedbackHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  feedbackTitle: { fontFamily: fonts.display, fontSize: 20 },
-  feedbackTitleGood: { color: palette.greenDark },
-  feedbackTitleBad: { color: palette.redDark },
-  feedbackText: { fontSize: 15, color: palette.ink, lineHeight: 21 },
+  why: { marginTop: space.lg, padding: space.lg, backgroundColor: palette.note, borderLeftWidth: 4, borderLeftColor: palette.noteEdge },
+  whyText: { fontFamily: fonts.body, fontSize: 17, lineHeight: 24, color: palette.ink },
 
   footer: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.lg },
-  primaryBtn: { minHeight: 58, justifyContent: 'center', borderRadius: radius.pill, alignItems: 'center' },
-  primaryBtnText: { color: palette.white, fontSize: 18, fontWeight: '700' },
-  btnDisabled: { backgroundColor: palette.lockedNode },
-  btnTextDisabled: { color: palette.lockedText },
-  secondaryBtn: { paddingVertical: 16, borderRadius: radius.pill, alignItems: 'center', marginTop: space.sm },
-  secondaryBtnText: { color: palette.primary, fontSize: 17, fontWeight: '600' },
+  secondaryBtn: { paddingVertical: 16, alignItems: 'center', marginTop: space.sm },
+  secondaryBtnText: { color: palette.primary, fontSize: 17, fontFamily: fonts.ui },
 
-  resultEmoji: { fontSize: 72, marginBottom: space.md },
-  resultTitle: { ...type.h1, marginBottom: space.xl },
+  resultTitle: { fontFamily: fonts.hand, fontSize: 40, color: palette.primary, marginBottom: space.md, transform: [{ rotate: '-3deg' }] },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
   scoreCard: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: space.md, marginBottom: space.lg },
-  resultScore: { fontFamily: fonts.displayBold, fontSize: 72, letterSpacing: -1.5, color: palette.ink },
+  resultScore: { fontFamily: fonts.display, fontSize: 76, letterSpacing: -2, color: palette.ink },
   resultBar: { width: '70%', marginTop: space.md },
-  resultPct: { fontSize: 15, color: palette.inkSoft, marginTop: space.sm, fontWeight: '500' },
-
-  xpCard: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 18, paddingHorizontal: 24, marginBottom: space.xl, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
-  xpEarned: { fontFamily: fonts.displayBold, fontSize: 32, color: palette.primary },
-  streakLine: { fontSize: 15, color: palette.ink },
-  goalDone: { fontSize: 14, color: palette.greenDark, fontWeight: '600', marginTop: 6 },
-  goalProg: { fontSize: 14, color: palette.inkSoft, marginTop: 6, fontWeight: '500' },
+  resultPct: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft, marginTop: space.sm },
+  xpCard: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 18, paddingHorizontal: 24, marginBottom: space.xl, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
+  xpEarned: { fontFamily: fonts.display, fontSize: 32, color: palette.primary },
+  streakLine: { fontFamily: fonts.body, fontSize: 15, color: palette.ink },
+  goalDone: { fontFamily: fonts.ui, fontSize: 14, color: palette.primaryDark, marginTop: 6 },
+  goalProg: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 6 },
   awardErr: { fontSize: 13, color: palette.redDark, textAlign: 'center', marginBottom: space.xl, paddingHorizontal: 20 },
-
   footerStretch: { alignSelf: 'stretch' },
 });

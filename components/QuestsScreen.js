@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { palette, shadow, type, fonts } from '../lib/theme';
-import { Mascot, IconTile, AnimatedBar, FadeIn } from './ui';
+import { Mascot, IconTile, AnimatedBar, FadeIn, Paper } from './ui';
 
 function ymd(d) { return d.toLocaleDateString('en-CA'); }
 
@@ -47,6 +47,7 @@ export default function QuestsScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
+      <Paper />
       <View style={[styles.hero, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.heroClose}
@@ -134,9 +135,9 @@ const styles = StyleSheet.create({
   heroClose: { alignSelf: 'flex-start' },
   heroBody: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   heroTitle: { ...type.hero },
-  heroSub: { fontSize: 15, color: palette.inkSoft, fontWeight: '500', marginTop: 4 },
+  heroSub: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary, marginTop: 4 },
 
-  card: { paddingVertical: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  card: { paddingVertical: 20, borderTopWidth: 1.5, borderTopColor: '#C9D3EA', borderStyle: 'dashed' },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 6 },
   cardTag: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
   timerPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },

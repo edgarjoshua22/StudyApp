@@ -3,13 +3,13 @@
 // wrong one and cheers for streaks. Drawn in SVG so it stays crisp at any size.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
-import Svg, { Path, Ellipse, Circle } from 'react-native-svg';
+import Svg, { Path, Ellipse, Circle, G } from 'react-native-svg';
 import { EASE, useReducedMotion } from './motion';
 
 const FUR = '#e8692c', FUR_DARK = '#c4521c', CREAM = '#fff4e6', INK = '#1f2430', BLUSH = '#ff8a8a';
 
 // mood: 'idle' | 'happy' | 'sad' | 'cheer'. Change it to make the fox react.
-export default function Fox({ size = 56, mood = 'idle', interactive = true, onPress, style }) {
+export default function Fox({ size = 56, mood = 'idle', interactive = true, sticker = true, onPress, style }) {
   const reduced = useReducedMotion();
   const breathe = useRef(new Animated.Value(0)).current;
   const hop = useRef(new Animated.Value(0)).current;
@@ -78,7 +78,10 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, onPr
     <Animated.View style={[{ width: size, height: size }, style, {
       transform: [{ translateY: hop }, { rotate }, { scale }],
     }]}>
-      <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Svg width={size} height={size} viewBox="-6 -6 112 112">
+        {/* sticker: a soft shadow, then a white die-cut edge around the head */}
+        {sticker && <G transform="translate(2 3)" opacity={0.16}>{SILHOUETTE('#1D2433', 9)}</G>}
+        {sticker && SILHOUETTE('#ffffff', 9)}
         {/* ears */}
         <Path d="M17 46 L26 7 L46 31 Z" fill={FUR} />
         <Path d="M83 46 L74 7 L54 31 Z" fill={FUR} />
@@ -115,15 +118,31 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, onPr
 }
 
 function Eye({ size, x, sad, blink }) {
-  const w = size * 0.085, h = size * (sad ? 0.075 : 0.11);
+  // Eye positions are in head units (0..1 of the 100-unit drawing); the drawing
+  // sits inside a 112-unit box to leave room for the sticker edge.
+  const k = 100 / 112, at = (v) => (v * 100 + 6) / 112;
+  const w = size * 0.085 * k, h = size * (sad ? 0.075 : 0.11) * k;
   return (
     <Animated.View pointerEvents="none" style={{
-      position: 'absolute', left: size * x - w / 2, top: size * 0.53 - h / 2,
+      position: 'absolute', left: size * at(x) - w / 2, top: size * at(0.53) - h / 2,
       width: w, height: h, borderRadius: w, backgroundColor: INK,
       transform: [{ scaleY: blink }],
     }}>
       <View style={{ position: 'absolute', top: h * 0.18, left: w * 0.22, width: w * 0.34, height: w * 0.34, borderRadius: w, backgroundColor: '#fff' }} />
     </Animated.View>
+  );
+}
+
+// The head's outline, stroked fat, for the sticker edge and its shadow.
+function SILHOUETTE(color, w) {
+  const p = { fill: color, stroke: color, strokeWidth: w, strokeLinejoin: 'round' };
+  return (
+    <>
+      <Path d="M17 46 L26 7 L46 31 Z" {...p} />
+      <Path d="M83 46 L74 7 L54 31 Z" {...p} />
+      <Ellipse cx="50" cy="57" rx="39" ry="33" {...p} />
+      <Path d="M14 60 Q26 92 50 90 Q74 92 86 60 Z" {...p} />
+    </>
   );
 }
 
