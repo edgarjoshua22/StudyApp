@@ -62,3 +62,15 @@ test('no long piece straight after a short start', () => {
   assert.ok(len[0] > 50 && len[0] <= 80, String(len));
   assert.ok(len[1] <= 140 && Math.max(...len) <= 220, String(len));
 });
+
+test('lists and very long sentences are split too, with no word lost', () => {
+  const list = 'Types of water\n- Surface water\n- Ground water\n' + 'another point about water supply\n'.repeat(12);
+  const long = 'A treatment plant removes solids, kills germs, and adjusts the acidity of the water, ' + 'then sends it through long pipes to every home '.repeat(8) + 'in town.';
+  for (const t of [list, long, 'x'.repeat(500)]) {
+    const p = pieces(t);
+    assert.ok(Math.max(...p.map((x) => x.length)) <= 221, String(p.map((x) => x.length)));
+    const plain = (s) => s.replace(/[^a-z]/gi, '');
+    assert.equal(plain(p.join('')), plain(t));
+  }
+  assert.match(pieces(list)[0], /^Types of water\. Surface water\. Ground water\./);
+});
