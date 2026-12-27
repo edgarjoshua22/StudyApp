@@ -4,8 +4,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { palette, space, radius, type, shadow, fonts } from '../lib/theme';
-import { Mascot, Fox, KitPeek, Paper, GradientButton, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
+import Svg, { Path } from 'react-native-svg';
+import { Mascot, Fox, KitPeek, Paper, GradientButton, PressScale, FadeIn, AnimatedBar, Highlight, useShake, useReducedMotion } from './ui';
 import { Ionicons as Icon } from '@expo/vector-icons';
+
+// A handwritten red X, scribbled over a wrong pick. The shape carries the
+// meaning, so it reads without color too.
+function PenX() {
+  const reduced = useReducedMotion();
+  const v = React.useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  useEffect(() => {
+    if (!reduced) Animated.spring(v, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }).start();
+  }, []);
+  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] });
+  return (
+    <Animated.View pointerEvents="none" style={[styles.penX, { opacity: v, transform: [{ scale }, { rotate: '-6deg' }] }]}>
+      <Svg width={54} height={54} viewBox="0 0 54 54">
+        <Path d="M10 9 C 20 20, 32 34, 45 46" stroke={palette.redPen} strokeWidth={4.5} strokeLinecap="round" fill="none" />
+        <Path d="M44 8 C 34 18, 22 33, 9 45" stroke={palette.redPen} strokeWidth={4.5} strokeLinecap="round" fill="none" />
+      </Svg>
+    </Animated.View>
+  );
+}
 
 export default function QuizScreen({ route, navigation }) {
   const { quiz, lesson, classroomId } = route.params;    // quiz: { quiz_id, title, questions }; lesson: { id, topic_id } | undefined
@@ -220,9 +240,16 @@ export default function QuizScreen({ route, navigation }) {
                 onPress={() => setSelected(i)} accessibilityLabel={`${'abcd'[i] || i + 1}, ${choice}${right ? ', correct' : wrong ? ', wrong' : ''}`}>
                 <View style={[styles.letter, picked && styles.letterPicked, right && styles.letterRight, wrong && styles.letterWrong]}>
                   <Text style={[styles.letterText, (picked || right) && { color: palette.white }, wrong && { color: palette.redPen }]}>{'abcdefgh'[i]}</Text>
+                  {wrong ? <PenX /> : null}
                 </View>
-                <Text style={[styles.choiceText, wrong && styles.choiceWrong, right && styles.choiceRight]}>{choice}</Text>
-                {right ? <Text style={styles.tick}>yes!</Text> : null}
+                {right ? (
+                  // The right answer gets a pass of green highlighter, like marking a handout.
+                  <Highlight progress={1} color={palette.highlightGreen} delay={120} thick style={{ flexShrink: 1, alignSelf: 'center' }}>
+                    <Text style={[styles.choiceText, styles.choiceRight]}>{choice}</Text>
+                  </Highlight>
+                ) : (
+                  <Text style={[styles.choiceText, wrong && styles.choiceWrong]}>{choice}</Text>
+                )}
               </PressScale>
             </Animated.View>
           );
@@ -264,13 +291,13 @@ const styles = StyleSheet.create({
   choicePicked: { backgroundColor: palette.primarySoft },
   letter: { width: 40, height: 40, borderRadius: 20, borderWidth: 2.5, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
   letterPicked: { backgroundColor: palette.primary, borderColor: palette.primary },
-  letterRight: { backgroundColor: palette.primary, borderColor: palette.primary },
+  letterRight: { backgroundColor: palette.green, borderColor: palette.green },
   letterWrong: { borderColor: palette.redPen },
   letterText: { fontFamily: fonts.hand, fontSize: 26, lineHeight: 30, color: palette.ink },
   choiceText: { flex: 1, fontFamily: fonts.body, fontSize: 19, color: palette.ink },
-  choiceWrong: { color: palette.red, textDecorationLine: 'line-through', textDecorationColor: palette.redPen },
-  choiceRight: { fontFamily: fonts.ui, color: palette.primaryDark },
-  tick: { fontFamily: fonts.hand, fontSize: 28, color: palette.primary, transform: [{ rotate: '-6deg' }] },
+  choiceWrong: { color: palette.red },
+  choiceRight: { fontFamily: fonts.ui, color: palette.ink, paddingHorizontal: 4 },
+  penX: { position: 'absolute', left: -9, top: -9 },
 
   why: { marginTop: space.lg, padding: space.lg, backgroundColor: palette.note, borderLeftWidth: 4, borderLeftColor: palette.noteEdge },
   whyText: { fontFamily: fonts.body, fontSize: 17, lineHeight: 24, color: palette.ink },

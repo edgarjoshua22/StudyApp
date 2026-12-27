@@ -74,14 +74,12 @@ export function KitPeek({ event, size = 132 }) {
   const translateX = v.interpolate({ inputRange: [0, 1], outputRange: [sign * size, sign * size * 0.28] });
   const rotate = v.interpolate({ inputRange: [0, 1], outputRange: [`${-sign * 40}deg`, `${-sign * 14}deg`] });
   const mood = shown.kind === 'right' ? 'cheer' : shown.kind === 'wrong' ? 'sad' : 'idle';
-  const line = shown.kind === 'right' ? 'nailed it' : shown.kind === 'wrong' ? 'so close' : 'hmm…';
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Animated.View style={{
-        position: 'absolute', top: shown.kind === 'curious' ? '12%' : '40%', [left ? 'left' : 'right']: 0,
+        position: 'absolute', top: shown.kind === 'curious' ? '12%' : '66%', [left ? 'left' : 'right']: 0,
         alignItems: left ? 'flex-end' : 'flex-start', transform: [{ translateX }, { rotate }],
       }}>
-        <Text style={[styles.peekNote, left ? { marginRight: size * 0.18 } : { marginLeft: size * 0.1 }]}>{line}</Text>
         <Fox size={size} mood={mood} interactive={false} />
       </Animated.View>
     </View>
