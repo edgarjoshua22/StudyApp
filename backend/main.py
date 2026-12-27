@@ -6,7 +6,7 @@ import json
 import time
 import uuid
 import logging
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone, date, timedelta
 from fastapi import FastAPI, BackgroundTasks, Body, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, HTMLResponse
@@ -855,6 +855,30 @@ Return ONLY valid JSON in exactly this shape, nothing else:
     return out, None
 
 
+def _teach_from_text(source_text: str, title: str, level: str = ""):
+    """Teach one lesson from the student's own handout text (no outside facts)."""
+    level_line = f"\n{level}\n" if level else ""
+    prompt = f"""You are a warm, encouraging tutor. Teach the lesson "{title}" using ONLY the course material below.{level_line}
+Write a short lesson that genuinely TEACHES it in plain language, about 180-220 words. Start simple, build up, and add one concrete example from the material if it helps something click. Do not ask questions; just explain clearly. Then list 3-4 key points worth remembering. Do not add facts that are not in the material.
+
+Return ONLY valid JSON in exactly this shape, nothing else:
+{{ "explanation": "the lesson text (~200 words, plain and friendly)", "key_points": ["string", "string", "string"] }}
+
+Course material:
+{source_text}"""
+    try:
+        response, _m = llm.generate(
+            "standard", contents=prompt,
+            config=types.GenerateContentConfig(response_mime_type="application/json"),
+        )
+        out = _parse_lesson_obj(json.loads((response.text or "").strip()), [])
+    except Exception as e:
+        return None, f"The lesson could not be prepared: {e}"
+    if not out:
+        return None, "The model did not return a usable lesson. Try again."
+    return out, None
+
+
 def _teach_from_topic(topic_name: str, course: str = None, level: str = ""):
     """Phase 4: generate a tight ~200-word teaching explainer for one lesson,
     grounded in reputable educational sources (web search) so it teaches from real
@@ -1264,6 +1288,14 @@ def _generate_grounded_json(prompt: str):
 def ask(question: str, classroom_id: str, style: str = None, level: str = None, history: list = Body(default=[], embed=True), user_id: str = Depends(verify_user)):
     _require_classroom_owner(user_id, classroom_id)
     rate_limit(user_id, "ask", 30, 60)          # 30/min — chat is interactive
+    limit, _plan = _ask_limit(user_id)
+    used = supabase.rpc("bump_ask_usage", {"p_user": user_id, "p_classroom": classroom_id,
+                                           "p_day": _manila_today(), "p_limit": limit}).execute().data
+    if used == -1:
+        return {"answer": f"You've used your {limit} free questions for this subject today. "
+                          "They reset at midnight, and your other subjects still have theirs.",
+                "model": None, "sources": [], "web_sources": [], "limit_reached": True,
+                "used": limit, "limit": limit}
     lvl = _learner_level(user_id)               # Phase 3: adapt tone/depth to the learner
 
     # Explainer styles (simple / analogy / example) RESTYLE the previous answer,
@@ -1291,7 +1323,8 @@ def ask(question: str, classroom_id: str, style: str = None, level: str = None, 
             )
             try:
                 response, used_model = llm.generate("standard", contents=rprompt)
-                return {"answer": response.text, "model": used_model, "sources": [], "web_sources": []}
+                return {"answer": response.text, "model": used_model, "sources": [], "web_sources": [],
+                        "used": used, "limit": limit}
             except Exception:
                 return {"answer": "Your study buddy is over today's limit. Please try again shortly.",
                         "model": None, "sources": [], "web_sources": []}
@@ -1392,6 +1425,7 @@ COURSE MATERIALS:
         "model": used_model,
         "sources": [m["content"][:200] for m in matches],
         "web_sources": web_sources,
+        "used": used, "limit": limit,
     }
 
 
@@ -2600,9 +2634,12 @@ def _ensure_lesson_content(lesson_id: str):
     if crow and crow[0].get("name"):
         course = crow[0]["name"]
 
-    content, err = _teach_from_topic(
-        tname, course=course, level=_learner_level(_owner_of_classroom(lesson["classroom_id"]))
-    )
+    level = _learner_level(_owner_of_classroom(lesson["classroom_id"]))
+    source_text = None if lesson.get("is_bridge") else _lesson_source_text(lesson)
+    if source_text:
+        content, err = _teach_from_text(source_text, lesson.get("title") or tname, level=level)
+    else:
+        content, err = _teach_from_topic(tname, course=course, level=level)
     if err:
         return {"error": err}
     supabase.table("lessons").update({"content": content}).eq("id", lesson_id).execute()
@@ -2630,6 +2667,67 @@ def _prewarm_lesson_content(classroom_id: str, after_lesson_id: str = None, coun
             break
         warmed += 1
     return warmed
+
+
+@app.post("/lesson-retell")
+def lesson_retell(lesson_id: str, style: str, user_id: str = Depends(verify_user)):
+    """Rewrite a lesson for listening, in the way the student asked
+    ("simpler", "like gossip", "like a story"...). The app reads it aloud."""
+    _require_lesson_owner(user_id, lesson_id)
+    rate_limit(user_id, "retell", 10, 60)
+    style = re.sub(r"\s+", " ", (style or "")).strip()[:120]
+    if not style:
+        return {"error": "Say how you want it explained."}
+    content = _ensure_lesson_content(lesson_id)
+    if not isinstance(content, dict) or content.get("error"):
+        return {"error": (content or {}).get("error") or "Lesson not found."}
+    lesson = content["content"]
+    points = "\n".join(f"- {k}" for k in lesson.get("key_points") or [])
+    prompt = f"""Retell this lesson so a student can LISTEN to it, in the way they asked.
+
+The student asked: "{style}"
+
+Rules:
+- Keep every fact accurate and keep all the key points. Do not invent facts.
+- Follow the style they asked for in tone and framing, as long as it stays friendly and school-appropriate. If the request is unsafe or unrelated to learning, just explain it simply instead.
+- Write for the ear: plain spoken sentences, no markdown, no bullet symbols, no emojis, no headings.
+- About 150-250 words.
+
+LESSON:
+{lesson.get("explanation", "")}
+
+KEY POINTS:
+{points}"""
+    try:
+        response, _m = llm.generate("standard", contents=prompt)
+    except Exception:
+        return {"error": "Kit is busy right now. Try again in a moment."}
+    text = re.sub(r"[*_#`]", "", (response.text or "")).strip()
+    return {"text": text} if text else {"error": "Kit could not retell this one. Try another way."}
+
+
+# Free accounts get a few chat questions per subject per day.
+FREE_ASKS_PER_DAY = int(os.environ.get("FREE_ASKS_PER_DAY", "10"))
+
+
+def _manila_today():
+    return (datetime.now(timezone.utc) + timedelta(hours=8)).date().isoformat()
+
+
+def _ask_limit(user_id: str):
+    """Daily question limit per subject for this user (None = unlimited)."""
+    rows = supabase.table("user_plans").select("plan").eq("user_id", user_id).execute().data
+    plan = (rows[0]["plan"] if rows else "free") or "free"
+    return (FREE_ASKS_PER_DAY if plan == "free" else None), plan
+
+
+@app.get("/ask-quota")
+def ask_quota(classroom_id: str, user_id: str = Depends(verify_user)):
+    _require_classroom_owner(user_id, classroom_id)
+    limit, plan = _ask_limit(user_id)
+    rows = (supabase.table("ask_usage").select("count").eq("user_id", user_id)
+            .eq("classroom_id", classroom_id).eq("day", _manila_today()).execute().data)
+    return {"used": rows[0]["count"] if rows else 0, "limit": limit, "plan": plan}
 
 
 @app.post("/teach-me")
