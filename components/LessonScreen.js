@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,26 +12,50 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../lib/api';
-import { palette, radius, shadow, space, type } from '../lib/theme';
+import { hasCards } from '../lib/guided';
+import { fonts, palette, radius, space, type } from '../lib/theme';
+import GuidedLesson from './GuidedLesson';
 import ListenPanel from './ListenPanel';
 import { Card, Fox, GradientButton, RichText, ScreenHeader } from './ui';
 import { Text } from './ui/AppText';
 
-// Phase 4 — the "read the lesson" screen for AI courses. Fetches the lesson's
-// cached teaching content (generated on first open), shows a tight explainer +
-// key points, then launches the quiz. Reuses /lesson-quiz for the quiz itself.
+const WAY_KEY = 'lesson.way';
+const WAYS = [
+  {
+    id: 'guided',
+    icon: 'footsteps-outline',
+    title: 'Guided',
+    about: 'Kit explains one idea at a time, and you try each one together.',
+  },
+  {
+    id: 'transcript',
+    icon: 'headset-outline',
+    title: 'Transcript',
+    about: "Read or listen to the whole lesson in Kit's voice, then do the exercises.",
+  },
+];
+
+// Opens a lesson: the student picks a way (kept for next time), then either goes through
+// it card by card or reads it first. A lesson that has no cards yet (they could not be
+// made just now) is shown as text and followed by a quiz.
 export default function LessonScreen({ route, navigation }) {
   const { lesson, classroom } = route.params; // lesson: {id, topic_id, title}; classroom: {id, name}
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState(null); // { explanation, key_points }
   const [err, setErr] = useState(null);
   const [starting, setStarting] = useState(false);
+  const [way, setWay] = useState('guided');
+  const [stage, setStage] = useState('start'); // 'start' | 'read' | 'steps'
+  const cards = hasCards(content);
 
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
-      const res = await apiFetch(`/lesson-content?lesson_id=${lesson.id}`, { method: 'POST' });
+      const res = await apiFetch(`/lesson-content?lesson_id=${lesson.id}&cards=true`, {
+        method: 'POST',
+        timeout: 90000, // making the cards for the first time takes a while
+      });
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error || `Server error ${res.status}`);
       setContent(data.content || null);
@@ -44,6 +69,16 @@ export default function LessonScreen({ route, navigation }) {
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    AsyncStorage.getItem(WAY_KEY)
+      .then((w) => w === 'transcript' && setWay(w))
+      .catch(() => {});
+  }, []);
+
+  function pickWay(w) {
+    setWay(w);
+    AsyncStorage.setItem(WAY_KEY, w).catch(() => {});
+  }
 
   // Pretty host label for a source URL (e.g. "ocw.mit.edu").
   function hostOf(url) {
@@ -80,6 +115,18 @@ export default function LessonScreen({ route, navigation }) {
     }
   }
 
+  if (cards && stage === 'steps') {
+    return (
+      <GuidedLesson
+        content={content}
+        way={way}
+        lesson={lesson}
+        classroomId={classroom?.id}
+        onClose={() => navigation.goBack()}
+      />
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScreenHeader
@@ -106,6 +153,55 @@ export default function LessonScreen({ route, navigation }) {
             Skip to the quiz
           </Text>
         </View>
+      ) : cards && stage === 'start' ? (
+        <>
+          <ScrollView contentContainerStyle={{ padding: space.xl }}>
+            <Text style={styles.lessonTitle}>{lesson.title}</Text>
+            <Text style={styles.kpHeader}>In this lesson</Text>
+            {content.cards.map((c, i) => (
+              <View key={`${i}-${c.title}`} style={styles.idea}>
+                <Text style={styles.ideaNumber}>{i + 1}</Text>
+                <Text style={styles.ideaText}>{c.title}</Text>
+              </View>
+            ))}
+            <Text style={[styles.kpHeader, { marginTop: space.xl }]}>
+              How do you want to learn?
+            </Text>
+            <View accessibilityRole="radiogroup">
+              {WAYS.map((w) => (
+                <TouchableOpacity
+                  key={w.id}
+                  style={[styles.way, way === w.id && styles.wayOn]}
+                  onPress={() => pickWay(w.id)}
+                  activeOpacity={0.8}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: way === w.id }}
+                >
+                  <Ionicons
+                    name={w.icon}
+                    size={26}
+                    color={way === w.id ? palette.primary : palette.inkSoft}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.wayTitle}>{w.title}</Text>
+                    <Text style={styles.wayAbout}>{w.about}</Text>
+                  </View>
+                  <Ionicons
+                    name={way === w.id ? 'radio-button-on' : 'radio-button-off'}
+                    size={22}
+                    color={way === w.id ? palette.primary : palette.hint}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+          <View style={styles.footer}>
+            <GradientButton
+              title="Start lesson"
+              onPress={() => setStage(way === 'guided' ? 'steps' : 'read')}
+            />
+          </View>
+        </>
       ) : (
         <>
           <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.xl }}>
@@ -114,7 +210,22 @@ export default function LessonScreen({ route, navigation }) {
               lesson={lesson}
               plainText={`${lesson.title}. ${content?.explanation || ''} Key points. ${(content?.key_points || []).join(' ')}`}
             />
-            <RichText text={content?.explanation || ''} style={styles.explanation} />
+            {cards ? (
+              content.cards.map((c, i) => (
+                <View key={`${i}-${c.title}`} style={styles.part}>
+                  <Text style={styles.partTitle}>{c.title}</Text>
+                  <RichText text={c.teach} style={styles.explanation} />
+                  {c.example ? (
+                    <Text style={styles.example}>
+                      {c.example.by_kit ? "Kit's example: " : 'Example: '}
+                      {c.example.text}
+                    </Text>
+                  ) : null}
+                </View>
+              ))
+            ) : (
+              <RichText text={content?.explanation || ''} style={styles.explanation} />
+            )}
 
             {content?.key_points?.length ? (
               <Card style={{ marginTop: space.xl }}>
@@ -161,9 +272,9 @@ export default function LessonScreen({ route, navigation }) {
 
           <View style={styles.footer}>
             <GradientButton
-              title="Start quiz"
+              title={cards ? 'Go to the exercises' : 'Start quiz'}
               loading={starting}
-              onPress={startQuiz}
+              onPress={cards ? () => setStage('steps') : startQuiz}
               icon={<Ionicons name="arrow-forward" size={18} color={palette.white} />}
             />
           </View>
@@ -189,6 +300,34 @@ const styles = StyleSheet.create({
   errText: { ...type.body, color: palette.inkSoft, textAlign: 'center' },
   skip: { ...type.label, color: palette.primary, marginTop: space.xl },
   lessonTitle: { ...type.h1, marginBottom: space.md },
+  idea: { flexDirection: 'row', alignItems: 'baseline', gap: space.md, paddingVertical: 5 },
+  ideaNumber: { fontFamily: fonts.hand, fontSize: 24, minWidth: 20, color: palette.primary },
+  ideaText: { ...type.body, flex: 1 },
+  way: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.lg,
+    marginTop: space.sm,
+    borderWidth: 2,
+    borderColor: palette.line,
+    borderRadius: radius.lg,
+    backgroundColor: palette.bg,
+  },
+  wayOn: { borderColor: palette.primary, backgroundColor: palette.primarySoft },
+  wayTitle: { ...type.h3 },
+  wayAbout: { ...type.label, marginTop: 2, lineHeight: 20 },
+  part: { marginTop: space.xl },
+  partTitle: { ...type.h2, marginBottom: space.sm },
+  example: {
+    ...type.body,
+    lineHeight: 25,
+    marginTop: space.md,
+    padding: space.md,
+    backgroundColor: palette.note,
+    borderLeftWidth: 4,
+    borderLeftColor: palette.noteEdge,
+  },
   explanation: { ...type.body, lineHeight: 26, color: palette.ink },
   kpHeader: { ...type.label, marginBottom: space.sm },
   kpRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: space.md },

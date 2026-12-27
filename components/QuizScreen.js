@@ -3,9 +3,12 @@ import React, { useEffect, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { shuffle } from '../lib/guided';
+import { saveRun } from '../lib/results';
 import { supabase } from '../lib/supabase';
 import { fonts, palette, radius, shadow, space, type } from '../lib/theme';
 import { matchChoice, speak, stopSpeaking, useVoiceInput } from '../lib/voice';
+import RunResult from './RunResult';
 import {
   AnimatedBar,
   FadeIn,
@@ -58,14 +61,6 @@ function PenX() {
 
 // Draw a fresh set from the quiz's question bank: random questions, and the
 // answers of each in a random order, so a retry is never the same quiz.
-function shuffle(list) {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 function drawQuiz(bank = [], show) {
   const picked = shuffle(bank).slice(0, show || bank.length);
   return picked.map((q) => {
@@ -141,27 +136,14 @@ export default function QuizScreen({ route, navigation }) {
         score,
         total: questions.length,
       });
-      // Phase 3: feed the concept-mastery engine (best-effort; needs a classroom
-      // and tagged questions — untagged/older quizzes simply contribute nothing).
-      if (classroomId && outcomes.current.length) {
-        const { error: mErr } = await supabase.rpc('record_concept_results', {
-          p_classroom_id: classroomId,
-          p_results: outcomes.current,
-        });
-        if (mErr) console.warn('mastery rpc failed:', mErr.message);
-      }
-      // Award XP (+ mark the path node complete, if this came from a lesson).
-      // For a path lesson we use one atomic RPC so completion and XP either both
-      // land or neither does — no more "lesson done but no XP" drift. Both paths
-      // return the same award shape (awarded / streak / daily_xp / daily_goal).
-      const { data, error } = lesson?.id
-        ? await supabase.rpc('complete_lesson_and_award_xp', {
-            p_lesson_id: lesson.id,
-            p_score: score,
-            p_total: questions.length,
-            p_amount: xpEarned,
-          })
-        : await supabase.rpc('award_xp', { amount: xpEarned });
+      const { data, error } = await saveRun({
+        lessonId: lesson?.id,
+        classroomId,
+        outcomes: outcomes.current,
+        score,
+        total: questions.length,
+        xp: xpEarned,
+      });
       if (error) {
         console.warn('award/completion failed:', error);
         setAwardErr(error.message || 'Unknown error');
@@ -196,65 +178,15 @@ export default function QuizScreen({ route, navigation }) {
 
   // ---------- Results screen ----------
   if (finished) {
-    const pct = Math.round((score / questions.length) * 100);
-    const passed = pct >= 70;
-    const ace = pct === 100;
     return (
-      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <View style={styles.center}>
-          <Fox size={120} mood={passed ? 'cheer' : 'sad'} style={{ marginBottom: space.md }} />
-          <Text style={styles.resultTitle}>
-            {ace ? 'Perfect score.' : passed ? 'You know this.' : 'Almost. Go again?'}
-          </Text>
-
-          <View style={styles.scoreCard}>
-            <Text style={styles.resultScore}>
-              {score} / {questions.length}
-            </Text>
-            <AnimatedBar
-              progress={pct / 100}
-              color={passed ? palette.primary : palette.redPen}
-              track={palette.grid}
-              height={8}
-              style={styles.resultBar}
-            />
-            <Text style={styles.resultPct}>{pct}% correct</Text>
-          </View>
-
-          {award && (
-            <View style={styles.xpCard}>
-              <Text style={styles.xpEarned}>+{award.awarded} XP</Text>
-              <View style={styles.inlineRow}>
-                <Icon name="flame" size={16} color={palette.orange} />
-                <Text style={styles.streakLine}>
-                  {award.current_streak}-day streak
-                  {award.streak_increased ? ', one more than yesterday' : ''}
-                </Text>
-              </View>
-              {award.daily_xp >= award.daily_goal ? (
-                <Text style={styles.goalDone}>Daily goal reached</Text>
-              ) : (
-                <Text style={styles.goalProg}>
-                  {award.daily_xp} / {award.daily_goal} XP toward today's goal
-                </Text>
-              )}
-            </View>
-          )}
-
-          {awardErr && <Text style={styles.awardErr}>XP didn't save: {awardErr}</Text>}
-
-          <View style={styles.footerStretch}>
-            <GradientButton title="Try again" onPress={restart} />
-            <TouchableOpacity
-              style={styles.secondaryBtn}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.secondaryBtnText}>Done</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </SafeAreaView>
+      <RunResult
+        score={score}
+        total={questions.length}
+        award={award}
+        awardErr={awardErr}
+        onAgain={restart}
+        onDone={() => navigation.goBack()}
+      />
     );
   }
 
@@ -562,52 +494,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: space.sm,
   },
-  secondaryBtn: { paddingVertical: 16, alignItems: 'center', marginTop: space.sm },
-  secondaryBtnText: { color: palette.primary, fontSize: 17, fontFamily: fonts.ui },
-
-  resultTitle: {
-    fontFamily: fonts.hand,
-    fontSize: 40,
-    color: palette.primary,
-    marginBottom: space.md,
-    transform: [{ rotate: '-3deg' }],
-  },
-  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
-  scoreCard: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    paddingVertical: space.md,
-    marginBottom: space.lg,
-  },
-  resultScore: {
-    fontFamily: fonts.display,
-    fontSize: 76,
-    letterSpacing: -2,
-    color: palette.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  resultBar: { width: '70%', marginTop: space.md },
-  resultPct: { fontFamily: fonts.body, fontSize: 15, color: palette.inkSoft, marginTop: space.sm },
-  xpCard: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    paddingVertical: 18,
-    paddingHorizontal: 24,
-    marginBottom: space.xl,
-    borderTopWidth: 1.5,
-    borderTopColor: palette.rule,
-    borderStyle: 'dashed',
-  },
-  xpEarned: { fontFamily: fonts.display, fontSize: 32, color: palette.primary },
-  streakLine: { fontFamily: fonts.body, fontSize: 15, color: palette.ink },
-  goalDone: { fontFamily: fonts.ui, fontSize: 14, color: palette.primaryDark, marginTop: 6 },
-  goalProg: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 6 },
-  awardErr: {
-    fontSize: 13,
-    color: palette.redDark,
-    textAlign: 'center',
-    marginBottom: space.xl,
-    paddingHorizontal: 20,
-  },
-  footerStretch: { alignSelf: 'stretch' },
 });
