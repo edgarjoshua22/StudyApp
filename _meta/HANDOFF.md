@@ -20,7 +20,8 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - `keep-awake.yml` was invalid YAML, so the Supabase ping could not run. Fixed on this branch; it only takes effect once on the default branch
 - Coding kit: `setup` is done. `app-tests` and `server-tests` are in `_config/checks.json` (so also in the pre-push hook) and in CI. Both were seen passing and failing on a broken test. The new CI steps have not run on GitHub yet
 - Python audit now reads `backend/requirements.txt` in the checks and in CI. Branch `fix/python-security-updates` (on top of `dependency-fixes`, local) updates pypdf to 7.2.0 and FastAPI to 0.169.0, which brings starlette 1.11.2: no known advisories left. Compared old and new side by side: same answers on 49 route checks, same PDF letters with better spacing on 4 papers, Sentry and background jobs work. Not run in Docker on Linux, and not deployed
-- Bug found, not fixed: `checkAnswer` in `components/FlashcardsScreen.js` sends no `Content-Type`, so React Native labels it text/plain and the server answers 422. The app then silently falls back to self-grading. Same with the old and new FastAPI; not checked on a phone. Fix: send `application/json`, as `ChatScreen.js` does
+- Branch `fix/flashcard-grading` (on top of `fix/python-security-updates`, local), two bugs fixed with tests, not run on a phone, needs a new APK. (1) Typed flashcard answers were refused by the server, because the request was not labelled JSON: `lib/requestHeaders.js` now labels every text body. (2) With no internet at start the app showed the first-time setup again: `setupDone` in `lib/account.js` now lets the student in
+- The owner's PC now has the package versions of `backend/requirements.txt`
 - Git: this repo uses `maintenance.strategy=gc` and `gc.cruftPacks=false` (local settings), because the default cleanup failed on the exFAT drive
 
 ## The owner's 12 points, and where each stands
@@ -45,7 +46,7 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - 1: lessons are asked for at "180-220 words" (`_teach_from_text`, `_teach_from_topic` in `backend/main.py`). For topics without handouts the quiz is written from the topic NAME only (`_questions_from_topic`) and never sees the lesson. For handouts it is written from the raw handout text, which can hold more than the lesson taught.
 - 6: `build_path` gives AI-made lessons the first handout's id (`rep_doc`), and the path screen showed it. The id stays, because it links the lesson to its exam.
 - 9: a blank email sent to Supabase sign-up makes a guest account while "anonymous sign-ins" is on.
-- App start: if the profile check fails (no internet), `App.js` treats the student as new and shows the setup again. Fix it together with 10.
+- App start: a failed profile check (no internet) showed the setup again. Fixed on `fix/flashcard-grading`.
 
 ## Proposed for 1, 11 and 12 (not approved yet)
 

@@ -34,6 +34,7 @@ import SettingsScreen from './components/SettingsScreen';
 import StreakScreen from './components/StreakScreen';
 import { Paper } from './components/ui';
 import { Text } from './components/ui/AppText';
+import { setupDone } from './lib/account';
 import { configureNotificationHandler } from './lib/reminders';
 import { supabase } from './lib/supabase';
 import { fonts, palette } from './lib/theme';
@@ -227,8 +228,8 @@ function SafeApp() {
       .select('onboarding_completed')
       .eq('id', session.user.id)
       .maybeSingle()
-      .then(({ data }) => {
-        if (active) setOnboarded(!!data?.onboarding_completed);
+      .then((result) => {
+        if (active) setOnboarded((known) => setupDone(result, known));
       });
     return () => {
       active = false;

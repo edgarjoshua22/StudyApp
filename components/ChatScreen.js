@@ -189,7 +189,6 @@ export default function ChatScreen({ session, route }) {
         (style ? `&style=${style}` : '');
       const response = await apiFetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ history }),
         timeout: 60000,
       });
