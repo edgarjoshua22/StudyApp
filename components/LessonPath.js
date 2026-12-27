@@ -14,10 +14,10 @@ import { MASCOT } from './ui/Mascot';
 
 // What Kit says. Tapping Kit shows the next line.
 const CHEERS = [
-  "You're on a roll. One more lesson keeps it going.",
-  'Each stop makes the next one easier.',
-  'Short lessons add up. You did one today already.',
-  'Your handouts are turning into things you know.',
+  'One more keeps the streak alive.',
+  'Five minutes. You have five minutes.',
+  'Small lessons, every day. That is the trick.',
+  'Your handouts, now in your head.',
 ];
 
 function daysUntil(iso) {
@@ -45,6 +45,8 @@ export default function LessonPath({ route, navigation }) {
   const [classrooms, setClassrooms] = useState([]);   // for the course switcher
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const offsetsRef = useRef({});      // unit index -> y position of its header
+  const [kitLine, setKitLine] = useState(null);   // what Kit says when tapped
+  const [kitTaps, setKitTaps] = useState(0);
 
   useFocusEffect(useCallback(() => {
     navigation.setOptions({ title: `${classroom.name} · Path` });
@@ -278,11 +280,22 @@ export default function LessonPath({ route, navigation }) {
     return 'locked';
   }
 
+  // One plain line under the course name: the exam and the pace, or what's next.
+  function headerLine() {
+    const next = schedule.find((x) => daysUntil(x.exam_date) >= 0);
+    if (!allDone && next) {
+      const when = countdownLabel(next.exam_date);
+      const pace = next.perDay > 1 ? `${next.perDay} lessons a day gets you there.` : 'One lesson a day gets you there.';
+      return `${next.name} ${when === 'today' || when === 'tomorrow' ? 'is ' + when : when}. ${pace}`;
+    }
+    return mascotLine();
+  }
+
   function mascotLine() {
     if (allDone) return "You've finished every lesson in this course.";
     const soon = schedule.find((s) => daysUntil(s.exam_date) >= 0 && daysUntil(s.exam_date) <= 5);
     if (soon) return `${soon.name} is ${countdownLabel(soon.exam_date)}. Let's get you ready.`;
-    if (doneCount === 0) return 'Tap Start on the first lesson. It takes about five minutes.';
+    if (doneCount === 0) return 'First lesson takes five minutes. Tap Start.';
     return CHEERS[doneCount % CHEERS.length];
   }
 
@@ -365,31 +378,21 @@ export default function LessonPath({ route, navigation }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topStrip}>
-          <BuddyLine line={mascotLine()} mood={allDone ? 'cheer' : 'idle'} />
-          <View style={{ marginTop: 14 }}>
-            <UIProgressBar progress={flat.length ? doneCount / flat.length : 0} grad="mint" height={8} />
-            <Text style={styles.pbLabel}>
-              {doneCount} of {flat.length} lessons done
-            </Text>
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pathTitle} accessibilityRole="header">{classroom.name}</Text>
+              <FadeIn key={kitLine || 'base'}>
+                <Text style={styles.pathSub}>{kitLine || headerLine()}</Text>
+              </FadeIn>
+            </View>
+            <Fox size={68} mood={allDone ? 'cheer' : 'idle'}
+              onPress={() => { const k = kitTaps + 1; setKitTaps(k); setKitLine(CHEERS[k % CHEERS.length]); }} />
+          </View>
+          <View style={styles.progressRow}>
+            <UIProgressBar progress={flat.length ? doneCount / flat.length : 0} grad={[palette.primary]} height={6} style={{ flex: 1 }} />
+            <Text style={styles.pbLabel}>{doneCount} of {flat.length}</Text>
           </View>
         </View>
-
-        {schedule.length > 0 && (
-          <View style={styles.scheduleWrap}>
-            {schedule.map((s) => (
-              <View key={s.id} style={[styles.scheduleCard, s.pace ? styles.scheduleCardWarn : styles.scheduleCardOk]}>
-                <View style={styles.scheduleTop}>
-                  <Ionicons name="calendar" size={20} color={s.pace ? palette.orange : palette.primary} />
-                  <Text style={styles.scheduleName} numberOfLines={1}>{s.name}</Text>
-                  <Text style={styles.scheduleCountdown}>{countdownLabel(s.exam_date)}</Text>
-                </View>
-                <Text style={[styles.schedulePace, s.pace ? styles.schedulePaceWarn : styles.schedulePaceOk]}>
-                  {s.pace ? `⚡ ${s.pace}` : '✓ On track: about 1 lesson a day'}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
 
         {allDone && (
           <View style={styles.doneBanner}>
@@ -442,7 +445,6 @@ export default function LessonPath({ route, navigation }) {
                       offset={Math.round(Math.sin(li * 1.1) * 70)}
                       lesson={lesson}
                       state={stateOf(lesson)}
-                      color={unit.color}
                       busy={openingId === lesson.id}
                       onPress={() => {
                         if (stateOf(lesson) === 'locked') {
@@ -542,92 +544,71 @@ function PinnedBanner({ unit }) {
   );
 }
 
-// ---------- Study buddy line (a friendly face that reacts to progress) ----------
-function BuddyLine({ line, mood }) {
-  const [extra, setExtra] = useState(null);   // a fresh line each time Kit is tapped
-  const [n, setN] = useState(0);
-  return (
-    <View style={styles.buddyRow}>
-      <Fox size={52} mood={mood} onPress={() => { setN((k) => k + 1); setExtra(CHEERS[(n + 1) % CHEERS.length]); }} />
-      <FadeIn key={extra || 'base'} style={styles.buddyBubble}>
-        <Text style={styles.buddyText}>{extra || line}</Text>
-      </FadeIn>
-    </View>
-  );
-}
-
 // ---------- Chapter card (topic name, intro, handouts, progress) ----------
 function ChapterHeader({ unit, done, total }) {
-  const c = unit.color;
+  const ai = unit.isBridge || unit.aiFilled;
   return (
-    <FadeIn style={styles.chapCard}>
+    <FadeIn style={styles.chap}>
       <View style={styles.chapTop}>
-        <View style={[styles.chapBadge, { backgroundColor: c.main }]}>
-          {unit.isBridge || unit.aiFilled || !unit.topicNumber
-            ? <Ionicons name={unit.isBridge || unit.aiFilled ? 'bulb' : 'albums'} size={20} color={palette.white} />
+        <View style={styles.chapBadge}>
+          {ai || !unit.topicNumber
+            ? <Ionicons name={ai ? 'sparkles' : 'albums'} size={16} color={palette.ink} />
             : <Text style={styles.chapBadgeText}>{unit.topicNumber}</Text>}
         </View>
-        <Text style={[styles.chapTitle, { flex: 1 }]} numberOfLines={2}>{unit.title}</Text>
+        <Text style={styles.chapCount}>{done} of {total} done</Text>
       </View>
-      {unit.isBridge || unit.aiFilled
+      <Text style={styles.chapTitle}>{unit.title}</Text>
+      {ai
         ? <Text style={styles.chapIntro}>{unit.isBridge
-            ? 'Built by AI to fill a gap your handouts skip. Upload material on this to replace it.'
-            : 'On your syllabus but not in your handouts yet, so AI built it. Upload material on this to replace it.'}</Text>
+            ? 'AI built this to fill a gap your handouts skip. Upload a handout on it to replace it.'
+            : 'On your syllabus, not in your handouts yet, so AI built it. Upload a handout on it to replace it.'}</Text>
         : (unit.intro ? <Text style={styles.chapIntro}>{unit.intro}</Text> : null)}
       {unit.handouts && unit.handouts.length ? (
         <View style={styles.chipRow}>
           {unit.handouts.slice(0, 4).map((h, i) => (
-            <View key={i} style={[styles.chip, { backgroundColor: c.soft }]}>
-              <Ionicons name="document-text" size={12} color={c.dark} />
-              <Text style={[styles.chipText, { color: c.dark }]} numberOfLines={1}>{h}</Text>
+            <View key={i} style={styles.chip}>
+              <Ionicons name="document-text-outline" size={13} color={palette.inkSoft} />
+              <Text style={styles.chipText} numberOfLines={1}>{h}</Text>
             </View>
           ))}
         </View>
       ) : null}
-      <View style={styles.chapProgressRow}>
-        <UIProgressBar progress={total ? done / total : 0} grad={[c.main]} height={6} style={{ flex: 1 }} />
-        <Text style={styles.chapProgressText}>{done}/{total}</Text>
-      </View>
     </FadeIn>
   );
 }
 
 // ---------- A single stop on the winding path ----------
-function JourneyStop({ lesson, state, color, busy, onPress, offset = 0 }) {
+function JourneyStop({ lesson, state, busy, onPress, offset = 0 }) {
   const isReview = lesson.kind === 'review';
   const done = state === 'done';
   const current = state === 'current';
   const locked = state === 'locked';
-  const size = isReview ? 76 : 68;
-
-  const iconName = locked ? 'lock-closed'
-    : isReview ? 'trophy'
-    : done ? 'checkmark'
-    : current ? 'play' : 'star';
+  // Now is big and blue; done is small and calm; later is faded.
+  const size = current ? 84 : 60;
+  const iconName = isReview ? 'trophy' : done ? 'checkmark' : current ? 'play' : 'lock-closed';
+  const fg = current ? palette.white : done ? palette.primary : palette.lockedText;
+  const label = isReview ? 'Topic quiz' : lesson.title;
 
   return (
     <View style={[styles.stopRow, { transform: [{ translateX: offset }] }]}>
-      {current && (
-        <View style={styles.startPill}>
-          <Text style={styles.startPillText}>{done ? 'Review' : 'Start'}</Text>
-        </View>
-      )}
       <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-        {current && <View pointerEvents="none" style={[styles.currentRing, { width: size + 14, height: size + 14, borderRadius: (size + 14) / 2, borderColor: color.soft }]} />}
+        {current && <View pointerEvents="none" style={[styles.currentRing, { width: size + 16, height: size + 16, borderRadius: (size + 16) / 2 }]} />}
         <PressScale onPress={onPress} disabled={busy} scaleTo={0.92}
-          accessibilityLabel={`${isReview ? 'Topic quiz' : lesson.title}, ${locked ? 'locked' : done ? 'done' : 'start'}`}>
-          <View style={[
-            styles.stop, { width: size, height: size, borderRadius: size / 2 },
-            locked ? styles.stopLocked : { backgroundColor: color.main },
-          ]}>
-            {busy ? <ActivityIndicator color={locked ? palette.lockedText : palette.white} />
-              : <Ionicons name={iconName} size={isReview ? 32 : 28} color={locked ? palette.lockedText : palette.white} />}
+          accessibilityLabel={`${label}, ${locked ? 'locked' : done ? 'done' : 'start'}`}>
+          <View style={[styles.stop, { width: size, height: size, borderRadius: size / 2 },
+            current ? styles.stopNow : done ? styles.stopDone : styles.stopLocked]}>
+            {busy ? <ActivityIndicator color={fg} />
+              : <Ionicons name={iconName} size={current ? 34 : 24} color={fg} style={current && !isReview ? { marginLeft: 4 } : null} />}
           </View>
         </PressScale>
       </View>
-      <Text style={[styles.stopLabel, locked && styles.stopLabelLocked]} numberOfLines={1}>
-        {isReview ? 'Topic quiz' : lesson.title}
-      </Text>
+      {current ? (
+        <PressScale onPress={onPress} disabled={busy} style={styles.startPill} accessibilityLabel={`Start ${label}`}>
+          <Text style={styles.startPillText}>Start {isReview ? 'quiz' : label.toLowerCase()}</Text>
+        </PressScale>
+      ) : (
+        <Text style={[styles.stopLabel, locked && styles.stopLabelLocked]} numberOfLines={1}>{label}</Text>
+      )}
     </View>
   );
 }
@@ -652,9 +633,9 @@ function ExamTile({ unit, node, state, busy, onPress }) {
   return (
     <View style={styles.examWrap}>
       <PressScale onPress={onPress} disabled={busy} scaleTo={0.97} style={[styles.examTile, locked && styles.examTileLocked]}>
-        <View style={[styles.examIcon, { backgroundColor: locked ? palette.lockedNode : palette.red }]}>
-          {busy ? <ActivityIndicator color={palette.white} />
-            : <Ionicons name={done ? 'ribbon' : (locked ? 'lock-closed' : 'school')} size={24} color={locked ? palette.lockedText : palette.white} />}
+        <View style={styles.examIcon}>
+          {busy ? <ActivityIndicator color={palette.ink} />
+            : <Ionicons name={done ? 'ribbon' : (locked ? 'lock-closed' : 'school')} size={22} color={locked ? palette.lockedText : palette.ink} />}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.examName, locked && { color: palette.inkSoft }]} numberOfLines={1}>{node.title}</Text>
@@ -667,7 +648,7 @@ function ExamTile({ unit, node, state, busy, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: palette.bgSoft },
+  container: { flex: 1, backgroundColor: palette.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
 
   emptyTitle: { ...type.h1, marginBottom: 10 },
@@ -676,9 +657,9 @@ const styles = StyleSheet.create({
 
   // Top stats bar
   statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 48, paddingBottom: 10, backgroundColor: palette.bgSoft },
-  statPill: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
-    backgroundColor: palette.bg, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 10, ...shadow.card },
+    paddingHorizontal: 48, paddingBottom: 4, backgroundColor: palette.bg },
+  statPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
+    minHeight: 44, paddingHorizontal: 12 },
   statValue: { fontFamily: fonts.display, fontSize: 16, color: palette.ink },
   backBtn: { position: 'absolute', left: 4, zIndex: 20, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   switchBtn: { position: 'absolute', right: 4, zIndex: 20, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -692,76 +673,64 @@ const styles = StyleSheet.create({
 
   // Pinned chapter bar
   pinned: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 10,
-    backgroundColor: 'rgba(245,245,247,0.96)', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
+    backgroundColor: 'rgba(255,255,255,0.96)', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
   pinnedDot: { width: 8, height: 8, borderRadius: 4 },
   pinnedKicker: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
   pinnedTitle: { flex: 1, fontFamily: fonts.displayMedium, fontSize: 16, color: palette.ink },
 
-  // Top strip: buddy + overall progress
-  topStrip: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 },
-  buddyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  buddyBubble: { flex: 1, backgroundColor: palette.bg, borderRadius: 18, borderBottomLeftRadius: 6,
-    paddingVertical: 12, paddingHorizontal: 16, ...shadow.card },
-  buddyText: { fontSize: 15, color: palette.ink, fontWeight: '500', lineHeight: 20 },
-  pbLabel: { fontSize: 13, color: palette.inkSoft, fontWeight: '500', marginTop: 6, textAlign: 'right' },
-
-  // Exam schedule
-  scheduleWrap: { paddingHorizontal: 20, paddingTop: 14, gap: 10 },
-  scheduleCard: { borderRadius: radius.lg, padding: 16, backgroundColor: palette.bg, ...shadow.card },
-  scheduleCardOk: {},
-  scheduleCardWarn: { backgroundColor: palette.orangeSoft },
-  scheduleTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  scheduleName: { flex: 1, fontSize: 16, fontWeight: '700', color: palette.ink, letterSpacing: -0.2 },
-  scheduleCountdown: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
-  schedulePace: { fontSize: 14, fontWeight: '500', marginTop: 6 },
-  schedulePaceOk: { color: palette.greenDark },
-  schedulePaceWarn: { color: palette.orangeDark },
+  // Top strip: the course name is the one loud line; Kit sits beside it
+  topStrip: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  pathTitle: { fontFamily: fonts.displayBold, fontSize: 32, lineHeight: 36, letterSpacing: -0.6, color: palette.ink },
+  pathSub: { fontSize: 16, lineHeight: 23, color: palette.inkSoft, marginTop: 10 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
+  pbLabel: { fontSize: 14, color: palette.inkSoft, fontWeight: '600' },
 
   doneBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.greenSoft,
     paddingVertical: 14, paddingHorizontal: 20, marginTop: 12, marginHorizontal: 20, borderRadius: radius.lg },
   doneBannerEmoji: { fontSize: 26 },
   doneBannerText: { flex: 1, color: palette.greenDark, fontSize: 14, fontWeight: '600' },
 
-  // Chapter
-  section: { marginTop: 26 },
-  chapCard: { marginHorizontal: 20, borderRadius: radius.lg, padding: 18, backgroundColor: palette.bg, ...shadow.card },
-  chapTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  chapBadge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  chapBadgeText: { color: palette.white, fontFamily: fonts.display, fontSize: 20 },
-  chapKicker: { fontSize: 13, fontWeight: '600' },
-  chapTitle: { fontFamily: fonts.display, fontSize: 22, color: palette.ink },
-  chapIntro: { fontSize: 15, color: palette.inkSoft, lineHeight: 21, marginTop: 10 },
+  // Chapter: a heading on the page, not a box
+  section: { marginTop: 36 },
+  chap: { marginHorizontal: 20, paddingTop: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  chapTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chapBadge: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
+  chapBadgeText: { color: palette.ink, fontFamily: fonts.display, fontSize: 15 },
+  chapCount: { fontSize: 14, fontWeight: '600', color: palette.inkSoft },
+  chapTitle: { fontFamily: fonts.display, fontSize: 24, lineHeight: 29, color: palette.ink, marginTop: 12 },
+  chapIntro: { fontSize: 16, color: palette.inkSoft, lineHeight: 23, marginTop: 6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 220 },
-  chipText: { fontSize: 12, fontWeight: '600' },
-  chapProgressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  chapProgressText: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10, maxWidth: 240, backgroundColor: palette.bgSoft },
+  chipText: { fontSize: 13, fontWeight: '500', color: palette.inkSoft },
 
   // The winding path
-  trail: { paddingVertical: 14 },
-  stopRow: { alignItems: 'center', marginVertical: 12 },
-  currentRing: { position: 'absolute', borderWidth: 5 },
-  stop: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', ...shadow.lift },
-  stopLocked: { backgroundColor: palette.lockedNode, shadowOpacity: 0, elevation: 0 },
-  stopLabel: { fontSize: 13, fontWeight: '500', color: palette.ink, marginTop: 8, maxWidth: 160, textAlign: 'center' },
+  trail: { paddingVertical: 18 },
+  stopRow: { alignItems: 'center', marginVertical: 10 },
+  currentRing: { position: 'absolute', borderWidth: 6, borderColor: palette.primarySoft },
+  stop: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  stopNow: { backgroundColor: palette.primary, ...shadow.lift },
+  stopDone: { backgroundColor: palette.primarySoft },
+  stopLocked: { backgroundColor: palette.bgSoft, borderWidth: 1.5, borderColor: palette.lineSoft },
+  stopLabel: { fontSize: 14, fontWeight: '500', color: palette.inkSoft, marginTop: 8, maxWidth: 160, textAlign: 'center' },
   stopLabelLocked: { color: palette.lockedText },
 
-  startPill: { backgroundColor: palette.ink, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5, marginBottom: 14 },
-  startPillText: { color: palette.white, fontWeight: '600', fontSize: 13 },
+  startPill: { marginTop: 14, backgroundColor: palette.ink, borderRadius: radius.pill, minHeight: 44,
+    paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
+  startPillText: { color: palette.white, fontWeight: '700', fontSize: 16 },
 
   checkpointRow: { alignItems: 'center', marginVertical: 6, paddingHorizontal: 24 },
   checkpointPill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14, maxWidth: 280 },
   checkpointText: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
 
-  // Exam tile
-  examWrap: { marginTop: 18, marginBottom: 4, paddingHorizontal: 20 },
+  // Exam: a marked row on the page
+  examWrap: { marginTop: 24, marginBottom: 4, paddingHorizontal: 20 },
   examTile: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.lg, padding: 16,
-    backgroundColor: palette.bg, ...shadow.card },
-  examTileLocked: { backgroundColor: palette.lineSoft, shadowOpacity: 0, elevation: 0 },
-  examIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  examKicker: { fontSize: 13, fontWeight: '600', color: palette.red },
+    borderWidth: 1.5, borderColor: palette.ink },
+  examTileLocked: { borderColor: palette.lineSoft },
+  examIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.bgSoft, alignItems: 'center', justifyContent: 'center' },
   examName: { fontFamily: fonts.display, fontSize: 19, color: palette.ink },
-  examMeta: { fontSize: 13, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
+  examMeta: { fontSize: 14, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
 
   refreshBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 32,
     marginHorizontal: 40, paddingVertical: 12 },
