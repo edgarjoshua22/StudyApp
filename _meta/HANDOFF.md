@@ -13,7 +13,9 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - Waiting on the owner: the "Owner" list below
 - Coding kit: set up and committed on local branch `lint-cleanup` (from `feedback-1.0.5`, not pushed, not merged). Hooks not yet seen firing inside Claude Code: start a new session to check
 - Lint cleanup, same branch: biome, ruff and the rule checker pass; the Android bundle builds; not run on a phone. 78 `useExhaustiveDependencies` and 18 `noArrayIndexKey` findings were turned into warnings, because changing hook dependencies can cause reload loops: fix them when working on each screen
-- Push is still blocked by `npm audit` (18 high, 3 critical in installed packages). npm says css-select, domutils and postcss have no simple fix (it proposes major version changes of react-native-svg or Expo). Updating packages needs its own ticket and a phone test. Semgrep and the Python audit did not run here (no `pipx`)
+- Branch `dependency-fixes` (on top of `lint-cleanup`, local): `npm audit fix` without --force. 32 findings down to 13, no critical left. Tests, lint, Expo version check and Android bundle pass; not run on a phone. Expo and expo-file-system changed, so it needs a new APK build
+- Push is still blocked by `npm audit`: 5 high left (css-select, domutils, image-size, postcss, tar). None of them is in the app bundle (checked in the source map); they come in through Expo, Metro and react-native-svg. Real fix: the Expo upgrade. Until then the owner decides whether the check may let these five through
+- Semgrep and the Python audit did not run here (no `pipx`)
 - Over 1000 lines, allowed by a comment at the top of each: `backend/main.py`, `components/HandoutsList.js`, `components/LessonPath.js`. Splitting them is the owner's decision
 - `keep-awake.yml` was invalid YAML, so the Supabase ping could not run. Fixed on this branch; it only takes effect once on the default branch
 - Coding kit, open: the `setup` step (`_config/stack.md` placeholders, the `tests` check in `_config/checks.json` and CI, and the Python dependency audit, which looks for `requirements.txt` in the root while this project has `backend/requirements.txt`)
