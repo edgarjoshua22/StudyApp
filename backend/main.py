@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, timezone, date
 from fastapi import FastAPI, BackgroundTasks, Body, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
 from auth import verify_user
 from ratelimit import enforce as rate_limit
 from google import genai
@@ -2873,6 +2873,45 @@ def delete_document(document_id: str, user_id: str = Depends(verify_user)):
     # Reconnect the map around the gap left by the deleted handout
     bridges = recompute_connections(owner_id)
     return {"deleted": True, "bridges": bridges}
+
+
+@app.post("/delete-account")
+def delete_account(user_id: str = Depends(verify_user)):
+    """Delete the caller's account for good (Google Play rule: in-app deletion).
+    Stored files go first; every table row cascades from auth.users."""
+    paths = []
+    for table in ("documents", "lesson_plans"):
+        try:
+            rows = supabase.table(table).select("storage_path").eq("user_id", user_id).execute().data
+            paths += [r["storage_path"] for r in rows if r.get("storage_path")]
+        except Exception:
+            pass
+    for i in range(0, len(paths), 100):
+        try:
+            supabase.storage.from_("handouts").remove(paths[i:i + 100])
+        except Exception:
+            pass
+    supabase.auth.admin.delete_user(user_id)
+    return {"deleted": True}
+
+
+# Public page Google Play links to: how to delete an account from outside the app.
+DELETE_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete your StudyApp account</title>
+<body style="font:17px/1.6 system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1.2rem;color:#111827">
+<h1 style="line-height:1.15">Delete your StudyApp account</h1>
+<p><b>In the app:</b> open More, then Settings, then <b>Delete account</b>. It is removed right away.</p>
+<p><b>Without the app:</b> email <a href="mailto:edgarjoshuahernandez@gmail.com?subject=Delete%20my%20StudyApp%20account">edgarjoshuahernandez@gmail.com</a>
+from the address you signed up with, with the subject "Delete my StudyApp account". We delete it within 7 days and reply when it is done.</p>
+<h2>What gets deleted</h2>
+<p>Your account, profile, classrooms, uploaded handouts, lessons, quizzes and scores, flashcards, chat history and progress.
+Nothing is kept, except what the law requires us to keep, such as records of a deletion request.</p>
+</body></html>"""
+
+
+@app.get("/delete-account", response_class=HTMLResponse)
+def delete_account_page():
+    return DELETE_PAGE
 
 
 @app.post("/connect-brain")
