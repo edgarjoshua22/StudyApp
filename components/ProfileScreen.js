@@ -1,18 +1,31 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import { View, TouchableOpacity, StyleSheet, ScrollView, Modal, ActivityIndicator, Alert } from 'react-native';
-import { Text } from './ui/AppText';
-import { ScreenHeader, Fox } from './ui';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
-import { palette, space, radius, type, shadow, solid, fonts } from '../lib/theme';
+import { supabase } from '../lib/supabase';
+import { fonts, palette, radius, shadow, solid, space, type } from '../lib/theme';
+import { Fox, ScreenHeader } from './ui';
+import { Text } from './ui/AppText';
 
 const COLORS = [
-  palette.green, palette.blue, palette.orange, palette.purple,
-  palette.red, palette.teal, palette.pink,
+  palette.green,
+  palette.blue,
+  palette.orange,
+  palette.purple,
+  palette.red,
+  palette.teal,
+  palette.pink,
 ];
 
 export default function ProfileScreen({ session, navigation }) {
@@ -21,14 +34,18 @@ export default function ProfileScreen({ session, navigation }) {
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
   const [documents, setDocuments] = useState([]);
-  const [scope, setScope] = useState('all');     // 'all' or a classroom id
+  const [scope, setScope] = useState('all'); // 'all' or a classroom id
   const [loading, setLoading] = useState(true);
   const [building, setBuilding] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
   const [graphKey, setGraphKey] = useState(0);
   const [profile, setProfile] = useState(null);
 
-  useFocusEffect(useCallback(() => { fetchBrain(); }, []));
+  useFocusEffect(
+    useCallback(() => {
+      fetchBrain();
+    }, []),
+  );
 
   async function fetchBrain() {
     setLoading(true);
@@ -37,9 +54,13 @@ export default function ProfileScreen({ session, navigation }) {
       supabase.from('brain_nodes').select('id,label,summary,classroom_id,document_id'),
       supabase.from('brain_edges').select('source_node_id,target_node_id,kind'),
       supabase.from('documents').select('id,file_name,classroom_id'),
-      supabase.from('profiles')
-        .select('xp,daily_xp,daily_xp_date,daily_goal,current_streak,longest_streak,last_active_date')
-        .eq('id', session.user.id).maybeSingle(),
+      supabase
+        .from('profiles')
+        .select(
+          'xp,daily_xp,daily_xp_date,daily_goal,current_streak,longest_streak,last_active_date',
+        )
+        .eq('id', session.user.id)
+        .maybeSingle(),
     ]);
     setClassrooms(cls.data || []);
     setNodes(nds.data || []);
@@ -52,13 +73,17 @@ export default function ProfileScreen({ session, navigation }) {
 
   const colorByClassroom = useMemo(() => {
     const map = {};
-    classrooms.forEach((c, i) => { map[c.id] = COLORS[i % COLORS.length]; });
+    classrooms.forEach((c, i) => {
+      map[c.id] = COLORS[i % COLORS.length];
+    });
     return map;
   }, [classrooms]);
 
   const docNameById = useMemo(() => {
     const m = {};
-    documents.forEach((d) => { m[d.id] = d.file_name; });
+    documents.forEach((d) => {
+      m[d.id] = d.file_name;
+    });
     return m;
   }, [documents]);
 
@@ -66,8 +91,11 @@ export default function ProfileScreen({ session, navigation }) {
   const docColorById = useMemo(() => {
     const m = {};
     if (scope !== 'all') {
-      documents.filter((d) => d.classroom_id === scope)
-        .forEach((d, i) => { m[d.id] = COLORS[i % COLORS.length]; });
+      documents
+        .filter((d) => d.classroom_id === scope)
+        .forEach((d, i) => {
+          m[d.id] = COLORS[i % COLORS.length];
+        });
     }
     return m;
   }, [documents, scope]);
@@ -81,9 +109,10 @@ export default function ProfileScreen({ session, navigation }) {
       label: n.label,
       summary: n.summary || '',
       doc: docNameById[n.document_id] || '',
-      color: scope === 'all'
-        ? (colorByClassroom[n.classroom_id] || palette.green)
-        : (docColorById[n.document_id] || '#9aa0a6'),
+      color:
+        scope === 'all'
+          ? colorByClassroom[n.classroom_id] || palette.green
+          : docColorById[n.document_id] || '#9aa0a6',
     }));
     const gEdges = edges
       .filter((e) => idSet.has(e.source_node_id) && idSet.has(e.target_node_id))
@@ -108,7 +137,10 @@ export default function ProfileScreen({ session, navigation }) {
       }
       await fetchBrain();
     } catch (e) {
-      Alert.alert('Could not build brain', e.message || 'Make sure the backend (Docker) is running.');
+      Alert.alert(
+        'Could not build brain',
+        e.message || 'Make sure the backend (Docker) is running.',
+      );
     } finally {
       setBuilding(false);
     }
@@ -117,22 +149,27 @@ export default function ProfileScreen({ session, navigation }) {
   function onMessage(event) {
     try {
       const msg = JSON.parse(event.nativeEvent.data);
-      if (msg.type === 'node') setSelectedNode({ label: msg.label, summary: msg.summary, doc: msg.doc });
-    } catch (_) { /* ignore */ }
+      if (msg.type === 'node')
+        setSelectedNode({ label: msg.label, summary: msg.summary, doc: msg.doc });
+    } catch (_) {
+      /* ignore */
+    }
   }
 
   const hasNodes = graphNodes.length > 0;
 
   // ---- Gamification stats (3c) ----
-  const todayStr = new Date().toLocaleDateString('en-CA');             // YYYY-MM-DD (local)
+  const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD (local)
   const yesterdayStr = (() => {
-    const d = new Date(); d.setDate(d.getDate() - 1);
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
     return d.toLocaleDateString('en-CA');
   })();
   const dailyGoal = profile?.daily_goal ?? 50;
   const dailyXp = profile?.daily_xp_date === todayStr ? (profile?.daily_xp ?? 0) : 0;
   const goalPct = dailyGoal > 0 ? Math.min(dailyXp / dailyGoal, 1) : 0;
-  const streakAlive = profile?.last_active_date === todayStr || profile?.last_active_date === yesterdayStr;
+  const streakAlive =
+    profile?.last_active_date === todayStr || profile?.last_active_date === yesterdayStr;
   const streak = streakAlive ? (profile?.current_streak ?? 0) : 0;
   const totalXp = profile?.xp ?? 0;
   const longest = profile?.longest_streak ?? 0;
@@ -140,18 +177,36 @@ export default function ProfileScreen({ session, navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <ScreenHeader title="Your progress" safeTop={false} onBack={navigation ? () => navigation.goBack() : null}
+      <ScreenHeader
+        title="Your progress"
+        safeTop={false}
+        onBack={navigation ? () => navigation.goBack() : null}
         right={
-          <TouchableOpacity style={styles.refreshBtn} onPress={rebuild} disabled={building} activeOpacity={0.85}
-            accessibilityRole="button" accessibilityLabel="Update your concept map">
-            {building ? <ActivityIndicator color={palette.primary} size="small" /> : <Ionicons name="refresh" size={22} color={palette.ink} />}
+          <TouchableOpacity
+            style={styles.refreshBtn}
+            onPress={rebuild}
+            disabled={building}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Update your concept map"
+          >
+            {building ? (
+              <ActivityIndicator color={palette.primary} size="small" />
+            ) : (
+              <Ionicons name="refresh" size={22} color={palette.ink} />
+            )}
           </TouchableOpacity>
-        } />
+        }
+      />
 
       {/* Gamification: daily-goal ring + stat tiles */}
       <View style={styles.statsRow}>
         <View style={[styles.ringCard, goalReached && { backgroundColor: palette.orangeSoft }]}>
-          <GoalRing size={78} progress={goalPct} color={goalReached ? palette.orange : palette.green}>
+          <GoalRing
+            size={78}
+            progress={goalPct}
+            color={goalReached ? palette.orange : palette.green}
+          >
             <Text style={styles.ringValue}>{dailyXp}</Text>
             <Text style={styles.ringGoal}>/ {dailyGoal}</Text>
           </GoalRing>
@@ -182,10 +237,20 @@ export default function ProfileScreen({ session, navigation }) {
       {/* Scope chips */}
       <View>
         <View style={styles.chipRow}>
-          <Chip label="Everything" active={scope === 'all'} onPress={() => setScope('all')} dot={palette.ink} />
+          <Chip
+            label="Everything"
+            active={scope === 'all'}
+            onPress={() => setScope('all')}
+            dot={palette.ink}
+          />
           {classrooms.map((c) => (
-            <Chip key={c.id} label={c.name} active={scope === c.id}
-              onPress={() => setScope(c.id)} dot={colorByClassroom[c.id]} />
+            <Chip
+              key={c.id}
+              label={c.name}
+              active={scope === c.id}
+              onPress={() => setScope(c.id)}
+              dot={colorByClassroom[c.id]}
+            />
           ))}
         </View>
       </View>
@@ -194,18 +259,26 @@ export default function ProfileScreen({ session, navigation }) {
       {scope !== 'all' && documents.some((d) => d.classroom_id === scope) && (
         <View>
           <View style={styles.legendRow}>
-            {documents.filter((d) => d.classroom_id === scope).map((d, i) => (
-              <View key={d.id} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: COLORS[i % COLORS.length] }]} />
-                <Text style={styles.legendText} numberOfLines={1}>{d.file_name}</Text>
-              </View>
-            ))}
+            {documents
+              .filter((d) => d.classroom_id === scope)
+              .map((d, i) => (
+                <View key={d.id} style={styles.legendItem}>
+                  <View
+                    style={[styles.legendDot, { backgroundColor: COLORS[i % COLORS.length] }]}
+                  />
+                  <Text style={styles.legendText} numberOfLines={1}>
+                    {d.file_name}
+                  </Text>
+                </View>
+              ))}
           </View>
         </View>
       )}
       <View style={styles.graphWrap}>
         {loading ? (
-          <View style={styles.center}><ActivityIndicator color={palette.green} /></View>
+          <View style={styles.center}>
+            <ActivityIndicator color={palette.green} />
+          </View>
         ) : hasNodes ? (
           <WebView
             key={`${scope}-${graphKey}`}
@@ -226,26 +299,41 @@ export default function ProfileScreen({ session, navigation }) {
             </Text>
             <TouchableOpacity
               style={[styles.buildBtn, solid(palette.primary, palette.primaryDark, radius.lg)]}
-              onPress={rebuild} disabled={building} activeOpacity={0.85}
+              onPress={rebuild}
+              disabled={building}
+              activeOpacity={0.85}
             >
-              {building ? <ActivityIndicator color={palette.white} /> : <Text style={styles.buildBtnText}>Map my concepts</Text>}
+              {building ? (
+                <ActivityIndicator color={palette.white} />
+              ) : (
+                <Text style={styles.buildBtnText}>Map my concepts</Text>
+              )}
             </TouchableOpacity>
           </View>
         )}
-        {hasNodes && (
-          <Text style={styles.hint}>Drag to move · pinch to zoom · tap a concept</Text>
-        )}
+        {hasNodes && <Text style={styles.hint}>Drag to move · pinch to zoom · tap a concept</Text>}
       </View>
 
       <View style={{ height: space.lg }} />
 
       {/* Node detail */}
-      <Modal visible={!!selectedNode} transparent animationType="slide" onRequestClose={() => setSelectedNode(null)}>
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={() => setSelectedNode(null)}>
+      <Modal
+        visible={!!selectedNode}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedNode(null)}
+      >
+        <TouchableOpacity
+          style={styles.backdrop}
+          activeOpacity={1}
+          onPress={() => setSelectedNode(null)}
+        >
           <View style={styles.sheet}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{selectedNode?.label}</Text>
-            {selectedNode?.doc ? <Text style={styles.sheetFrom}>From: {selectedNode.doc}</Text> : null}
+            {selectedNode?.doc ? (
+              <Text style={styles.sheetFrom}>From: {selectedNode.doc}</Text>
+            ) : null}
             <Text style={styles.sheetSummary}>
               {selectedNode?.summary || 'No summary for this concept yet.'}
             </Text>
@@ -261,9 +349,15 @@ export default function ProfileScreen({ session, navigation }) {
 
 function Chip({ label, active, onPress, dot }) {
   return (
-    <TouchableOpacity style={[styles.chip, active && styles.chipActive]} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity
+      style={[styles.chip, active && styles.chipActive]}
+      onPress={onPress}
+      activeOpacity={0.85}
+    >
       <View style={[styles.chipDot, { backgroundColor: dot }]} />
-      <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
+        {label}
+      </Text>
     </TouchableOpacity>
   );
 }
@@ -368,57 +462,154 @@ canvas.addEventListener('touchend',ev=>{if(dragNode&&moved<6)post(dragNode);if(e
 const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: space.lg },
   closeBtn: { alignSelf: 'flex-start', paddingVertical: 4, marginTop: 2 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm, marginBottom: space.lg },
-  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: palette.green, borderBottomWidth: 3, borderBottomColor: palette.greenDark, justifyContent: 'center', alignItems: 'center' },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.sm,
+    marginBottom: space.lg,
+  },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: palette.green,
+    borderBottomWidth: 3,
+    borderBottomColor: palette.greenDark,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   avatarText: { fontSize: 24, fontWeight: '800', color: palette.white },
   email: { fontSize: 20, color: palette.ink, fontWeight: '800', textTransform: 'capitalize' },
   sub: { fontSize: 13, color: palette.inkSoft, marginTop: 2, fontWeight: '600' },
   refreshBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 
   statsRow: { flexDirection: 'row', alignItems: 'stretch', gap: space.md, marginBottom: space.lg },
-  ringCard: { backgroundColor: palette.bg, borderRadius: radius.lg, paddingVertical: space.md, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center', ...shadow.card },
+  ringCard: {
+    backgroundColor: palette.bg,
+    borderRadius: radius.lg,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
   ringValue: { fontSize: 19, fontWeight: '800', color: palette.ink, lineHeight: 21 },
   ringGoal: { fontSize: 13, color: palette.inkSoft, fontWeight: '700' },
   ringCaption: { fontSize: 13, color: palette.inkSoft, fontWeight: '700', marginTop: 6 },
   statTiles: { flex: 1, flexDirection: 'row', gap: space.sm },
-  statTile: { flex: 1, borderRadius: radius.lg, paddingVertical: space.md, alignItems: 'center', justifyContent: 'center', ...shadow.card },
+  statTile: {
+    flex: 1,
+    borderRadius: radius.lg,
+    paddingVertical: space.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
   statNum: { fontSize: 17, fontWeight: '800', color: palette.ink, fontVariant: ['tabular-nums'] },
-  statLabel: { fontSize: 13, marginTop: 2, fontWeight: '600', color: palette.inkSoft, textAlign: 'center' },
+  statLabel: {
+    fontSize: 13,
+    marginTop: 2,
+    fontWeight: '600',
+    color: palette.inkSoft,
+    textAlign: 'center',
+  },
 
-  brainLabel: { fontFamily: fonts.hand, fontSize: 24, color: palette.primary, marginBottom: space.xs, marginLeft: 2 },
+  brainLabel: {
+    fontFamily: fonts.hand,
+    fontSize: 24,
+    color: palette.primary,
+    marginBottom: space.xs,
+    marginLeft: 2,
+  },
 
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9,
-    borderRadius: radius.pill, borderWidth: 2, borderColor: palette.line, backgroundColor: palette.bg },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: palette.line,
+    backgroundColor: palette.bg,
+  },
   chipActive: { borderColor: palette.ink, backgroundColor: palette.primarySoft },
   chipDot: { width: 10, height: 10, borderRadius: 5 },
   chipText: { fontSize: 14, fontWeight: '700', color: palette.inkSoft },
   chipTextActive: { color: palette.ink },
 
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingHorizontal: 4, paddingTop: 6, alignItems: 'center' },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 14,
+    paddingHorizontal: 4,
+    paddingTop: 6,
+    alignItems: 'center',
+  },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 9, height: 9, borderRadius: 5 },
   legendText: { fontSize: 13, color: palette.inkSoft, maxWidth: 140 },
 
-  graphWrap: { flex: 1, marginTop: 10, borderRadius: radius.lg, overflow: 'hidden', ...shadow.card },
+  graphWrap: {
+    flex: 1,
+    marginTop: 10,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    ...shadow.card,
+  },
   web: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
   hint: { position: 'absolute', bottom: 8, alignSelf: 'center', fontSize: 13, color: palette.hint },
 
   emptyEmoji: { fontSize: 56, marginBottom: space.md },
   emptyTitle: { fontSize: 19, fontWeight: '800', color: palette.ink },
-  emptySub: { fontSize: 14, color: palette.inkSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 20, marginBottom: space.xl, fontWeight: '500' },
+  emptySub: {
+    fontSize: 14,
+    color: palette.inkSoft,
+    textAlign: 'center',
+    marginTop: space.sm,
+    lineHeight: 20,
+    marginBottom: space.xl,
+    fontWeight: '500',
+  },
   buildBtn: { paddingVertical: 14, paddingHorizontal: 28 },
   buildBtnText: { color: palette.white, fontWeight: '800', fontSize: 16 },
 
-  signOut: { textAlign: 'center', color: palette.hint, fontSize: 14, fontWeight: '700', paddingVertical: space.lg },
+  signOut: {
+    textAlign: 'center',
+    color: palette.hint,
+    fontSize: 14,
+    fontWeight: '700',
+    paddingVertical: space.lg,
+  },
 
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xl, paddingBottom: 36 },
-  sheetHandle: { width: 40, height: 5, borderRadius: 3, backgroundColor: palette.line, alignSelf: 'center', marginBottom: space.lg },
+  sheet: {
+    backgroundColor: palette.bg,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: space.xl,
+    paddingBottom: 36,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: palette.line,
+    alignSelf: 'center',
+    marginBottom: space.lg,
+  },
   sheetTitle: { fontSize: 22, fontWeight: '800', color: palette.ink, marginBottom: 10 },
   sheetFrom: { fontSize: 13, color: palette.blueDark, fontWeight: '700', marginBottom: 10 },
   sheetSummary: { fontSize: 15, color: palette.ink, lineHeight: 22, fontWeight: '500' },
-  sheetClose: { marginTop: space.xl, backgroundColor: palette.lineSoft, paddingVertical: 14, borderRadius: radius.md, alignItems: 'center' },
+  sheetClose: {
+    marginTop: space.xl,
+    backgroundColor: palette.lineSoft,
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    alignItems: 'center',
+  },
   sheetCloseText: { color: palette.inkSoft, fontWeight: '800', letterSpacing: 0.5 },
 });

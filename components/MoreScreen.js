@@ -1,10 +1,10 @@
-import React from 'react';
-import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import { Text } from './ui/AppText';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { palette, radius, fonts } from '../lib/theme';
+import React from 'react';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fonts, palette, radius } from '../lib/theme';
 import { Fox } from './ui';
+import { Text } from './ui/AppText';
 
 export default function MoreScreen({ session, navigation }) {
   const insets = useSafeAreaInsets();
@@ -14,17 +14,29 @@ export default function MoreScreen({ session, navigation }) {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Fox size={84} sticker />
-        <Text style={styles.name} numberOfLines={1}>{email.split('@')[0] || 'You'}</Text>
-        <Text style={styles.email} numberOfLines={1}>{email}</Text>
+        <Text style={styles.name} numberOfLines={1}>
+          {email.split('@')[0] || 'You'}
+        </Text>
+        <Text style={styles.email} numberOfLines={1}>
+          {email}
+        </Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
         <View style={styles.card}>
-          <MenuRow icon="stats-chart-outline" label="Your progress" meta="XP, streak and what you've studied"
-            onPress={() => navigation.navigate('Profile')} />
+          <MenuRow
+            icon="stats-chart-outline"
+            label="Your progress"
+            meta="XP, streak and what you've studied"
+            onPress={() => navigation.navigate('Profile')}
+          />
           <View style={styles.divider} />
-          <MenuRow icon="settings-outline" label="Settings" meta="Reminders, privacy, log out"
-            onPress={() => navigation.navigate('Settings')} />
+          <MenuRow
+            icon="settings-outline"
+            label="Settings"
+            meta="Reminders, privacy, log out"
+            onPress={() => navigation.navigate('Settings')}
+          />
         </View>
       </ScrollView>
     </View>
@@ -33,7 +45,13 @@ export default function MoreScreen({ session, navigation }) {
 
 function MenuRow({ icon, label, meta, onPress }) {
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={label}>
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
       <Ionicons name={icon} size={24} color={palette.ink} />
       <View style={{ flex: 1 }}>
         <Text style={styles.rowLabel}>{label}</Text>
@@ -50,9 +68,28 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.display, fontSize: 22, color: palette.ink, marginTop: 8 },
   email: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 2 },
 
-  card: { backgroundColor: palette.bg, borderRadius: radius.lg, borderWidth: 2, borderColor: palette.ink, overflow: 'hidden', marginTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14, minHeight: 64 },
+  card: {
+    backgroundColor: palette.bg,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: palette.ink,
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    minHeight: 64,
+  },
   rowLabel: { fontFamily: fonts.displayMedium, fontSize: 17, color: palette.ink },
   rowMeta: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 1 },
-  divider: { borderBottomWidth: 1.5, borderBottomColor: palette.rule, borderStyle: 'dashed', marginLeft: 54 },
+  divider: {
+    borderBottomWidth: 1.5,
+    borderBottomColor: palette.rule,
+    borderStyle: 'dashed',
+    marginLeft: 54,
+  },
 });

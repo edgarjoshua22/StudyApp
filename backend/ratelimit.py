@@ -7,6 +7,7 @@ Fails OPEN on purpose: if the limiter itself errors (e.g. Redis blips), the
 request is allowed rather than locking every user out over an ops problem. The
 goal here is budget protection against abuse/runaway loops, not hard security.
 """
+
 import time
 import threading
 from fastapi import HTTPException

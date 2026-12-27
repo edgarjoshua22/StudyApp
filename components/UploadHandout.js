@@ -1,16 +1,16 @@
-import React, { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import { Text } from './ui/AppText';
 import { Ionicons } from '@expo/vector-icons';
+import { decode } from 'base64-arraybuffer';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { decode } from 'base64-arraybuffer';
-import { supabase } from '../lib/supabase';
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { apiFetch } from '../lib/api';
+import { supabase } from '../lib/supabase';
 import { palette } from '../lib/theme';
+import { Text } from './ui/AppText';
 
 export default function UploadHandout({ classroomId }) {
-  const [status, setStatus] = useState('idle');   // idle | working | done | error
+  const [status, setStatus] = useState('idle'); // idle | working | done | error
   const [message, setMessage] = useState('');
 
   async function handleUpload() {
@@ -27,7 +27,9 @@ export default function UploadHandout({ classroomId }) {
       setMessage(`Uploading ${file.name}...`);
 
       // 2. Who is logged in?
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) throw new Error('You are not logged in.');
 
       // 3. Read the file and convert it to the format Supabase needs
@@ -68,7 +70,9 @@ export default function UploadHandout({ classroomId }) {
       try {
         setMessage('Mapping concepts to your brain...');
         await apiFetch(`/build-brain?classroom_id=${classroomId}`, { method: 'POST' });
-      } catch (_) { /* brain is secondary; ignore */ }
+      } catch (_) {
+        /* brain is secondary; ignore */
+      }
 
       setStatus('done');
       setMessage(`Done! Learned ${data.chunks_saved} sections from ${file.name}.`);
@@ -98,11 +102,13 @@ export default function UploadHandout({ classroomId }) {
       </TouchableOpacity>
 
       {message ? (
-        <Text style={[
-          styles.message,
-          status === 'error' && styles.errorText,
-          status === 'done' && styles.doneText,
-        ]}>
+        <Text
+          style={[
+            styles.message,
+            status === 'error' && styles.errorText,
+            status === 'done' && styles.doneText,
+          ]}
+        >
           {message}
         </Text>
       ) : null}

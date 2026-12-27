@@ -1,14 +1,33 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Animated, Easing, Modal } from 'react-native';
-import { Text } from './ui/AppText';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+// check-rules-allow: no-god-files formatting pushed it past the limit, splitting is its own ticket
 import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '../lib/supabase';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Easing,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiFetch } from '../lib/api';
-import { palette, radius, space, shadow, subjectEmoji, unitColor, type, fonts } from '../lib/theme';
-import { GradientButton, ProgressBar as UIProgressBar, Fox, KitStroll, KitNote, Paper, PressScale, FadeIn } from './ui';
+import { supabase } from '../lib/supabase';
+import { fonts, palette, radius, shadow, space, subjectEmoji, type, unitColor } from '../lib/theme';
+import {
+  FadeIn,
+  Fox,
+  GradientButton,
+  KitNote,
+  KitStroll,
+  Paper,
+  PressScale,
+  ProgressBar as UIProgressBar,
+} from './ui';
+import { Text } from './ui/AppText';
 import { MASCOT } from './ui/Mascot';
 
 // What Kit says. Tapping Kit shows the next line.
@@ -41,49 +60,63 @@ export default function LessonPath({ route, navigation }) {
   const [building, setBuilding] = useState(false);
   const [openingId, setOpeningId] = useState(null);
   const [activeUnit, setActiveUnit] = useState(0);
-  const [classrooms, setClassrooms] = useState([]);   // for the course switcher
+  const [classrooms, setClassrooms] = useState([]); // for the course switcher
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const offsetsRef = useRef({});      // unit index -> y position of its header
+  const offsetsRef = useRef({}); // unit index -> y position of its header
   const scrollRef = useRef(null);
   const openedNext = useRef(false);
-  const [kitLine, setKitLine] = useState(null);   // what Kit says when tapped
+  const [kitLine, setKitLine] = useState(null); // what Kit says when tapped
   const [kitTaps, setKitTaps] = useState(0);
 
-  useFocusEffect(useCallback(() => {
-    navigation.setOptions({ title: `${classroom.name} · Path` });
-    load();
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      navigation.setOptions({ title: `${classroom.name} · Path` });
+      load();
+    }, []),
+  );
 
   async function load() {
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
       // All the student's classrooms — powers the top course switcher.
       const { data: cls } = await supabase
-        .from('classrooms').select('*').order('created_at', { ascending: true });
+        .from('classrooms')
+        .select('*')
+        .order('created_at', { ascending: true });
       setClassrooms(cls || []);
 
       const { data: lessons } = await supabase
-        .from('lessons').select('*')
+        .from('lessons')
+        .select('*')
         .eq('classroom_id', classroom.id)
         .order('unit_order', { ascending: true })
         .order('lesson_order', { ascending: true });
 
       const { data: prog } = await supabase
-        .from('lesson_progress').select('lesson_id,best_score,total')
+        .from('lesson_progress')
+        .select('lesson_id,best_score,total')
         .eq('user_id', user?.id);
       const pmap = {};
-      (prog || []).forEach((p) => { pmap[p.lesson_id] = p; });
+      (prog || []).forEach((p) => {
+        pmap[p.lesson_id] = p;
+      });
       setProgress(pmap);
 
       // Gamification stats for the top bar — same source as Profile.
       const { data: prof } = await supabase
         .from('profiles')
-        .select('xp,daily_xp,daily_xp_date,daily_goal,current_streak,longest_streak,last_active_date')
-        .eq('id', user?.id).maybeSingle();
+        .select(
+          'xp,daily_xp,daily_xp_date,daily_goal,current_streak,longest_streak,last_active_date',
+        )
+        .eq('id', user?.id)
+        .maybeSingle();
       const todayStr = new Date().toLocaleDateString('en-CA');
-      const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
       const yStr = yesterday.toLocaleDateString('en-CA');
       const dailyGoal = prof?.daily_goal ?? 50;
       const dailyXp = prof?.daily_xp_date === todayStr ? (prof?.daily_xp ?? 0) : 0;
@@ -91,16 +124,23 @@ export default function LessonPath({ route, navigation }) {
       setStats({
         streak: alive ? (prof?.current_streak ?? 0) : 0,
         totalXp: prof?.xp ?? 0,
-        dailyXp, dailyGoal,
+        dailyXp,
+        dailyGoal,
       });
 
       // Group lessons into units by unit_order
       const byUnit = [];
-      let curKey = null, cur = null;
+      let curKey = null,
+        cur = null;
       (lessons || []).forEach((l) => {
         if (l.unit_order !== curKey) {
           curKey = l.unit_order;
-          cur = { unit_order: l.unit_order, document_id: l.document_id, topic_id: l.topic_id, lessons: [] };
+          cur = {
+            unit_order: l.unit_order,
+            document_id: l.document_id,
+            topic_id: l.topic_id,
+            lessons: [],
+          };
           byUnit.push(cur);
         }
         cur.lessons.push(l);
@@ -112,7 +152,9 @@ export default function LessonPath({ route, navigation }) {
       const docExamId = {};
       if (docIds.length) {
         const { data: docs } = await supabase
-          .from('documents').select('id,file_name,exam_id').in('id', docIds);
+          .from('documents')
+          .select('id,file_name,exam_id')
+          .in('id', docIds);
         (docs || []).forEach((d) => {
           names[d.id] = (d.file_name || 'Handout').replace(/\.pdf$/i, '');
           docExamId[d.id] = d.exam_id || null;
@@ -124,30 +166,43 @@ export default function LessonPath({ route, navigation }) {
       const topicMeta = {};
       if (topicIds.length) {
         const { data: tps } = await supabase
-          .from('topics').select('id,name,intro,is_bridge').in('id', topicIds);
-        (tps || []).forEach((t) => { topicMeta[t.id] = t; });
+          .from('topics')
+          .select('id,name,intro,is_bridge')
+          .in('id', topicIds);
+        (tps || []).forEach((t) => {
+          topicMeta[t.id] = t;
+        });
       }
 
       const { data: examRows } = await supabase
-        .from('exams').select('id,name,exam_date').eq('classroom_id', classroom.id);
+        .from('exams')
+        .select('id,name,exam_date')
+        .eq('classroom_id', classroom.id);
       const examById = {};
-      (examRows || []).forEach((e) => { examById[e.id] = e; });
+      (examRows || []).forEach((e) => {
+        examById[e.id] = e;
+      });
 
       let tnum = 0;
       byUnit.forEach((u, i) => {
         const first = u.lessons[0] || {};
-        u.kind = first.kind === 'exam' ? 'exam' : (u.topic_id ? 'topic' : 'extra');
+        u.kind = first.kind === 'exam' ? 'exam' : u.topic_id ? 'topic' : 'extra';
         const meta = topicMeta[u.topic_id];
         if (u.kind === 'exam') {
           u.title = first.title || 'Exam';
           u.kicker = 'Exam';
         } else if (u.kind === 'topic') {
           u.isBridge = !!(meta && meta.is_bridge);
-          if (!u.isBridge) { tnum += 1; u.topicNumber = tnum; }
+          if (!u.isBridge) {
+            tnum += 1;
+            u.topicNumber = tnum;
+          }
           u.title = (meta && meta.name) || (u.isBridge ? 'Foundation' : `Topic ${tnum}`);
           u.intro = meta && meta.intro;
           u.aiFilled = !u.isBridge && u.lessons.length > 0 && u.lessons.every((l) => l.is_bridge);
-          u.kicker = u.isBridge ? 'AI foundation' : `Chapter ${tnum}${u.aiFilled ? ', built by AI' : ''}`;
+          u.kicker = u.isBridge
+            ? 'AI foundation'
+            : `Chapter ${tnum}${u.aiFilled ? ', built by AI' : ''}`;
         } else {
           u.title = 'Additional material';
           u.kicker = 'Bonus';
@@ -155,7 +210,14 @@ export default function LessonPath({ route, navigation }) {
         u.color = unitColor(i);
         u.exam = examById[docExamId[u.document_id]] || null;
         // AI-made lessons carry a handout id only to find their exam; they don't use the handout.
-        u.handouts = [...new Set(u.lessons.filter((l) => !l.is_bridge).map((l) => names[l.document_id]).filter(Boolean))];
+        u.handouts = [
+          ...new Set(
+            u.lessons
+              .filter((l) => !l.is_bridge)
+              .map((l) => names[l.document_id])
+              .filter(Boolean),
+          ),
+        ];
       });
 
       // Pace, from the actual lesson nodes on the path (stays true across reloads)
@@ -173,7 +235,11 @@ export default function LessonPath({ route, navigation }) {
           const totalLessons = lessonsByExam[e.id];
           const perDay = Math.ceil(totalLessons / studyDays);
           return {
-            id: e.id, name: e.name, exam_date: e.exam_date, totalLessons, perDay,
+            id: e.id,
+            name: e.name,
+            exam_date: e.exam_date,
+            totalLessons,
+            perDay,
             pace: perDay > 1 ? `≈${perDay} lessons/day to finish on time` : null,
           };
         })
@@ -187,8 +253,9 @@ export default function LessonPath({ route, navigation }) {
       // Warm the next couple of stops in the background so they open instantly.
       // Non-fatal: if it fails, the stop just generates on-demand when tapped.
       if ((lessons || []).length) {
-        apiFetch(`/prewarm-lessons?classroom_id=${classroom.id}&count=2`, { method: 'POST' })
-          .catch((e) => console.warn('prewarm-lessons failed (non-fatal):', e?.message || e));
+        apiFetch(`/prewarm-lessons?classroom_id=${classroom.id}&count=2`, { method: 'POST' }).catch(
+          (e) => console.warn('prewarm-lessons failed (non-fatal):', e?.message || e),
+        );
       }
     } catch (e) {
       Alert.alert('Could not load your path', e.message || String(e));
@@ -202,19 +269,22 @@ export default function LessonPath({ route, navigation }) {
     try {
       const res = await apiFetch(
         `/build-path?classroom_id=${classroom.id}${rebuild ? '&rebuild=true' : ''}`,
-        { method: 'POST' }
+        { method: 'POST' },
       );
       const text = await res.text();
       let data;
-      try { data = JSON.parse(text); }
-      catch { throw new Error(`Server error ${res.status}: ${text.slice(0, 140) || 'no response body'}`); }
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`Server error ${res.status}: ${text.slice(0, 140) || 'no response body'}`);
+      }
       if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
       if (data.error) throw new Error(data.error);
       await load();
     } catch (e) {
       Alert.alert(
         rebuild ? 'Could not rebuild the path' : 'Could not build the path',
-        e.message || 'Could not reach the server. Please try again.'
+        e.message || 'Could not reach the server. Please try again.',
       );
     } finally {
       setBuilding(false);
@@ -230,7 +300,7 @@ export default function LessonPath({ route, navigation }) {
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Rebuild', style: 'destructive', onPress: rebuildPath },
-      ]
+      ],
     );
   }
 
@@ -249,8 +319,11 @@ export default function LessonPath({ route, navigation }) {
       const res = await apiFetch(`/lesson-quiz?lesson_id=${lesson.id}`, { method: 'POST' });
       const text = await res.text();
       let data;
-      try { data = JSON.parse(text); }
-      catch { throw new Error(`Server error ${res.status}: ${text.slice(0, 140) || 'no response body'}`); }
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`Server error ${res.status}: ${text.slice(0, 140) || 'no response body'}`);
+      }
       if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
       if (data.error) throw new Error(data.error);
       navigation.navigate('Quiz', {
@@ -261,7 +334,7 @@ export default function LessonPath({ route, navigation }) {
     } catch (e) {
       Alert.alert(
         'Could not start the lesson',
-        e.message || 'Could not reach the server. Please try again.'
+        e.message || 'Could not reach the server. Please try again.',
       );
     } finally {
       setOpeningId(null);
@@ -283,7 +356,8 @@ export default function LessonPath({ route, navigation }) {
     const ui = units.findIndex((u) => u.lessons.some((l) => l.id === currentId));
     const t = setTimeout(() => {
       const y = offsetsRef.current[ui];
-      if (ui > 0 && y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: false });
+      if (ui > 0 && y != null)
+        scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: false });
     }, 250);
     if (route.params?.openNext && !openedNext.current) {
       openedNext.current = true;
@@ -304,7 +378,10 @@ export default function LessonPath({ route, navigation }) {
     const next = schedule.find((x) => daysUntil(x.exam_date) >= 0);
     if (!allDone && next) {
       const when = countdownLabel(next.exam_date);
-      const pace = next.perDay > 1 ? `${next.perDay} lessons a day gets you there.` : 'One lesson a day gets you there.';
+      const pace =
+        next.perDay > 1
+          ? `${next.perDay} lessons a day gets you there.`
+          : 'One lesson a day gets you there.';
       return `${next.name} ${when === 'today' || when === 'tomorrow' ? 'is ' + when : when}. ${pace}`;
     }
     return mascotLine();
@@ -321,9 +398,13 @@ export default function LessonPath({ route, navigation }) {
   // Which unit's header should the pinned banner mirror? (scroll-spy)
   function onScroll(e) {
     const y = e.nativeEvent.contentOffset.y;
-    let best = 0, bestY = -1;
+    let best = 0,
+      bestY = -1;
     for (const [i, oy] of Object.entries(offsetsRef.current)) {
-      if (oy <= y + 12 && oy > bestY) { bestY = oy; best = Number(i); }
+      if (oy <= y + 12 && oy > bestY) {
+        bestY = oy;
+        best = Number(i);
+      }
     }
     if (best !== activeUnit) setActiveUnit(best);
   }
@@ -345,8 +426,8 @@ export default function LessonPath({ route, navigation }) {
           <Fox size={110} style={{ marginBottom: 12 }} />
           <Text style={styles.emptyTitle}>No learning path yet</Text>
           <Text style={styles.emptyText}>
-            Build a path from your topics. Each topic becomes a chapter of short lessons,
-            with a quiz after each and exam milestones along the way.
+            Build a path from your topics. Each topic becomes a chapter of short lessons, with a
+            quiz after each and exam milestones along the way.
           </Text>
           <GradientButton
             title="Build my path"
@@ -400,22 +481,33 @@ export default function LessonPath({ route, navigation }) {
         <View style={styles.topStrip}>
           <View style={styles.titleRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.pathTitle} accessibilityRole="header">{classroom.name}</Text>
+              <Text style={styles.pathTitle} accessibilityRole="header">
+                {classroom.name}
+              </Text>
               <FadeIn key={kitLine || 'base'}>
                 <Text style={styles.pathSub}>{kitLine || headerLine()}</Text>
               </FadeIn>
             </View>
           </View>
           <View style={styles.progressRow}>
-            <UIProgressBar progress={flat.length ? doneCount / flat.length : 0} grad={[palette.primary]} height={6} style={{ flex: 1 }} />
-            <Text style={styles.pbLabel}>{doneCount} of {flat.length}</Text>
+            <UIProgressBar
+              progress={flat.length ? doneCount / flat.length : 0}
+              grad={[palette.primary]}
+              height={6}
+              style={{ flex: 1 }}
+            />
+            <Text style={styles.pbLabel}>
+              {doneCount} of {flat.length}
+            </Text>
           </View>
         </View>
 
         {allDone && (
           <View style={styles.doneBanner}>
             <Ionicons name="trophy" size={22} color={palette.greenDark} />
-            <Text style={styles.doneBannerText}>Every lesson is done. Review any stop to keep your streak going.</Text>
+            <Text style={styles.doneBannerText}>
+              Every lesson is done. Review any stop to keep your streak going.
+            </Text>
           </View>
         )}
 
@@ -425,7 +517,9 @@ export default function LessonPath({ route, navigation }) {
             return (
               <View
                 key={unit.unit_order}
-                onLayout={(e) => { offsetsRef.current[ui] = e.nativeEvent.layout.y; }}
+                onLayout={(e) => {
+                  offsetsRef.current[ui] = e.nativeEvent.layout.y;
+                }}
               >
                 <ExamTile
                   unit={unit}
@@ -449,13 +543,17 @@ export default function LessonPath({ route, navigation }) {
             <View
               key={unit.unit_order}
               style={styles.section}
-              onLayout={(e) => { offsetsRef.current[ui] = e.nativeEvent.layout.y; }}
+              onLayout={(e) => {
+                offsetsRef.current[ui] = e.nativeEvent.layout.y;
+              }}
             >
               <ChapterHeader unit={unit} done={uDone} total={quizNodes.length} />
               <View style={styles.trail}>
                 {unit.lessons.map((lesson, li) => {
                   if (lesson.kind === 'checkpoint') {
-                    return <CheckpointMarker key={lesson.id} title={lesson.title} color={unit.color} />;
+                    return (
+                      <CheckpointMarker key={lesson.id} title={lesson.title} color={unit.color} />
+                    );
                   }
                   return (
                     <JourneyStop
@@ -463,7 +561,11 @@ export default function LessonPath({ route, navigation }) {
                       offset={Math.round(Math.sin(li * 1.1) * 70)}
                       lesson={lesson}
                       state={stateOf(lesson)}
-                      onKitTap={() => { const k = kitTaps + 1; setKitTaps(k); setKitLine(CHEERS[k % CHEERS.length]); }}
+                      onKitTap={() => {
+                        const k = kitTaps + 1;
+                        setKitTaps(k);
+                        setKitLine(CHEERS[k % CHEERS.length]);
+                      }}
                       busy={openingId === lesson.id}
                       onPress={() => {
                         if (stateOf(lesson) === 'locked') {
@@ -482,16 +584,25 @@ export default function LessonPath({ route, navigation }) {
 
         <TouchableOpacity
           style={[styles.refreshBtn, building && styles.dim]}
-          onPress={buildPath} disabled={building} activeOpacity={0.8}
+          onPress={buildPath}
+          disabled={building}
+          activeOpacity={0.8}
         >
-          {building ? <ActivityIndicator color={palette.inkSoft} />
-            : <><Ionicons name="add-circle-outline" size={18} color={palette.primary} />
-                <Text style={styles.refreshText}>Add new topics to the path</Text></>}
+          {building ? (
+            <ActivityIndicator color={palette.inkSoft} />
+          ) : (
+            <>
+              <Ionicons name="add-circle-outline" size={18} color={palette.primary} />
+              <Text style={styles.refreshText}>Add new topics to the path</Text>
+            </>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.rebuildBtn, building && styles.dim]}
-          onPress={confirmRebuild} disabled={building} activeOpacity={0.8}
+          onPress={confirmRebuild}
+          disabled={building}
+          activeOpacity={0.8}
         >
           <Ionicons name="refresh" size={16} color={palette.red} />
           <Text style={styles.rebuildText}>Rebuild path from scratch</Text>
@@ -499,8 +610,17 @@ export default function LessonPath({ route, navigation }) {
       </ScrollView>
 
       {/* Classroom switcher sheet */}
-      <Modal visible={switcherOpen} transparent animationType="fade" onRequestClose={() => setSwitcherOpen(false)}>
-        <TouchableOpacity style={styles.switchBackdrop} activeOpacity={1} onPress={() => setSwitcherOpen(false)}>
+      <Modal
+        visible={switcherOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSwitcherOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.switchBackdrop}
+          activeOpacity={1}
+          onPress={() => setSwitcherOpen(false)}
+        >
           <View style={styles.switchSheet}>
             <Text style={styles.switchTitle}>Your classrooms</Text>
             <ScrollView>
@@ -517,10 +637,14 @@ export default function LessonPath({ route, navigation }) {
                     }}
                   >
                     <Text style={styles.switchEmoji}>{subjectEmoji(c.name)}</Text>
-                    <Text style={styles.switchName} numberOfLines={3}>{c.name}</Text>
-                    {isCurrent
-                      ? <Ionicons name="checkmark-circle" size={20} color={palette.primary} />
-                      : <Ionicons name="chevron-forward" size={18} color={palette.hint} />}
+                    <Text style={styles.switchName} numberOfLines={3}>
+                      {c.name}
+                    </Text>
+                    {isCurrent ? (
+                      <Ionicons name="checkmark-circle" size={20} color={palette.primary} />
+                    ) : (
+                      <Ionicons name="chevron-forward" size={18} color={palette.hint} />
+                    )}
                   </TouchableOpacity>
                 );
               })}
@@ -535,7 +659,12 @@ export default function LessonPath({ route, navigation }) {
 // ---------- Top stats bar ----------
 function Stat({ icon, color, value, label, onPress }) {
   return (
-    <PressScale style={styles.statPill} onPress={onPress} scaleTo={0.94} accessibilityLabel={`${value} ${label}`}>
+    <PressScale
+      style={styles.statPill}
+      onPress={onPress}
+      scaleTo={0.94}
+      accessibilityLabel={`${value} ${label}`}
+    >
       <Ionicons name={icon} size={17} color={color} />
       <Text style={styles.statValue}>{value}</Text>
     </PressScale>
@@ -545,9 +674,27 @@ function StatsBar({ stats, insetTop, nav }) {
   const s = stats || {};
   return (
     <View style={[styles.statsBar, { paddingTop: insetTop + 8 }]}>
-      <Stat icon="flame" color={palette.orange} value={s.streak ?? 0} label="day streak" onPress={() => nav('Streak')} />
-      <Stat icon="star" color={palette.primary} value={s.totalXp ?? 0} label="XP in total" onPress={() => nav('Quests')} />
-      <Stat icon="flag" color={palette.green} value={`${s.dailyXp ?? 0}/${s.dailyGoal ?? 0}`} label="XP today" onPress={() => nav('Quests')} />
+      <Stat
+        icon="flame"
+        color={palette.orange}
+        value={s.streak ?? 0}
+        label="day streak"
+        onPress={() => nav('Streak')}
+      />
+      <Stat
+        icon="star"
+        color={palette.primary}
+        value={s.totalXp ?? 0}
+        label="XP in total"
+        onPress={() => nav('Quests')}
+      />
+      <Stat
+        icon="flag"
+        color={palette.green}
+        value={`${s.dailyXp ?? 0}/${s.dailyGoal ?? 0}`}
+        label="XP today"
+        onPress={() => nav('Quests')}
+      />
     </View>
   );
 }
@@ -558,7 +705,9 @@ function PinnedBanner({ unit }) {
   return (
     <View style={styles.pinned}>
       <View style={[styles.pinnedDot, { backgroundColor: unit.color.main }]} />
-      <Text style={styles.pinnedTitle} numberOfLines={3}>{unit.title}</Text>
+      <Text style={styles.pinnedTitle} numberOfLines={3}>
+        {unit.title}
+      </Text>
     </View>
   );
 }
@@ -570,24 +719,34 @@ function ChapterHeader({ unit, done, total }) {
     <FadeIn style={styles.chap}>
       <View style={styles.chapTop}>
         <View style={styles.chapBadge}>
-          {ai || !unit.topicNumber
-            ? <Ionicons name={ai ? 'sparkles' : 'albums'} size={16} color={palette.ink} />
-            : <Text style={styles.chapBadgeText}>{unit.topicNumber}</Text>}
+          {ai || !unit.topicNumber ? (
+            <Ionicons name={ai ? 'sparkles' : 'albums'} size={16} color={palette.ink} />
+          ) : (
+            <Text style={styles.chapBadgeText}>{unit.topicNumber}</Text>
+          )}
         </View>
-        <Text style={styles.chapCount}>{done} of {total} done</Text>
+        <Text style={styles.chapCount}>
+          {done} of {total} done
+        </Text>
       </View>
       <Text style={styles.chapTitle}>{unit.title}</Text>
-      {ai
-        ? <Text style={styles.chapIntro}>{unit.isBridge
+      {ai ? (
+        <Text style={styles.chapIntro}>
+          {unit.isBridge
             ? 'AI built this to fill a gap your handouts skip. Upload a handout on it to replace it.'
-            : 'On your syllabus, not in your handouts yet, so AI built it. Upload a handout on it to replace it.'}</Text>
-        : (unit.intro ? <Text style={styles.chapIntro}>{unit.intro}</Text> : null)}
+            : 'On your syllabus, not in your handouts yet, so AI built it. Upload a handout on it to replace it.'}
+        </Text>
+      ) : unit.intro ? (
+        <Text style={styles.chapIntro}>{unit.intro}</Text>
+      ) : null}
       {unit.handouts && unit.handouts.length ? (
         <View style={styles.chipRow}>
           {unit.handouts.slice(0, 4).map((h, i) => (
             <View key={i} style={styles.chip}>
               <Ionicons name="document-text-outline" size={13} color={palette.inkSoft} />
-              <Text style={styles.chipText} numberOfLines={1}>{h}</Text>
+              <Text style={styles.chipText} numberOfLines={1}>
+                {h}
+              </Text>
             </View>
           ))}
         </View>
@@ -613,30 +772,76 @@ function JourneyStop({ lesson, state, busy, onPress, onKitTap, offset = 0 }) {
       <View style={{ alignItems: 'center', justifyContent: 'center' }}>
         {current && (
           // Kit lives on the path: it walks over and waits beside your next step.
-          <View style={[styles.kitSpot, offset > 0 ? { right: size + 18, alignItems: 'flex-end' } : { left: size + 18 }]}>
-            <KitNote style={{ alignSelf: 'stretch', textAlign: offset > 0 ? 'right' : 'left', paddingHorizontal: 5, transform: [{ rotate: offset > 0 ? '-5deg' : '4deg' }] }}>you're here</KitNote>
+          <View
+            style={[
+              styles.kitSpot,
+              offset > 0 ? { right: size + 18, alignItems: 'flex-end' } : { left: size + 18 },
+            ]}
+          >
+            <KitNote
+              style={{
+                alignSelf: 'stretch',
+                textAlign: offset > 0 ? 'right' : 'left',
+                paddingHorizontal: 5,
+                transform: [{ rotate: offset > 0 ? '-5deg' : '4deg' }],
+              }}
+            >
+              you're here
+            </KitNote>
             <KitStroll size={70} tilt={offset > 0 ? -8 : 8} delay={500} onPress={onKitTap} />
           </View>
         )}
-        {current && <View pointerEvents="none" style={[styles.currentRing, { width: size + 16, height: size + 16, borderRadius: (size + 16) / 2 }]} />}
-        <PressScale onPress={onPress} disabled={busy} scaleTo={0.92}
-          accessibilityLabel={`${label}, ${locked ? 'locked' : done ? 'done' : 'start'}`}>
-          <View style={[styles.stop, { width: size, height: size, borderRadius: size / 2 },
-            current ? styles.stopNow : done ? styles.stopDone : styles.stopLocked]}>
-            {busy ? <ActivityIndicator color={fg} />
-              : <Ionicons name={iconName} size={current ? 34 : 24} color={fg} style={current && !isReview ? { marginLeft: 4 } : null} />}
+        {current && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.currentRing,
+              { width: size + 16, height: size + 16, borderRadius: (size + 16) / 2 },
+            ]}
+          />
+        )}
+        <PressScale
+          onPress={onPress}
+          disabled={busy}
+          scaleTo={0.92}
+          accessibilityLabel={`${label}, ${locked ? 'locked' : done ? 'done' : 'start'}`}
+        >
+          <View
+            style={[
+              styles.stop,
+              { width: size, height: size, borderRadius: size / 2 },
+              current ? styles.stopNow : done ? styles.stopDone : styles.stopLocked,
+            ]}
+          >
+            {busy ? (
+              <ActivityIndicator color={fg} />
+            ) : (
+              <Ionicons
+                name={iconName}
+                size={current ? 34 : 24}
+                color={fg}
+                style={current && !isReview ? { marginLeft: 4 } : null}
+              />
+            )}
           </View>
         </PressScale>
       </View>
       {current ? (
         <>
           <Text style={[styles.stopLabel, styles.stopLabelNow]}>{label}</Text>
-          <PressScale onPress={onPress} disabled={busy} style={styles.startPill} accessibilityLabel={`Start ${label}`}>
+          <PressScale
+            onPress={onPress}
+            disabled={busy}
+            style={styles.startPill}
+            accessibilityLabel={`Start ${label}`}
+          >
             <Text style={styles.startPillText}>{isReview ? 'Start quiz' : 'Start lesson'}</Text>
           </PressScale>
         </>
       ) : (
-        <Text style={[styles.stopLabel, locked && styles.stopLabelLocked]} numberOfLines={3}>{label}</Text>
+        <Text style={[styles.stopLabel, locked && styles.stopLabelLocked]} numberOfLines={3}>
+          {label}
+        </Text>
       )}
     </View>
   );
@@ -648,7 +853,9 @@ function CheckpointMarker({ title, color }) {
     <View style={styles.checkpointRow}>
       <View style={[styles.checkpointPill, { backgroundColor: color.soft }]}>
         <Ionicons name="flag" size={15} color={color.dark} />
-        <Text style={[styles.checkpointText, { color: color.dark }]} numberOfLines={2}>{title}</Text>
+        <Text style={[styles.checkpointText, { color: color.dark }]} numberOfLines={2}>
+          {title}
+        </Text>
       </View>
     </View>
   );
@@ -661,16 +868,34 @@ function ExamTile({ unit, node, state, busy, onPress }) {
   const exam = unit.exam;
   return (
     <View style={styles.examWrap}>
-      <PressScale onPress={onPress} disabled={busy} scaleTo={0.97} style={[styles.examTile, locked && styles.examTileLocked]}>
+      <PressScale
+        onPress={onPress}
+        disabled={busy}
+        scaleTo={0.97}
+        style={[styles.examTile, locked && styles.examTileLocked]}
+      >
         <View style={styles.examIcon}>
-          {busy ? <ActivityIndicator color={palette.ink} />
-            : <Ionicons name={done ? 'ribbon' : (locked ? 'lock-closed' : 'school')} size={22} color={locked ? palette.lockedText : palette.ink} />}
+          {busy ? (
+            <ActivityIndicator color={palette.ink} />
+          ) : (
+            <Ionicons
+              name={done ? 'ribbon' : locked ? 'lock-closed' : 'school'}
+              size={22}
+              color={locked ? palette.lockedText : palette.ink}
+            />
+          )}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.examName, locked && { color: palette.inkSoft }]} numberOfLines={3}>{node.title}</Text>
-          {exam && exam.exam_date ? <Text style={styles.examMeta}>{countdownLabel(exam.exam_date)}</Text> : null}
+          <Text style={[styles.examName, locked && { color: palette.inkSoft }]} numberOfLines={3}>
+            {node.title}
+          </Text>
+          {exam && exam.exam_date ? (
+            <Text style={styles.examMeta}>{countdownLabel(exam.exam_date)}</Text>
+          ) : null}
         </View>
-        {!locked && !busy ? <Ionicons name="chevron-forward" size={18} color={palette.hint} /> : null}
+        {!locked && !busy ? (
+          <Ionicons name="chevron-forward" size={18} color={palette.hint} />
+        ) : null}
       </PressScale>
     </View>
   );
@@ -681,28 +906,94 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
 
   emptyTitle: { ...type.h1, marginBottom: 10 },
-  emptyText: { fontSize: 15, color: palette.inkSoft, textAlign: 'center', lineHeight: 22, marginBottom: 28 },
+  emptyText: {
+    fontSize: 15,
+    color: palette.inkSoft,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 28,
+  },
   dim: { opacity: 0.6 },
 
   // Top stats bar
-  statsBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    paddingHorizontal: 48, paddingBottom: 4 },
-  statPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
-    minHeight: 44, paddingHorizontal: 12 },
+  statsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 48,
+    paddingBottom: 4,
+  },
+  statPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
   statValue: { fontFamily: fonts.ui, fontSize: 16, color: palette.ink },
-  backBtn: { position: 'absolute', left: 4, zIndex: 20, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  switchBtn: { position: 'absolute', right: 4, zIndex: 20, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  switchBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'center', padding: 28 },
-  switchSheet: { backgroundColor: palette.bg, borderRadius: radius.xl, paddingVertical: 8, maxHeight: '70%', ...shadow.lift },
-  switchTitle: { fontSize: 13, fontWeight: '600', color: palette.inkSoft, paddingHorizontal: 18, paddingVertical: 12 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 14,
-    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.line },
+  backBtn: {
+    position: 'absolute',
+    left: 4,
+    zIndex: 20,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchBtn: {
+    position: 'absolute',
+    right: 4,
+    zIndex: 20,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    padding: 28,
+  },
+  switchSheet: {
+    backgroundColor: palette.bg,
+    borderRadius: radius.xl,
+    paddingVertical: 8,
+    maxHeight: '70%',
+    ...shadow.lift,
+  },
+  switchTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: palette.inkSoft,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.line,
+  },
   switchEmoji: { fontSize: 22 },
   switchName: { flex: 1, fontSize: 17, fontWeight: '500', color: palette.ink },
 
   // Pinned chapter bar
-  pinned: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 10,
-    backgroundColor: 'rgba(255,255,255,0.96)', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.line },
+  pinned: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.line,
+  },
   pinnedDot: { width: 8, height: 8, borderRadius: 4 },
   pinnedKicker: { fontSize: 13, fontWeight: '600', color: palette.inkSoft },
   pinnedTitle: { flex: 1, fontFamily: fonts.displayMedium, fontSize: 16, color: palette.ink },
@@ -710,63 +1001,190 @@ const styles = StyleSheet.create({
   // Top strip: the course name is the one loud line; Kit sits beside it
   topStrip: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  pathTitle: { fontFamily: fonts.display, fontSize: 34, lineHeight: 39, letterSpacing: -0.8, color: palette.ink },
-  pathSub: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: palette.inkSoft, marginTop: 10 },
+  pathTitle: {
+    fontFamily: fonts.display,
+    fontSize: 34,
+    lineHeight: 39,
+    letterSpacing: -0.8,
+    color: palette.ink,
+  },
+  pathSub: {
+    fontFamily: fonts.body,
+    fontSize: 16,
+    lineHeight: 23,
+    color: palette.inkSoft,
+    marginTop: 10,
+  },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
   pbLabel: { fontSize: 14, color: palette.inkSoft, fontWeight: '600' },
 
-  doneBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.greenSoft,
-    paddingVertical: 14, paddingHorizontal: 20, marginTop: 12, marginHorizontal: 20, borderRadius: radius.lg },
+  doneBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: palette.greenSoft,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginTop: 12,
+    marginHorizontal: 20,
+    borderRadius: radius.lg,
+  },
   doneBannerEmoji: { fontSize: 26 },
   doneBannerText: { flex: 1, color: palette.greenDark, fontSize: 14, fontWeight: '600' },
 
   // Chapter: a heading on the page, not a box
   section: { marginTop: 36 },
-  chap: { marginHorizontal: 20, paddingTop: 20, borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed' },
+  chap: {
+    marginHorizontal: 20,
+    paddingTop: 20,
+    borderTopWidth: 1.5,
+    borderTopColor: palette.rule,
+    borderStyle: 'dashed',
+  },
   chapTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chapBadge: { width: 34, height: 34, borderRadius: 17, borderWidth: 2.5, borderColor: palette.redPen, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
+  chapBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2.5,
+    borderColor: palette.redPen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-8deg' }],
+  },
   chapBadgeText: { color: palette.redPen, fontFamily: fonts.hand, fontSize: 24, lineHeight: 28 },
   chapCount: { fontFamily: fonts.hand, fontSize: 22, paddingRight: 5, color: palette.inkSoft },
-  chapTitle: { fontFamily: fonts.display, fontSize: 25, lineHeight: 30, color: palette.ink, marginTop: 12 },
-  chapIntro: { fontFamily: fonts.body, fontSize: 16, color: palette.inkSoft, lineHeight: 23, marginTop: 6 },
+  chapTitle: {
+    fontFamily: fonts.display,
+    fontSize: 25,
+    lineHeight: 30,
+    color: palette.ink,
+    marginTop: 12,
+  },
+  chapIntro: {
+    fontFamily: fonts.body,
+    fontSize: 16,
+    color: palette.inkSoft,
+    lineHeight: 23,
+    marginTop: 6,
+  },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, maxWidth: 240, backgroundColor: palette.note, borderLeftWidth: 3, borderLeftColor: palette.noteEdge },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    maxWidth: 240,
+    backgroundColor: palette.note,
+    borderLeftWidth: 3,
+    borderLeftColor: palette.noteEdge,
+  },
   chipText: { fontFamily: fonts.body, fontSize: 13, color: palette.ink },
 
   // The winding path
   trail: { paddingVertical: 18 },
   stopRow: { alignItems: 'center', marginVertical: 10 },
   kitSpot: { position: 'absolute', bottom: -6, width: 130 },
-  currentRing: { position: 'absolute', borderWidth: 2.5, borderColor: palette.primary, borderStyle: 'dashed' },
+  currentRing: {
+    position: 'absolute',
+    borderWidth: 2.5,
+    borderColor: palette.primary,
+    borderStyle: 'dashed',
+  },
   stop: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   stopNow: { backgroundColor: palette.primary, borderWidth: 2.5, borderColor: palette.ink },
   stopDone: { backgroundColor: palette.bg, borderWidth: 2.5, borderColor: palette.primary },
-  stopLocked: { backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.rule, borderStyle: 'dashed' },
-  stopLabel: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 8, maxWidth: 160, textAlign: 'center' },
-  stopLabelNow: { fontFamily: fonts.displayMedium, fontSize: 17, lineHeight: 22, color: palette.ink, maxWidth: 260 },
+  stopLocked: {
+    backgroundColor: palette.bg,
+    borderWidth: 2,
+    borderColor: palette.rule,
+    borderStyle: 'dashed',
+  },
+  stopLabel: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: palette.inkSoft,
+    marginTop: 8,
+    maxWidth: 160,
+    textAlign: 'center',
+  },
+  stopLabelNow: {
+    fontFamily: fonts.displayMedium,
+    fontSize: 17,
+    lineHeight: 22,
+    color: palette.ink,
+    maxWidth: 260,
+  },
   stopLabelLocked: { color: palette.lockedText },
 
-  startPill: { marginTop: 14, backgroundColor: palette.primary, borderRadius: 12, minHeight: 46,
-    paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: palette.ink },
+  startPill: {
+    marginTop: 14,
+    backgroundColor: palette.primary,
+    borderRadius: 12,
+    minHeight: 46,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: palette.ink,
+  },
   startPillText: { color: palette.white, fontFamily: fonts.display, fontSize: 16 },
 
   checkpointRow: { alignItems: 'center', marginVertical: 6, paddingHorizontal: 24 },
-  checkpointPill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14, maxWidth: 280 },
+  checkpointPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    maxWidth: 280,
+  },
   checkpointText: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
 
   // Exam: a marked row on the page
   examWrap: { marginTop: 24, marginBottom: 4, paddingHorizontal: 20 },
-  examTile: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 12, padding: 16,
-    borderWidth: 2, borderColor: palette.redPen, backgroundColor: palette.bg },
+  examTile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 2,
+    borderColor: palette.redPen,
+    backgroundColor: palette.bg,
+  },
   examTileLocked: { borderColor: palette.rule, borderStyle: 'dashed' },
-  examIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  examIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: palette.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   examName: { fontFamily: fonts.display, fontSize: 19, color: palette.ink },
   examMeta: { fontSize: 14, fontWeight: '500', color: palette.inkSoft, marginTop: 2 },
 
-  refreshBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 32,
-    marginHorizontal: 40, paddingVertical: 12 },
+  refreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 32,
+    marginHorizontal: 40,
+    paddingVertical: 12,
+  },
   refreshText: { color: palette.primary, fontSize: 15, fontWeight: '600' },
-  rebuildBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4,
-    marginHorizontal: 40, paddingVertical: 12 },
+  rebuildBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 4,
+    marginHorizontal: 40,
+    paddingVertical: 12,
+  },
   rebuildText: { color: palette.red, fontSize: 15, fontWeight: '500' },
 });

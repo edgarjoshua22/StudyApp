@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
-import { Text } from './AppText';
+import { Platform, StyleSheet, View } from 'react-native';
 import { palette, space } from '../../lib/theme';
+import { Text } from './AppText';
 
 const MONO = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 
@@ -37,11 +37,22 @@ function Inline({ text, baseStyle }) {
   return (
     <Text style={baseStyle}>
       {parseInline(text).map((seg, i) => {
-        if (seg.code) return <Text key={i} style={styles.code}>{seg.text}</Text>;
+        if (seg.code)
+          return (
+            <Text key={i} style={styles.code}>
+              {seg.text}
+            </Text>
+          );
         const s = [];
         if (seg.bold) s.push(styles.bold);
         if (seg.italic) s.push(styles.italic);
-        return s.length ? <Text key={i} style={s}>{seg.text}</Text> : <Text key={i}>{seg.text}</Text>;
+        return s.length ? (
+          <Text key={i} style={s}>
+            {seg.text}
+          </Text>
+        ) : (
+          <Text key={i}>{seg.text}</Text>
+        );
       })}
     </Text>
   );
@@ -49,11 +60,16 @@ function Inline({ text, baseStyle }) {
 
 // Turn raw text into an ordered list of block descriptors.
 function parseBlocks(text) {
-  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const lines = String(text || '')
+    .replace(/\r\n/g, '\n')
+    .split('\n');
   const blocks = [];
   for (const raw of lines) {
     const line = raw.replace(/\s+$/, '');
-    if (!line.trim()) { blocks.push({ type: 'space' }); continue; }
+    if (!line.trim()) {
+      blocks.push({ type: 'space' });
+      continue;
+    }
 
     let mm;
     if ((mm = line.match(/^\s*(#{1,6})\s+(.*)$/))) {
@@ -82,7 +98,10 @@ export default function RichText({ text, style }) {
         if (b.type === 'heading') {
           return (
             <View key={i} style={topGap}>
-              <Inline text={b.text} baseStyle={[style, styles.heading, b.level <= 2 && styles.headingLg]} />
+              <Inline
+                text={b.text}
+                baseStyle={[style, styles.heading, b.level <= 2 && styles.headingLg]}
+              />
             </View>
           );
         }
@@ -90,7 +109,9 @@ export default function RichText({ text, style }) {
           return (
             <View key={i} style={[styles.listRow, topGap]}>
               <Text style={[style, styles.marker]}>•</Text>
-              <View style={styles.listBody}><Inline text={b.text} baseStyle={style} /></View>
+              <View style={styles.listBody}>
+                <Inline text={b.text} baseStyle={style} />
+              </View>
             </View>
           );
         }
@@ -98,7 +119,9 @@ export default function RichText({ text, style }) {
           return (
             <View key={i} style={[styles.listRow, topGap]}>
               <Text style={[style, styles.marker, styles.numMarker]}>{b.num}.</Text>
-              <View style={styles.listBody}><Inline text={b.text} baseStyle={style} /></View>
+              <View style={styles.listBody}>
+                <Inline text={b.text} baseStyle={style} />
+              </View>
             </View>
           );
         }

@@ -6,8 +6,17 @@ import { Text as RNText, TextInput as RNTextInput, StyleSheet } from 'react-nati
 import { fonts, palette } from '../../lib/theme';
 
 const FACE = {
-  normal: fonts.body, 100: fonts.body, 200: fonts.body, 300: fonts.body, 400: fonts.body, 500: fonts.body,
-  600: fonts.ui, bold: fonts.displayMedium, 700: fonts.displayMedium, 800: fonts.display, 900: fonts.display,
+  normal: fonts.body,
+  100: fonts.body,
+  200: fonts.body,
+  300: fonts.body,
+  400: fonts.body,
+  500: fonts.body,
+  600: fonts.ui,
+  bold: fonts.displayMedium,
+  700: fonts.displayMedium,
+  800: fonts.display,
+  900: fonts.display,
 };
 const InText = createContext(false);
 
@@ -35,9 +44,20 @@ export const TextInput = forwardRef(function TextInput(props, ref) {
   const [focused, setFocused] = useState(false);
   const ring = focused ? { borderColor: palette.primary, borderWidth: 3 } : null;
   return (
-    <RNTextInput ref={ref} selectionColor={palette.primary} cursorColor={palette.primary} {...props}
-      onFocus={(e) => { setFocused(true); props.onFocus?.(e); }}
-      onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
-      style={[withFace(props.style, false), ring]} />
+    <RNTextInput
+      ref={ref}
+      selectionColor={palette.primary}
+      cursorColor={palette.primary}
+      {...props}
+      onFocus={(e) => {
+        setFocused(true);
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        props.onBlur?.(e);
+      }}
+      style={[withFace(props.style, false), ring]}
+    />
   );
 });

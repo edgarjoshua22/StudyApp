@@ -3,13 +3,24 @@
 // wrong one and cheers for streaks. Drawn in SVG so it stays crisp at any size.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
-import Svg, { Path, Ellipse, Circle, G } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 import { EASE, useReducedMotion } from './motion';
 
-const FUR = '#e8692c', FUR_DARK = '#c4521c', CREAM = '#fff4e6', INK = '#1f2430', BLUSH = '#ff8a8a';
+const FUR = '#e8692c',
+  FUR_DARK = '#c4521c',
+  CREAM = '#fff4e6',
+  INK = '#1f2430',
+  BLUSH = '#ff8a8a';
 
 // mood: 'idle' | 'happy' | 'sad' | 'cheer'. Change it to make the fox react.
-export default function Fox({ size = 56, mood = 'idle', interactive = true, sticker = true, onPress, style }) {
+export default function Fox({
+  size = 56,
+  mood = 'idle',
+  interactive = true,
+  sticker = true,
+  onPress,
+  style,
+}) {
   const reduced = useReducedMotion();
   const breathe = useRef(new Animated.Value(0)).current;
   const hop = useRef(new Animated.Value(0)).current;
@@ -20,12 +31,25 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, stic
   // Idle life: a slow breath and a blink every few seconds.
   useEffect(() => {
     if (reduced) return;
-    const b = Animated.loop(Animated.sequence([
-      Animated.timing(breathe, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(breathe, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-    ]));
+    const b = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breathe, {
+          toValue: 1,
+          duration: 1600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(breathe, {
+          toValue: 0,
+          duration: 1600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
     b.start();
-    let alive = true, t;
+    let alive = true,
+      t;
     const doBlink = () => {
       Animated.sequence([
         Animated.timing(blink, { toValue: 0.1, duration: 70, useNativeDriver: true }),
@@ -34,14 +58,28 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, stic
       if (alive) t = setTimeout(doBlink, 2800 + Math.random() * 2600);
     };
     t = setTimeout(doBlink, 1500);
-    return () => { alive = false; clearTimeout(t); b.stop(); };
+    return () => {
+      alive = false;
+      clearTimeout(t);
+      b.stop();
+    };
   }, [reduced]);
 
   const jump = (times = 1, height = 0.2) => {
     if (reduced) return;
     const one = [
-      Animated.timing(hop, { toValue: -size * height, duration: 170, easing: EASE, useNativeDriver: true }),
-      Animated.timing(hop, { toValue: 0, duration: 260, easing: Easing.bounce, useNativeDriver: true }),
+      Animated.timing(hop, {
+        toValue: -size * height,
+        duration: 170,
+        easing: EASE,
+        useNativeDriver: true,
+      }),
+      Animated.timing(hop, {
+        toValue: 0,
+        duration: 260,
+        easing: Easing.bounce,
+        useNativeDriver: true,
+      }),
     ];
     Animated.sequence(Array.from({ length: times }, () => one).flat()).start();
   };
@@ -49,7 +87,12 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, stic
     if (reduced) return;
     Animated.sequence([
       Animated.timing(tilt, { toValue: deg, duration: 140, easing: EASE, useNativeDriver: true }),
-      Animated.timing(tilt, { toValue: -deg * 0.6, duration: 140, easing: EASE, useNativeDriver: true }),
+      Animated.timing(tilt, {
+        toValue: -deg * 0.6,
+        duration: 140,
+        easing: EASE,
+        useNativeDriver: true,
+      }),
       Animated.timing(tilt, { toValue: 0, duration: 180, easing: EASE, useNativeDriver: true }),
     ]).start();
   };
@@ -57,15 +100,34 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, stic
   // React to mood changes from the screen.
   useEffect(() => {
     setFace(mood);
-    if (mood === 'happy') { jump(1); wiggle(6); }
-    if (mood === 'cheer') { jump(2, 0.28); wiggle(10); }
-    if (mood === 'sad') Animated.timing(tilt, { toValue: -9, duration: 300, easing: EASE, useNativeDriver: true }).start();
-    if (mood === 'idle') Animated.timing(tilt, { toValue: 0, duration: 300, easing: EASE, useNativeDriver: true }).start();
+    if (mood === 'happy') {
+      jump(1);
+      wiggle(6);
+    }
+    if (mood === 'cheer') {
+      jump(2, 0.28);
+      wiggle(10);
+    }
+    if (mood === 'sad')
+      Animated.timing(tilt, {
+        toValue: -9,
+        duration: 300,
+        easing: EASE,
+        useNativeDriver: true,
+      }).start();
+    if (mood === 'idle')
+      Animated.timing(tilt, {
+        toValue: 0,
+        duration: 300,
+        easing: EASE,
+        useNativeDriver: true,
+      }).start();
   }, [mood]);
 
   // Tap: a hop, a wiggle and a wink, then back to whatever it was feeling.
   const poke = () => {
-    jump(1, 0.16); wiggle(8);
+    jump(1, 0.16);
+    wiggle(8);
     setFace('wink');
     setTimeout(() => setFace(mood), 700);
     onPress?.();
@@ -75,12 +137,22 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, stic
   const rotate = tilt.interpolate({ inputRange: [-30, 30], outputRange: ['-30deg', '30deg'] });
 
   const body = (
-    <Animated.View style={[{ width: size, height: size }, style, {
-      transform: [{ translateY: hop }, { rotate }, { scale }],
-    }]}>
+    <Animated.View
+      style={[
+        { width: size, height: size },
+        style,
+        {
+          transform: [{ translateY: hop }, { rotate }, { scale }],
+        },
+      ]}
+    >
       <Svg width={size} height={size} viewBox="-6 -6 112 112">
         {/* sticker: a soft shadow, then a white die-cut edge around the head */}
-        {sticker && <G transform="translate(2 3)" opacity={0.16}>{SILHOUETTE('#1D2433', 9)}</G>}
+        {sticker && (
+          <G transform="translate(2 3)" opacity={0.16}>
+            {SILHOUETTE('#1D2433', 9)}
+          </G>
+        )}
         {sticker && SILHOUETTE('#ffffff', 9)}
         {/* ears */}
         <Path d="M17 46 L26 7 L46 31 Z" fill={FUR} />
@@ -93,25 +165,59 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, stic
         <Circle cx="27" cy="66" r="5" fill={BLUSH} opacity={face === 'sad' ? 0 : 0.45} />
         <Circle cx="73" cy="66" r="5" fill={BLUSH} opacity={face === 'sad' ? 0 : 0.45} />
         <Ellipse cx="50" cy="68" rx="5.5" ry="4" fill={INK} />
-        <Path d={MOUTH[face] || MOUTH.idle} stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none" />
-        {(face === 'happy' || face === 'cheer') && <>
-          <Path d="M31 53 Q37 46 43 53" stroke={INK} strokeWidth="3.4" strokeLinecap="round" fill="none" />
-          <Path d="M57 53 Q63 46 69 53" stroke={INK} strokeWidth="3.4" strokeLinecap="round" fill="none" />
-        </>}
-        {face === 'wink' && <Path d="M57 53 Q63 47 69 53" stroke={INK} strokeWidth="3.4" strokeLinecap="round" fill="none" />}
+        <Path
+          d={MOUTH[face] || MOUTH.idle}
+          stroke={INK}
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          fill="none"
+        />
+        {(face === 'happy' || face === 'cheer') && (
+          <>
+            <Path
+              d="M31 53 Q37 46 43 53"
+              stroke={INK}
+              strokeWidth="3.4"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <Path
+              d="M57 53 Q63 46 69 53"
+              stroke={INK}
+              strokeWidth="3.4"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </>
+        )}
+        {face === 'wink' && (
+          <Path
+            d="M57 53 Q63 47 69 53"
+            stroke={INK}
+            strokeWidth="3.4"
+            strokeLinecap="round"
+            fill="none"
+          />
+        )}
       </Svg>
       {/* open eyes are Views so they can blink */}
       {(face === 'idle' || face === 'sad' || face === 'wink') && (
         <Eye size={size} x={0.37} sad={face === 'sad'} blink={blink} />
       )}
-      {(face === 'idle' || face === 'sad') && <Eye size={size} x={0.63} sad={face === 'sad'} blink={blink} />}
+      {(face === 'idle' || face === 'sad') && (
+        <Eye size={size} x={0.63} sad={face === 'sad'} blink={blink} />
+      )}
     </Animated.View>
   );
 
   if (!interactive) return body;
   return (
-    <Pressable onPress={poke} accessibilityRole="button" accessibilityLabel="Kit the fox, your study buddy"
-      hitSlop={8}>
+    <Pressable
+      onPress={poke}
+      accessibilityRole="button"
+      accessibilityLabel="Kit the fox, your study buddy"
+      hitSlop={8}
+    >
       {body}
     </Pressable>
   );
@@ -120,15 +226,35 @@ export default function Fox({ size = 56, mood = 'idle', interactive = true, stic
 function Eye({ size, x, sad, blink }) {
   // Eye positions are in head units (0..1 of the 100-unit drawing); the drawing
   // sits inside a 112-unit box to leave room for the sticker edge.
-  const k = 100 / 112, at = (v) => (v * 100 + 6) / 112;
-  const w = size * 0.085 * k, h = size * (sad ? 0.075 : 0.11) * k;
+  const k = 100 / 112,
+    at = (v) => (v * 100 + 6) / 112;
+  const w = size * 0.085 * k,
+    h = size * (sad ? 0.075 : 0.11) * k;
   return (
-    <Animated.View pointerEvents="none" style={{
-      position: 'absolute', left: size * at(x) - w / 2, top: size * at(0.53) - h / 2,
-      width: w, height: h, borderRadius: w, backgroundColor: INK,
-      transform: [{ scaleY: blink }],
-    }}>
-      <View style={{ position: 'absolute', top: h * 0.18, left: w * 0.22, width: w * 0.34, height: w * 0.34, borderRadius: w, backgroundColor: '#fff' }} />
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: size * at(x) - w / 2,
+        top: size * at(0.53) - h / 2,
+        width: w,
+        height: h,
+        borderRadius: w,
+        backgroundColor: INK,
+        transform: [{ scaleY: blink }],
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          top: h * 0.18,
+          left: w * 0.22,
+          width: w * 0.34,
+          height: w * 0.34,
+          borderRadius: w,
+          backgroundColor: '#fff',
+        }}
+      />
     </Animated.View>
   );
 }

@@ -4,7 +4,13 @@
     "expo@claude-plugins-official": true
   },
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.*)", "Read(./backend/.env)", "Read(./backend/.env.*)", "Read(./**/secrets/**)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./backend/.env)",
+      "Read(./backend/.env.*)",
+      "Read(./**/secrets/**)"
+    ]
   },
   "hooks": {
     "PostToolUse": [

@@ -11,15 +11,30 @@ export default function KeyboardRoom({ style, children }) {
     const ios = Platform.OS === 'ios';
     const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
       // Not measureInWindow: on Android it leaves out the status bar, screenY doesn't.
-      box.current?.measure((x, y, w, h, pageX, pageY) => setRoom(Math.max(0, pageY + h - e.endCoordinates.screenY)));
+      box.current?.measure((x, y, w, h, pageX, pageY) =>
+        setRoom(Math.max(0, pageY + h - e.endCoordinates.screenY)),
+      );
     });
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setRoom(0));
-    return () => { show.remove(); hide.remove(); };
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setRoom(0),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
   }, []);
   const own = StyleSheet.flatten(style) || {};
   return (
-    <View ref={box} collapsable={false}
-      style={[style, room > 0 && { paddingBottom: room + (own.paddingBottom ?? own.paddingVertical ?? own.padding ?? 0) }]}>
+    <View
+      ref={box}
+      collapsable={false}
+      style={[
+        style,
+        room > 0 && {
+          paddingBottom: room + (own.paddingBottom ?? own.paddingVertical ?? own.padding ?? 0),
+        },
+      ]}
+    >
       {children}
     </View>
   );

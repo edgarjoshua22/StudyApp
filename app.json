@@ -27,12 +27,7 @@
       },
       "edgeToEdgeEnabled": true,
       "package": "com.edgarjoshua22.studyapp",
-      "permissions": [
-        "READ_CALENDAR",
-        "WRITE_CALENDAR",
-        "RECORD_AUDIO",
-        "CAMERA"
-      ],
+      "permissions": ["READ_CALENDAR", "WRITE_CALENDAR", "RECORD_AUDIO", "CAMERA"],
       "versionCode": 5
     },
     "web": {
@@ -50,9 +45,7 @@
         {
           "microphonePermission": "StudyApp uses the microphone when you answer a quiz or ask for a lesson by voice.",
           "speechRecognitionPermission": "StudyApp turns your spoken answers into text.",
-          "androidSpeechServicePackages": [
-            "com.google.android.googlequicksearchbox"
-          ]
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
         }
       ],
       [

@@ -41,6 +41,7 @@ def init(client):
 
 # --- Tier definitions (best -> cheapest). Override any via env. ---
 
+
 def _env_list(name, default):
     raw = (os.environ.get(name) or "").strip()
     if raw:
@@ -52,29 +53,38 @@ def _env_list(name, default):
 # tier they error out and the router falls straight through to the Flash models.
 TIERS = {
     # Hardest work: concept-brain extraction, scanned-PDF transcription, topic mining.
-    "heavy": _env_list("LLM_HEAVY", [
-        "gemini-3.1-pro",
-        "gemini-3-pro",
-        "gemini-3.5-flash",
-        "gemini-3-flash",
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-    ]),
+    "heavy": _env_list(
+        "LLM_HEAVY",
+        [
+            "gemini-3.1-pro",
+            "gemini-3-pro",
+            "gemini-3.5-flash",
+            "gemini-3-flash",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+        ],
+    ),
     # Everyday generation: quizzes, tutor answers.
-    "standard": _env_list("LLM_STANDARD", [
-        "gemini-3-flash",
-        "gemini-3.5-flash",
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-        "gemini-3.1-flash-lite",
-    ]),
+    "standard": _env_list(
+        "LLM_STANDARD",
+        [
+            "gemini-3-flash",
+            "gemini-3.5-flash",
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-3.1-flash-lite",
+        ],
+    ),
     # Cheap, high-volume bits: topic intros, short rewrites.
-    "light": _env_list("LLM_LIGHT", [
-        "gemini-2.5-flash-lite",
-        "gemini-3.1-flash-lite",
-        "gemini-3-flash",
-        "gemini-2.5-flash",
-    ]),
+    "light": _env_list(
+        "LLM_LIGHT",
+        [
+            "gemini-2.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3-flash",
+            "gemini-2.5-flash",
+        ],
+    ),
 }
 
 # Hard override: pin every tier to one model when set.
@@ -86,14 +96,18 @@ if _FORCE:
 # The old single-model knob is superseded by tiered routing. Warn if it lingers
 # so it isn't mistaken for being in effect.
 if (os.environ.get("GEMINI_GEN_MODEL") or "").strip() and not _FORCE:
-    print("[llm] Note: GEMINI_GEN_MODEL is set but no longer used — task-aware "
-          "routing is active. Use LLM_FORCE_MODEL to pin a single model.")
+    print(
+        "[llm] Note: GEMINI_GEN_MODEL is set but no longer used — task-aware "
+        "routing is active. Use LLM_FORCE_MODEL to pin a single model."
+    )
 
-_COOLDOWN = int(os.environ.get("LLM_COOLDOWN_SECONDS", "600"))          # quota/RPM rest
-_UNAVAILABLE_COOLDOWN = int(os.environ.get("LLM_UNAVAILABLE_COOLDOWN", "3600"))  # paid-only/404 rest
+_COOLDOWN = int(os.environ.get("LLM_COOLDOWN_SECONDS", "600"))  # quota/RPM rest
+_UNAVAILABLE_COOLDOWN = int(
+    os.environ.get("LLM_UNAVAILABLE_COOLDOWN", "3600")
+)  # paid-only/404 rest
 
-_cooldown_until = {}   # model id -> epoch seconds when it's usable again (fallback)
-_last_used = None      # most recent model that successfully answered
+_cooldown_until = {}  # model id -> epoch seconds when it's usable again (fallback)
+_last_used = None  # most recent model that successfully answered
 
 
 def _cool_key(model):
@@ -104,6 +118,7 @@ def _is_cooling(model):
     """True if `model` is resting. Shared via Redis when available so one
     worker's quota cap cools the model for all workers/replicas."""
     from cache import get_redis
+
     r = get_redis()
     if r is not None:
         try:
@@ -117,6 +132,7 @@ def _is_cooling(model):
 def _cool(model, seconds):
     """Rest `model` for `seconds`, in Redis (shared) when available."""
     from cache import get_redis
+
     r = get_redis()
     if r is not None:
         try:
@@ -130,6 +146,7 @@ def _cool(model, seconds):
 def _clear_cool(model):
     """Clear any cooldown on `model` (it just answered successfully)."""
     from cache import get_redis
+
     r = get_redis()
     if r is not None:
         try:
@@ -148,12 +165,25 @@ def _classify(exc):
         code = getattr(resp, "status_code", None)
     if code == 429 or "resource_exhausted" in msg or "quota" in msg or "rate limit" in msg:
         return "quota"
-    if code in (400, 403, 404) or "not found" in msg or "permission" in msg \
-            or "does not exist" in msg or "not supported" in msg or "unsupported" in msg \
-            or "billing" in msg or "only accessible to billed" in msg:
+    if (
+        code in (400, 403, 404)
+        or "not found" in msg
+        or "permission" in msg
+        or "does not exist" in msg
+        or "not supported" in msg
+        or "unsupported" in msg
+        or "billing" in msg
+        or "only accessible to billed" in msg
+    ):
         return "unavailable"
-    if code in (500, 502, 503, 504) or "unavailable" in msg or "overloaded" in msg \
-            or "internal error" in msg or "deadline" in msg or "timeout" in msg:
+    if (
+        code in (500, 502, 503, 504)
+        or "unavailable" in msg
+        or "overloaded" in msg
+        or "internal error" in msg
+        or "deadline" in msg
+        or "timeout" in msg
+    ):
         return "transient"
     return "other"
 
@@ -184,12 +214,14 @@ def generate(tier, contents, *, config=None, retries_per_model=1):
             while attempt <= retries_per_model:
                 try:
                     resp = _client.models.generate_content(
-                        model=model, contents=contents, config=config,
+                        model=model,
+                        contents=contents,
+                        config=config,
                     )
-                    _clear_cool(model)                 # it works — clear any cooldown
+                    _clear_cool(model)  # it works — clear any cooldown
                     _last_used = model
                     return resp, model
-                except Exception as e:                 # noqa: BLE001 — classify, don't crash
+                except Exception as e:  # noqa: BLE001 — classify, don't crash
                     last_err = e
                     kind = _classify(e)
                     if kind == "quota":
@@ -205,8 +237,7 @@ def generate(tier, contents, *, config=None, retries_per_model=1):
                     break  # "other", or retries spent -> move to next model
 
     raise AllModelsFailed(
-        f"Every model for the '{tier}' task is unavailable right now "
-        f"(last error: {last_err})."
+        f"Every model for the '{tier}' task is unavailable right now (last error: {last_err})."
     )
 
 
@@ -215,6 +246,7 @@ def status():
     now = time.time()
     cooling = {}
     from cache import get_redis
+
     r = get_redis()
     if r is not None:
         try:
@@ -225,11 +257,9 @@ def status():
         except Exception:  # noqa: BLE001 — fall through to local view
             cooling = {}
     if not cooling:
-        cooling = {
-            m: round(until - now, 1)
-            for m, until in _cooldown_until.items() if until > now
-        }
+        cooling = {m: round(until - now, 1) for m, until in _cooldown_until.items() if until > now}
     from cache import redis_status
+
     return {
         "tiers": TIERS,
         "force_model": _FORCE or None,
@@ -248,5 +278,5 @@ def list_available():
             name = getattr(m, "name", "") or ""
             out.append(name.split("/")[-1] if "/" in name else name)
         return sorted(set(out))
-    except Exception as e:   # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
         return {"error": str(e)}

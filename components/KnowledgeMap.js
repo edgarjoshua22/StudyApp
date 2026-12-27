@@ -1,13 +1,13 @@
-import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
-import { Text } from './ui/AppText';
-import { useFocusEffect } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '../lib/supabase';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../lib/api';
-import { palette, space, radius, type, shadow } from '../lib/theme';
-import { Card, ProgressBar, SectionHeader, GradientButton, Fox } from './ui';
+import { supabase } from '../lib/supabase';
+import { palette, radius, shadow, space, type } from '../lib/theme';
+import { Card, Fox, GradientButton, ProgressBar, SectionHeader } from './ui';
+import { Text } from './ui/AppText';
 
 // How many of the weakest concepts to funnel into a "practice your gaps" quiz.
 const WEAK_FOR_PRACTICE = 6;
@@ -18,38 +18,41 @@ const WEAK_FOR_PRACTICE = 6;
 // practice (quiz/flashcard/recall), so this works even if no brain was ever built.
 
 // Mastery bands. Kept in sync with the plan: gap < 0.4, learning 0.4–0.75, known > 0.75.
-const band = (m) =>
-  m >= 0.75 ? 'known' : m >= 0.4 ? 'learning' : 'gap';
+const band = (m) => (m >= 0.75 ? 'known' : m >= 0.4 ? 'learning' : 'gap');
 const BAND = {
-  known:    { dot: '🟢', color: palette.green,  grad: 'mint',   label: 'known' },
+  known: { dot: '🟢', color: palette.green, grad: 'mint', label: 'known' },
   learning: { dot: '🟠', color: palette.orange, grad: 'sunset', label: 'learning' },
-  gap:      { dot: '🔴', color: palette.red,    grad: 'coral',  label: 'gap' },
+  gap: { dot: '🔴', color: palette.red, grad: 'coral', label: 'gap' },
 };
 
 export default function KnowledgeMap({ route, navigation }) {
   const classroom = route.params?.classroom;
   const [loading, setLoading] = useState(true);
-  const [groups, setGroups] = useState([]);       // [{ id, name, order, concepts:[], avg }]
+  const [groups, setGroups] = useState([]); // [{ id, name, order, concepts:[], avg }]
   const [summary, setSummary] = useState({ known: 0, learning: 0, gap: 0 });
   const [weakLabels, setWeakLabels] = useState([]); // weakest concept labels, for practice
   const [practicing, setPracticing] = useState(false);
 
   const load = useCallback(async () => {
-    if (!classroom?.id) { setLoading(false); return; }
+    if (!classroom?.id) {
+      setLoading(false);
+      return;
+    }
     // Both queries are RLS-scoped to the signed-in user's own rows.
     const [{ data: cm }, { data: topics }] = await Promise.all([
-      supabase.from('concept_mastery')
+      supabase
+        .from('concept_mastery')
         .select('concept_key,label,topic_id,mastery,attempts')
         .eq('classroom_id', classroom.id)
         .order('mastery', { ascending: true }),
-      supabase.from('topics')
-        .select('id,name,order_index')
-        .eq('classroom_id', classroom.id),
+      supabase.from('topics').select('id,name,order_index').eq('classroom_id', classroom.id),
     ]);
 
     const rows = cm || [];
     const topicById = {};
-    (topics || []).forEach((t) => { topicById[t.id] = t; });
+    (topics || []).forEach((t) => {
+      topicById[t.id] = t;
+    });
 
     // Group by topic; concepts with no topic fall into a "General" bucket (shown last).
     const GENERAL = '__general__';
@@ -59,23 +62,32 @@ export default function KnowledgeMap({ route, navigation }) {
       (byTopic[key] ||= []).push(r);
     }
 
-    const grouped = Object.entries(byTopic).map(([key, concepts]) => {
-      const avg = concepts.reduce((s, c) => s + c.mastery, 0) / concepts.length;
-      const t = topicById[key];
-      return {
-        id: key,
-        name: t ? t.name : 'General',
-        order: t ? (t.order_index ?? 9998) : 9999,   // General always last
-        concepts,   // already weakest-first from the query order
-        avg,
-      };
-    }).sort((a, b) => a.order - b.order);
+    const grouped = Object.entries(byTopic)
+      .map(([key, concepts]) => {
+        const avg = concepts.reduce((s, c) => s + c.mastery, 0) / concepts.length;
+        const t = topicById[key];
+        return {
+          id: key,
+          name: t ? t.name : 'General',
+          order: t ? (t.order_index ?? 9998) : 9999, // General always last
+          concepts, // already weakest-first from the query order
+          avg,
+        };
+      })
+      .sort((a, b) => a.order - b.order);
 
     const s = { known: 0, learning: 0, gap: 0 };
-    rows.forEach((r) => { s[band(r.mastery)] += 1; });
+    rows.forEach((r) => {
+      s[band(r.mastery)] += 1;
+    });
 
     // rows are weakest-first (query order) — the first few labels are the gaps.
-    setWeakLabels(rows.slice(0, WEAK_FOR_PRACTICE).map((r) => r.label).filter(Boolean));
+    setWeakLabels(
+      rows
+        .slice(0, WEAK_FOR_PRACTICE)
+        .map((r) => r.label)
+        .filter(Boolean),
+    );
     setGroups(grouped);
     setSummary(s);
     setLoading(false);
@@ -104,36 +116,52 @@ export default function KnowledgeMap({ route, navigation }) {
     }
   }
 
-  useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      load();
+    }, [load]),
+  );
 
   const total = summary.known + summary.learning + summary.gap;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Ionicons name="chevron-back" size={26} color={palette.ink} onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle} numberOfLines={2}>Knowledge map</Text>
+        <Ionicons
+          name="chevron-back"
+          size={26}
+          color={palette.ink}
+          onPress={() => navigation.goBack()}
+        />
+        <Text style={styles.headerTitle} numberOfLines={2}>
+          Knowledge map
+        </Text>
         <View style={{ width: 26 }} />
       </View>
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator color={palette.primary} /></View>
+        <View style={styles.center}>
+          <ActivityIndicator color={palette.primary} />
+        </View>
       ) : total === 0 ? (
         <View style={styles.center}>
           <Fox size={96} sticker />
           <Text style={styles.emptyTitle}>Nothing mapped yet</Text>
           <Text style={styles.emptySub}>
-            Take a lesson quiz or review flashcards for {classroom?.name || 'this subject'} and
-            your strengths and gaps will show up here.
+            Take a lesson quiz or review flashcards for {classroom?.name || 'this subject'} and your
+            strengths and gaps will show up here.
           </Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: 60 }}>
-          <Text style={styles.subject} numberOfLines={3}>{classroom?.name}</Text>
+          <Text style={styles.subject} numberOfLines={3}>
+            {classroom?.name}
+          </Text>
           <View style={styles.summaryRow}>
-            <Stat n={summary.known}    label="known"    color={palette.green} />
+            <Stat n={summary.known} label="known" color={palette.green} />
             <Stat n={summary.learning} label="learning" color={palette.orange} />
-            <Stat n={summary.gap}      label="gaps"     color={palette.red} />
+            <Stat n={summary.gap} label="gaps" color={palette.red} />
           </View>
 
           {weakLabels.length > 0 && classroom?.origin !== 'ai_course' ? (
@@ -160,8 +188,12 @@ export default function KnowledgeMap({ route, navigation }) {
                     key={c.concept_key}
                     style={[styles.conceptRow, i > 0 && styles.conceptDivider]}
                   >
-                    <View style={[styles.conceptDot, { backgroundColor: BAND[band(c.mastery)].color }]} />
-                    <Text style={styles.conceptLabel} numberOfLines={3}>{c.label}</Text>
+                    <View
+                      style={[styles.conceptDot, { backgroundColor: BAND[band(c.mastery)].color }]}
+                    />
+                    <Text style={styles.conceptLabel} numberOfLines={3}>
+                      {c.label}
+                    </Text>
                     <Text style={[styles.conceptPct, { color: BAND[band(c.mastery)].color }]}>
                       {Math.round(c.mastery * 100)}%
                     </Text>
@@ -189,8 +221,11 @@ function Stat({ n, label, color }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: space.lg, paddingVertical: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
   },
   headerTitle: { ...type.h3, flex: 1, textAlign: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
@@ -200,14 +235,23 @@ const styles = StyleSheet.create({
   subject: { ...type.h1, marginBottom: space.lg },
   summaryRow: { flexDirection: 'row', gap: space.md },
   stat: {
-    flex: 1, backgroundColor: palette.bg, borderRadius: radius.lg,
-    paddingVertical: space.lg, alignItems: 'center', ...shadow.card,
+    flex: 1,
+    backgroundColor: palette.bg,
+    borderRadius: radius.lg,
+    paddingVertical: space.lg,
+    alignItems: 'center',
+    ...shadow.card,
   },
   statDot: { width: 12, height: 12, borderRadius: 6 },
   statN: { ...type.h1, marginTop: space.xs },
   statLabel: { ...type.caption },
   pct: { ...type.label, color: palette.inkSoft },
-  conceptRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, paddingHorizontal: space.sm },
+  conceptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: space.md,
+    paddingHorizontal: space.sm,
+  },
   conceptDivider: { borderTopWidth: 1.5, borderTopColor: palette.rule, borderStyle: 'dashed' },
   conceptDot: { width: 10, height: 10, borderRadius: 5, marginRight: space.sm },
   conceptLabel: { ...type.body, flex: 1 },

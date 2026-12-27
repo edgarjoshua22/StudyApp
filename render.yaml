@@ -17,6 +17,6 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: PORT
-        value: "8000"          # the Dockerfile binds 8000
+        value: "8000" # the Dockerfile binds 8000
       - key: WEB_CONCURRENCY
-        value: "1"             # free plan has 512 MB; one worker keeps PDF jobs in memory
+        value: "1" # free plan has 512 MB; one worker keeps PDF jobs in memory

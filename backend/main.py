@@ -30,6 +30,7 @@ _SENTRY_DSN = (os.environ.get("SENTRY_DSN") or "").strip()
 if _SENTRY_DSN:
     try:
         import sentry_sdk
+
         sentry_sdk.init(
             dsn=_SENTRY_DSN,
             traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
@@ -52,14 +53,25 @@ async def _request_logger(request, call_next):
     try:
         response = await call_next(request)
     except Exception:
-        _log.exception("rid=%s %s %s -> UNHANDLED (%.0fms)",
-                       rid, request.method, request.url.path, (time.time() - start) * 1000)
+        _log.exception(
+            "rid=%s %s %s -> UNHANDLED (%.0fms)",
+            rid,
+            request.method,
+            request.url.path,
+            (time.time() - start) * 1000,
+        )
         raise
-    _log.info("rid=%s %s %s -> %s (%.0fms)",
-              rid, request.method, request.url.path, response.status_code,
-              (time.time() - start) * 1000)
+    _log.info(
+        "rid=%s %s %s -> %s (%.0fms)",
+        rid,
+        request.method,
+        request.url.path,
+        response.status_code,
+        (time.time() - start) * 1000,
+    )
     response.headers["X-Request-ID"] = rid
     return response
+
 
 _cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
@@ -85,6 +97,7 @@ EMBED_MODEL = "gemini-embedding-001"
 
 
 # --- Helper functions ---
+
 
 def extract_text_from_pdf(pdf_bytes: bytes) -> str:
     """Pull all the text out of a PDF."""
@@ -157,8 +170,8 @@ def get_pdf_text(pdf_bytes: bytes, min_chars_per_page: int = 50) -> str:
         return "", (
             f"This PDF arrived incomplete ({size_kb} KB), so it can't be read. "
             "If it's in Google Drive or an email, download it to your phone first, then upload it again."
-            if cut else
-            "This PDF is damaged, so it can't be read. Try saving it again as a new PDF, then upload it."
+            if cut
+            else "This PDF is damaged, so it can't be read. Try saving it again as a new PDF, then upload it."
         )
     if len(text.strip()) >= min_chars_per_page * n_pages:
         return text, None  # plenty of real text -> use the free extraction
@@ -212,6 +225,7 @@ def _parse_vec(e):
             return None
     return e
 
+
 def _parse_dt(iso_dt):
     """Parse a Supabase timestamptz string into an aware datetime, or None."""
     if not iso_dt:
@@ -255,9 +269,9 @@ def _filename_ordinal(name: str) -> int:
     """Pull the first integer out of a filename for fallback ordering.
     'Lecture 3.pdf' -> 3, 'Week_02' -> 2, 'intro.pdf' -> large number (goes last)."""
     if not name:
-        return 10 ** 9
+        return 10**9
     m = re.search(r"\d+", name)
-    return int(m.group()) if m else 10 ** 9
+    return int(m.group()) if m else 10**9
 
 
 def _classroom_context(classroom_id: str) -> str:
@@ -265,8 +279,15 @@ def _classroom_context(classroom_id: str) -> str:
     steer topic / concept-brain generation toward what matters (and where the
     knowledge gaps are). Empty when the classroom set neither."""
     try:
-        row = supabase.table("classrooms").select("name,description,goal").eq(
-            "id", classroom_id).maybe_single().execute().data or {}
+        row = (
+            supabase.table("classrooms")
+            .select("name,description,goal")
+            .eq("id", classroom_id)
+            .maybe_single()
+            .execute()
+            .data
+            or {}
+        )
     except Exception:
         return ""
     bits = []
@@ -278,8 +299,10 @@ def _classroom_context(classroom_id: str) -> str:
         bits.append(f"Learner's goal: {row['goal'].strip()}")
     if not bits:
         return ""
-    return ("CONTEXT FOR THIS COURSE (use it to judge what matters and where the "
-            "knowledge gaps are):\n" + "\n".join(bits) + "\n\n")
+    return (
+        "CONTEXT FOR THIS COURSE (use it to judge what matters and where the "
+        "knowledge gaps are):\n" + "\n".join(bits) + "\n\n"
+    )
 
 
 def _topics_from_plan(plan_text: str, context: str = ""):
@@ -330,17 +353,25 @@ def _topics_from_brain(classroom_id: str, top_n: int = 12):
     sensible teaching order. Returns (topics, error) like the other helpers.
     """
     nodes = (
-        supabase.table("brain_nodes").select("id,label,summary")
-        .eq("classroom_id", classroom_id).execute().data
+        supabase.table("brain_nodes")
+        .select("id,label,summary")
+        .eq("classroom_id", classroom_id)
+        .execute()
+        .data
     ) or []
     if not nodes:
         return None, "No concept brain found for this classroom yet. Build the brain first."
 
-    owner_rows = supabase.table("classrooms").select("user_id").eq("id", classroom_id).execute().data
+    owner_rows = (
+        supabase.table("classrooms").select("user_id").eq("id", classroom_id).execute().data
+    )
     owner_id = owner_rows[0]["user_id"] if owner_rows else None
     edges = (
-        supabase.table("brain_edges").select("source_node_id,target_node_id")
-        .eq("user_id", owner_id).execute().data
+        supabase.table("brain_edges")
+        .select("source_node_id,target_node_id")
+        .eq("user_id", owner_id)
+        .execute()
+        .data
     ) or []
 
     node_ids = {n["id"] for n in nodes}
@@ -351,9 +382,7 @@ def _topics_from_brain(classroom_id: str, top_n: int = 12):
                 deg[nid] = deg.get(nid, 0) + 1
 
     ranked = sorted(nodes, key=lambda n: deg.get(n["id"], 0), reverse=True)[:top_n]
-    concept_lines = "\n".join(
-        f"- {n['label']}: {(n.get('summary') or '').strip()}" for n in ranked
-    )
+    concept_lines = "\n".join(f"- {n['label']}: {(n.get('summary') or '').strip()}" for n in ranked)
     ctx = _classroom_context(classroom_id)
     prompt = f"""{ctx}These are the most connected concepts pulled from a student's course notes, with short summaries:
 
@@ -371,7 +400,8 @@ Return ONLY valid JSON in this exact shape, nothing else:
 """
     try:
         resp, _model = llm.generate(
-            "standard", contents=prompt,
+            "standard",
+            contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
     except Exception as e:
@@ -399,7 +429,9 @@ def recompute_connections(owner_id, same_thresh=0.74, prereq_thresh=0.77, cross_
     nodes = (
         supabase.table("brain_nodes")
         .select("id,classroom_id,document_id,embedding")
-        .eq("user_id", owner_id).execute().data
+        .eq("user_id", owner_id)
+        .execute()
+        .data
     )
     for n in nodes:
         n["_v"] = _parse_vec(n.get("embedding"))
@@ -408,7 +440,10 @@ def recompute_connections(owner_id, same_thresh=0.74, prereq_thresh=0.77, cross_
     # Prerequisite-linked classrooms connect more eagerly in the whole brain
     prereqs = (
         supabase.table("classroom_prerequisites")
-        .select("classroom_id,prereq_classroom_id").eq("user_id", owner_id).execute().data
+        .select("classroom_id,prereq_classroom_id")
+        .eq("user_id", owner_id)
+        .execute()
+        .data
     )
     prereq_pairs = {frozenset((p["classroom_id"], p["prereq_classroom_id"])) for p in prereqs}
 
@@ -416,8 +451,11 @@ def recompute_connections(owner_id, same_thresh=0.74, prereq_thresh=0.77, cross_
     supabase.table("brain_edges").delete().eq("user_id", owner_id).eq("kind", "shared").execute()
 
     kept = (
-        supabase.table("brain_edges").select("source_node_id,target_node_id")
-        .eq("user_id", owner_id).execute().data
+        supabase.table("brain_edges")
+        .select("source_node_id,target_node_id")
+        .eq("user_id", owner_id)
+        .execute()
+        .data
     )
     deg = {}
 
@@ -438,10 +476,15 @@ def recompute_connections(owner_id, same_thresh=0.74, prereq_thresh=0.77, cross_
         if (s, t) in seen:
             return
         seen.add((s, t))
-        new_edges.append({
-            "user_id": owner_id, "source_node_id": s, "target_node_id": t,
-            "relationship": "related concept", "kind": "shared",
-        })
+        new_edges.append(
+            {
+                "user_id": owner_id,
+                "source_node_id": s,
+                "target_node_id": t,
+                "relationship": "related concept",
+                "kind": "shared",
+            }
+        )
         bump(s, t)
 
     # Best cross-document match for each concept (within a similarity threshold)
@@ -484,10 +527,12 @@ def recompute_connections(owner_id, same_thresh=0.74, prereq_thresh=0.77, cross_
 
 # --- Quiz generation core (shared by /generate-quiz and /lesson-quiz) ---
 
+
 def _owner_of_classroom(classroom_id: str):
     """Return the user_id that owns a classroom, or None if it doesn't exist."""
     rows = supabase.table("classrooms").select("user_id").eq("id", classroom_id).execute().data
     return rows[0]["user_id"] if rows else None
+
 
 # Lesson quizzes keep a bank of questions; each attempt shows a shuffled few
 # (drawn in the app), so students can't pass by memorizing five answers.
@@ -506,7 +551,9 @@ def _avoid_line(avoid):
     return f"\nThese questions already exist. Write NEW ones that test other facts or angles; do not repeat or rephrase them:\n{listed}\n"
 
 
-def _questions_from_text(source_text: str, num_questions: int, focus: str = None, level: str = "", avoid: list = None):
+def _questions_from_text(
+    source_text: str, num_questions: int, focus: str = None, level: str = "", avoid: list = None
+):
     """Ask Gemini for multiple-choice questions from text.
 
     Returns (clean_questions, error_message). On success error_message is None;
@@ -577,13 +624,15 @@ Course material:
             continue
         if not isinstance(idx, int) or idx < 0 or idx > 3:
             idx = 0
-        clean.append({
-            "question": q["question"],
-            "choices": choices,
-            "correct_index": idx,
-            "explanation": q.get("explanation", ""),
-            "concept": (q.get("concept") or "").strip(),
-        })
+        clean.append(
+            {
+                "question": q["question"],
+                "choices": choices,
+                "correct_index": idx,
+                "explanation": q.get("explanation", ""),
+                "concept": (q.get("concept") or "").strip(),
+            }
+        )
 
     if not clean:
         return None, "The model did not return usable questions. Try again."
@@ -680,14 +729,18 @@ self-contained, return an empty list. Order them foundations-first.
 Return ONLY valid JSON: {{ "gaps": ["string"] }}"""
     try:
         resp, _m = llm.generate(
-            "standard", contents=prompt,
+            "standard",
+            contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
     except Exception as e:
         return [], f"foundation-gap check failed: {e}"
     try:
-        gaps = [g.strip() for g in json.loads(resp.text or "{}").get("gaps", [])
-                if isinstance(g, str) and g.strip()]
+        gaps = [
+            g.strip()
+            for g in json.loads(resp.text or "{}").get("gaps", [])
+            if isinstance(g, str) and g.strip()
+        ]
     except Exception:
         return [], "could not parse foundation gaps"
     existing = {t.strip().lower() for t in topic_names}
@@ -695,7 +748,13 @@ Return ONLY valid JSON: {{ "gaps": ["string"] }}"""
     return gaps, None
 
 
-def _questions_from_topic(topic_name: str, num_questions: int, level: str = "", tag_concept: bool = True, avoid: list = None):
+def _questions_from_topic(
+    topic_name: str,
+    num_questions: int,
+    level: str = "",
+    tag_concept: bool = True,
+    avoid: list = None,
+):
     """Generate quiz questions for a topic from the model's OWN knowledge (no source
     material). Powers 'bridge' lessons that fill gaps the student's uploads don't
     cover. Returns (clean_questions, error). `level` adapts difficulty/wording.
@@ -723,7 +782,8 @@ Return ONLY valid JSON in exactly this shape, nothing else:
 }}"""
     try:
         response, _m = llm.generate(
-            "standard", contents=prompt,
+            "standard",
+            contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
     except Exception as e:
@@ -744,11 +804,17 @@ Return ONLY valid JSON in exactly this shape, nothing else:
             continue
         if not isinstance(idx, int) or idx < 0 or idx > 3:
             idx = 0
-        clean.append({
-            "question": q["question"], "choices": choices,
-            "correct_index": idx, "explanation": q.get("explanation", ""),
-            "concept": topic_name.strip() if tag_concept else "",   # bridge lessons train the topic itself
-        })
+        clean.append(
+            {
+                "question": q["question"],
+                "choices": choices,
+                "correct_index": idx,
+                "explanation": q.get("explanation", ""),
+                "concept": topic_name.strip()
+                if tag_concept
+                else "",  # bridge lessons train the topic itself
+            }
+        )
     if not clean:
         return None, "The model did not return usable questions. Try again."
     return clean, None
@@ -785,7 +851,8 @@ Return ONLY valid JSON in exactly this shape, nothing else:
 {{ "lessons": [ {{ "name": "string", "intro": "string" }} ] }}"""
     try:
         response, _m = llm.generate(
-            "standard", contents=prompt,
+            "standard",
+            contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
     except Exception as e:
@@ -853,7 +920,8 @@ Return ONLY valid JSON in exactly this shape, nothing else:
 {{ "explanation": "the lesson text (~200 words, plain and friendly)", "key_points": ["string", "string", "string"] }}"""
     try:
         response, _m = llm.generate(
-            "standard", contents=prompt,
+            "standard",
+            contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
     except Exception as e:
@@ -881,7 +949,8 @@ Course material:
 {source_text}"""
     try:
         response, _m = llm.generate(
-            "standard", contents=prompt,
+            "standard",
+            contents=prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
         out = _parse_lesson_obj(json.loads((response.text or "").strip()), [])
@@ -925,13 +994,20 @@ def _save_quiz(classroom_id, document_id, owner_id, title, clean, origin="manual
     learning-path node's quiz. Keeping them separate means replacing one never
     touches the other. Raises RuntimeError if the quiz can't be saved.
     """
-    inserted = supabase.table("quizzes").insert({
-        "classroom_id": classroom_id,
-        "document_id": document_id,
-        "user_id": owner_id,
-        "title": title,
-        "origin": origin,
-    }).execute().data
+    inserted = (
+        supabase.table("quizzes")
+        .insert(
+            {
+                "classroom_id": classroom_id,
+                "document_id": document_id,
+                "user_id": owner_id,
+                "title": title,
+                "origin": origin,
+            }
+        )
+        .execute()
+        .data
+    )
     if not inserted:
         raise RuntimeError("Could not save the quiz (no row returned). Check the quizzes table.")
     quiz = inserted[0]
@@ -994,8 +1070,12 @@ def _learner_level(user_id: str) -> str:
     """
     try:
         rows = (
-            supabase.table("profiles").select("user_type,birthdate")
-            .eq("id", user_id).limit(1).execute().data
+            supabase.table("profiles")
+            .select("user_type,birthdate")
+            .eq("id", user_id)
+            .limit(1)
+            .execute()
+            .data
         ) or []
     except Exception:
         return ""
@@ -1016,19 +1096,28 @@ def _learner_level(user_id: str) -> str:
 
     # Age drives tone most; user_type refines framing when age is unknown/adult.
     if age is not None and age < 13:
-        return (f"The learner is a young child (about {age}). Use very simple words, short "
-                "sentences, and concrete everyday examples; avoid jargon.")
+        return (
+            f"The learner is a young child (about {age}). Use very simple words, short "
+            "sentences, and concrete everyday examples; avoid jargon."
+        )
     if age is not None and age < 18:
-        return (f"The learner is a teenager (about {age}). Keep it clear and relatable; you may "
-                "use technical terms but briefly explain them.")
+        return (
+            f"The learner is a teenager (about {age}). Keep it clear and relatable; you may "
+            "use technical terms but briefly explain them."
+        )
     if utype == "student":
-        return ("The learner is a college/university student. You may use proper terminology and "
-                "appropriate depth.")
-    return ("The learner is a self-directed adult learner. Keep it clear and accessible, explaining "
-            "any technical terms in plain language.")
+        return (
+            "The learner is a college/university student. You may use proper terminology and "
+            "appropriate depth."
+        )
+    return (
+        "The learner is a self-directed adult learner. Keep it clear and accessible, explaining "
+        "any technical terms in plain language."
+    )
 
 
 # --- Endpoints ---
+
 
 @app.get("/")
 def root():
@@ -1063,8 +1152,18 @@ def _require_classroom_owner(user_id: str, classroom_id: str):
     # through, the default is a raw Depends object — fail loudly as a server bug
     # instead of a misleading "belongs to a different account" 403.
     if not isinstance(user_id, str):
-        raise HTTPException(status_code=500, detail="internal: auth dependency not resolved (endpoint called as plain function)")
-    row = supabase.table("classrooms").select("user_id").eq("id", classroom_id).maybe_single().execute().data
+        raise HTTPException(
+            status_code=500,
+            detail="internal: auth dependency not resolved (endpoint called as plain function)",
+        )
+    row = (
+        supabase.table("classrooms")
+        .select("user_id")
+        .eq("id", classroom_id)
+        .maybe_single()
+        .execute()
+        .data
+    )
     if not row:
         raise HTTPException(status_code=404, detail="Classroom not found")
     if row["user_id"] != user_id:
@@ -1072,7 +1171,14 @@ def _require_classroom_owner(user_id: str, classroom_id: str):
 
 
 def _require_document_owner(user_id: str, document_id: str):
-    row = supabase.table("documents").select("user_id").eq("id", document_id).maybe_single().execute().data
+    row = (
+        supabase.table("documents")
+        .select("user_id")
+        .eq("id", document_id)
+        .maybe_single()
+        .execute()
+        .data
+    )
     if not row:
         raise HTTPException(status_code=404, detail="Document not found")
     if row["user_id"] != user_id:
@@ -1080,13 +1186,26 @@ def _require_document_owner(user_id: str, document_id: str):
 
 
 def _require_lesson_owner(user_id: str, lesson_id: str):
-    row = supabase.table("lessons").select("classroom_id").eq("id", lesson_id).maybe_single().execute().data
+    row = (
+        supabase.table("lessons")
+        .select("classroom_id")
+        .eq("id", lesson_id)
+        .maybe_single()
+        .execute()
+        .data
+    )
     if not row:
         raise HTTPException(status_code=404, detail="Lesson not found")
     _require_classroom_owner(user_id, row["classroom_id"])
 
 
-IMAGE_TYPES = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heic": "image/heic"}
+IMAGE_TYPES = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "heic": "image/heic",
+}
 
 NOTE_KINDS = {
     "notebook": "a page of handwritten notes in a notebook",
@@ -1108,7 +1227,9 @@ def transcribe_note_photo(img_bytes: bytes, mime: str, kind: str = None):
         "- If part of it can't be read, write [unclear] there. Return only the transcription."
     )
     try:
-        resp, _model = llm.generate("heavy", contents=[types.Part.from_bytes(data=img_bytes, mime_type=mime), prompt])
+        resp, _model = llm.generate(
+            "heavy", contents=[types.Part.from_bytes(data=img_bytes, mime_type=mime), prompt]
+        )
         return (resp.text or "").strip()
     except Exception:
         return ""
@@ -1136,45 +1257,64 @@ def _process_pdf_job(document_id: str):
         ext = storage_path.rsplit(".", 1)[-1].lower()
         if ext in IMAGE_TYPES:
             text = transcribe_note_photo(file_bytes, IMAGE_TYPES[ext], doc.get("note_kind"))
-            text_err = None if text else "Couldn't read the writing in this photo. Try again with more light."
+            text_err = (
+                None
+                if text
+                else "Couldn't read the writing in this photo. Try again with more light."
+            )
             if text:
-                supabase.table("documents").update({"note_text": text}).eq("id", document_id).execute()
+                supabase.table("documents").update({"note_text": text}).eq(
+                    "id", document_id
+                ).execute()
         else:
             text, text_err = get_pdf_text(file_bytes)
         chunks = chunk_text(text)
 
         if not chunks:
-            supabase.table("documents").update({
-                "status": "error",
-                "status_detail": text_err or "No text found in PDF (even after image transcription).",
-            }).eq("id", document_id).execute()
+            supabase.table("documents").update(
+                {
+                    "status": "error",
+                    "status_detail": text_err
+                    or "No text found in PDF (even after image transcription).",
+                }
+            ).eq("id", document_id).execute()
             return
 
         # Embed every chunk and build rows to insert
         rows = []
         for i, chunk in enumerate(chunks):
             embedding = embed_text(chunk, "RETRIEVAL_DOCUMENT")
-            rows.append({
-                "document_id": document_id,
-                "classroom_id": classroom_id,
-                "content": chunk,
-                "embedding": embedding,
-                "chunk_index": i,
-            })
+            rows.append(
+                {
+                    "document_id": document_id,
+                    "classroom_id": classroom_id,
+                    "content": chunk,
+                    "embedding": embedding,
+                    "chunk_index": i,
+                }
+            )
 
         supabase.table("document_chunks").insert(rows).execute()
-        supabase.table("documents").update({
-            "status": "ready", "status_detail": None,
-        }).eq("id", document_id).execute()
+        supabase.table("documents").update(
+            {
+                "status": "ready",
+                "status_detail": None,
+            }
+        ).eq("id", document_id).execute()
 
     except Exception as e:
-        supabase.table("documents").update({
-            "status": "error", "status_detail": str(e)[:500],
-        }).eq("id", document_id).execute()
+        supabase.table("documents").update(
+            {
+                "status": "error",
+                "status_detail": str(e)[:500],
+            }
+        ).eq("id", document_id).execute()
 
 
 @app.post("/process-pdf")
-def process_pdf(document_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user)):
+def process_pdf(
+    document_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user)
+):
     """Kick off PDF processing and return immediately.
 
     Marks the document 'processing', queues the heavy embedding work as a
@@ -1183,20 +1323,24 @@ def process_pdf(document_id: str, background_tasks: BackgroundTasks, user_id: st
     'error'.
     """
     _require_document_owner(user_id, document_id)
-    rate_limit(user_id, "process-pdf", 10, 3600)   # 10/hour
+    rate_limit(user_id, "process-pdf", 10, 3600)  # 10/hour
     doc = supabase.table("documents").select("id").eq("id", document_id).execute().data
     if not doc:
         return {"error": "Document not found."}
-    supabase.table("documents").update({
-        "status": "processing", "status_detail": None,
-    }).eq("id", document_id).execute()
+    supabase.table("documents").update(
+        {
+            "status": "processing",
+            "status_detail": None,
+        }
+    ).eq("id", document_id).execute()
     background_tasks.add_task(_process_pdf_job, document_id)
     return {"status": "processing", "document_id": document_id}
 
+
 # Models we trust to support Google Search grounding (override via env).
 _GROUNDING_MODELS = [
-    m.strip() for m in
-    (os.environ.get("LLM_GROUNDING") or "gemini-2.5-flash,gemini-2.0-flash").split(",")
+    m.strip()
+    for m in (os.environ.get("LLM_GROUNDING") or "gemini-2.5-flash,gemini-2.0-flash").split(",")
     if m.strip()
 ]
 
@@ -1214,7 +1358,7 @@ def _grounding_sources(resp):
     out = []
     try:
         gm = resp.candidates[0].grounding_metadata
-        for c in (getattr(gm, "grounding_chunks", None) or []):
+        for c in getattr(gm, "grounding_chunks", None) or []:
             w = getattr(c, "web", None)
             uri = getattr(w, "uri", None) if w else None
             if uri:
@@ -1245,17 +1389,46 @@ def _answer_with_web(prompt):
 # Domains we trust for educational content, most authoritative first. A source's
 # rank is the position of the first pattern its host matches (unmatched = last).
 _REPUTABLE_SOURCE_PATTERNS = [
-    ".edu", ".ac.uk", ".edu.", "ac.jp", "ocw.mit.edu", "khanacademy.org",
-    "khan academy", ".gov", "britannica.com", "nature.com", "science.org",
-    "sciencedirect.com", "jstor.org", "ncbi.nlm.nih.gov", "who.int", "nasa.gov",
-    "oercommons.org", "openstax.org", "coursera.org", "edx.org", "ted.com",
-    "wikipedia.org", "wikibooks.org",
+    ".edu",
+    ".ac.uk",
+    ".edu.",
+    "ac.jp",
+    "ocw.mit.edu",
+    "khanacademy.org",
+    "khan academy",
+    ".gov",
+    "britannica.com",
+    "nature.com",
+    "science.org",
+    "sciencedirect.com",
+    "jstor.org",
+    "ncbi.nlm.nih.gov",
+    "who.int",
+    "nasa.gov",
+    "oercommons.org",
+    "openstax.org",
+    "coursera.org",
+    "edx.org",
+    "ted.com",
+    "wikipedia.org",
+    "wikibooks.org",
 ]
 # Hosts we actively distrust for *teaching* — SEO/forum/UGC noise — pushed to the back.
 _LOW_QUALITY_SOURCE_HOSTS = (
-    "reddit.com", "quora.com", "medium.com", "blogspot.", "wordpress.",
-    "pinterest.", "facebook.com", "tiktok.com", "youtube.com", "answers.com",
-    "coursehero.com", "chegg.com", "studocu.com", "brainly.",
+    "reddit.com",
+    "quora.com",
+    "medium.com",
+    "blogspot.",
+    "wordpress.",
+    "pinterest.",
+    "facebook.com",
+    "tiktok.com",
+    "youtube.com",
+    "answers.com",
+    "coursehero.com",
+    "chegg.com",
+    "studocu.com",
+    "brainly.",
 )
 
 
@@ -1267,11 +1440,11 @@ def _source_rank(url: str) -> int:
     except Exception:
         host = (url or "").lower()
     if any(bad in host for bad in _LOW_QUALITY_SOURCE_HOSTS):
-        return len(_REPUTABLE_SOURCE_PATTERNS) + 10   # behind everything reputable
+        return len(_REPUTABLE_SOURCE_PATTERNS) + 10  # behind everything reputable
     for i, pat in enumerate(_REPUTABLE_SOURCE_PATTERNS):
         if pat in host:
             return i
-    return len(_REPUTABLE_SOURCE_PATTERNS)             # unknown, but ahead of UGC
+    return len(_REPUTABLE_SOURCE_PATTERNS)  # unknown, but ahead of UGC
 
 
 def _rank_sources(sources, limit: int = 4):
@@ -1312,7 +1485,7 @@ def _extract_json(text: str):
     start, end = t.find("{"), t.rfind("}")
     if start != -1 and end > start:
         try:
-            return json.loads(t[start:end + 1])
+            return json.loads(t[start : end + 1])
         except Exception:
             return None
     return None
@@ -1333,18 +1506,42 @@ def _generate_grounded_json(prompt: str):
 
 
 @app.post("/ask")
-def ask(question: str, classroom_id: str, style: str = None, level: str = None, history: list = Body(default=[], embed=True), user_id: str = Depends(verify_user)):
+def ask(
+    question: str,
+    classroom_id: str,
+    style: str = None,
+    level: str = None,
+    history: list = Body(default=[], embed=True),
+    user_id: str = Depends(verify_user),
+):
     _require_classroom_owner(user_id, classroom_id)
-    rate_limit(user_id, "ask", 30, 60)          # 30/min — chat is interactive
+    rate_limit(user_id, "ask", 30, 60)  # 30/min — chat is interactive
     limit, _plan = _ask_limit(user_id)
-    used = supabase.rpc("bump_ask_usage", {"p_user": user_id, "p_classroom": classroom_id,
-                                           "p_day": _manila_today(), "p_limit": limit}).execute().data
+    used = (
+        supabase.rpc(
+            "bump_ask_usage",
+            {
+                "p_user": user_id,
+                "p_classroom": classroom_id,
+                "p_day": _manila_today(),
+                "p_limit": limit,
+            },
+        )
+        .execute()
+        .data
+    )
     if used == -1:
-        return {"answer": f"You've used your {limit} free questions for this subject today. "
-                          "They reset at midnight, and your other subjects still have theirs.",
-                "model": None, "sources": [], "web_sources": [], "limit_reached": True,
-                "used": limit, "limit": limit}
-    lvl = _learner_level(user_id)               # Phase 3: adapt tone/depth to the learner
+        return {
+            "answer": f"You've used your {limit} free questions for this subject today. "
+            "They reset at midnight, and your other subjects still have theirs.",
+            "model": None,
+            "sources": [],
+            "web_sources": [],
+            "limit_reached": True,
+            "used": limit,
+            "limit": limit,
+        }
+    lvl = _learner_level(user_id)  # Phase 3: adapt tone/depth to the learner
 
     # Explainer styles (simple / analogy / example) RESTYLE the previous answer,
     # which is already handout-grounded. This deliberately skips retrieval: a
@@ -1359,7 +1556,11 @@ def ask(question: str, classroom_id: str, style: str = None, level: str = None, 
     if style_instr:
         last_answer = ""
         for turn in reversed(history or []):
-            if isinstance(turn, dict) and turn.get("role") != "user" and (turn.get("text") or "").strip():
+            if (
+                isinstance(turn, dict)
+                and turn.get("role") != "user"
+                and (turn.get("text") or "").strip()
+            ):
                 last_answer = turn["text"].strip()
                 break
         if last_answer:
@@ -1371,25 +1572,50 @@ def ask(question: str, classroom_id: str, style: str = None, level: str = None, 
             )
             try:
                 response, used_model = llm.generate("standard", contents=rprompt)
-                return {"answer": response.text, "model": used_model, "sources": [], "web_sources": [],
-                        "used": used, "limit": limit}
+                return {
+                    "answer": response.text,
+                    "model": used_model,
+                    "sources": [],
+                    "web_sources": [],
+                    "used": used,
+                    "limit": limit,
+                }
             except Exception:
-                return {"answer": "Your study buddy is over today's limit. Please try again shortly.",
-                        "model": None, "sources": [], "web_sources": []}
+                return {
+                    "answer": "Your study buddy is over today's limit. Please try again shortly.",
+                    "model": None,
+                    "sources": [],
+                    "web_sources": [],
+                }
         # No prior answer to restyle: fall through and answer the question normally.
 
     # 1. Retrieve the most relevant handout chunks (the PRIMARY knowledge base).
     # A class with no handouts skips the embedding round trip entirely.
-    has_docs = bool(supabase.table("documents").select("id").eq("classroom_id", classroom_id).limit(1).execute().data)
+    has_docs = bool(
+        supabase.table("documents")
+        .select("id")
+        .eq("classroom_id", classroom_id)
+        .limit(1)
+        .execute()
+        .data
+    )
     matches = []
     if has_docs:
         query_embedding = embed_text(question, "RETRIEVAL_QUERY")
-        matches = supabase.rpc("match_chunks", {
-            "query_embedding": query_embedding,
-            "match_classroom_id": classroom_id,
-            "match_count": 6,
-            "match_threshold": 0,
-        }).execute().data or []
+        matches = (
+            supabase.rpc(
+                "match_chunks",
+                {
+                    "query_embedding": query_embedding,
+                    "match_classroom_id": classroom_id,
+                    "match_count": 6,
+                    "match_threshold": 0,
+                },
+            )
+            .execute()
+            .data
+            or []
+        )
 
     # Do the handouts actually cover this question? Judge by the best chunk's
     # cosine similarity. Above STRONG we answer from the materials only (no web);
@@ -1424,7 +1650,7 @@ def ask(question: str, classroom_id: str, style: str = None, level: str = None, 
     prompt = f"""You are StudyBuddy, a warm study tutor. Your goal is for the student to understand quickly — be friendly, clear, and CONCISE.
 
 How to answer:
-{('- Pitch it for this learner: ' + lvl + chr(10)) if lvl else ''}- Lead with the direct answer in the first sentence or two. Then add only what's needed to make it click — one short example or analogy at most.
+{("- Pitch it for this learner: " + lvl + chr(10)) if lvl else ""}- Lead with the direct answer in the first sentence or two. Then add only what's needed to make it click — one short example or analogy at most.
 - Be brief: aim for about 40-120 words. Answer only what was asked; do NOT over-explain, add tangents, or cover things they didn't ask about. Stop once the question is answered.
 - Don't restate the question or open with filler ("Great question!"). Get straight to it.
 - Format with Markdown for easy reading: put a blank line between paragraphs, use "- " bullets for lists or steps, **bold** for key terms, and *asterisks* around a word for light emphasis. Keep any single paragraph short.
@@ -1440,13 +1666,21 @@ COURSE MATERIALS:
     answer, used_model, web_sources = None, None, []
     over_limit = {
         "answer": "Your study buddy is over today's limit on every available model. "
-                  "Please try again in a little while.",
-        "model": None, "sources": [], "web_sources": [],
+        "Please try again in a little while.",
+        "model": None,
+        "sources": [],
+        "web_sources": [],
     }
 
     # Web search is slow (tens of seconds), so only use it when the question is
     # about something recent; otherwise the model's own knowledge fills the gap.
-    wants_web = bool(re.search(r"\b(latest|today|this (week|month|year)|current(ly)?|news|recent(ly)?|now|20[2-3][0-9])\b", question, re.I))
+    wants_web = bool(
+        re.search(
+            r"\b(latest|today|this (week|month|year)|current(ly)?|news|recent(ly)?|now|20[2-3][0-9])\b",
+            question,
+            re.I,
+        )
+    )
 
     if covered or not wants_web:
         # Handouts cover it (or it's general knowledge): one fast model call.
@@ -1473,7 +1707,8 @@ COURSE MATERIALS:
         "model": used_model,
         "sources": [m["content"][:200] for m in matches],
         "web_sources": web_sources,
-        "used": used, "limit": limit,
+        "used": used,
+        "limit": limit,
     }
 
 
@@ -1484,8 +1719,12 @@ def _delete_manual_quizzes(classroom_id):
     explicitly so it works regardless of foreign-key cascade settings.
     """
     olds = (
-        supabase.table("quizzes").select("id")
-        .eq("classroom_id", classroom_id).eq("origin", "manual").execute().data
+        supabase.table("quizzes")
+        .select("id")
+        .eq("classroom_id", classroom_id)
+        .eq("origin", "manual")
+        .execute()
+        .data
     ) or []
     for q in olds:
         qid = q["id"]
@@ -1500,8 +1739,14 @@ def _lessons_text(classroom_id: str, lesson_ids: str):
     if not ids:
         return ""
     rows = (
-        supabase.table("lessons").select("*").eq("classroom_id", classroom_id).in_("id", ids)
-        .order("unit_order").order("lesson_order").execute().data
+        supabase.table("lessons")
+        .select("*")
+        .eq("classroom_id", classroom_id)
+        .in_("id", ids)
+        .order("unit_order")
+        .order("lesson_order")
+        .execute()
+        .data
     ) or []
     parts = []
     for l in rows:
@@ -1515,7 +1760,14 @@ def _lessons_text(classroom_id: str, lesson_ids: str):
 
 
 @app.post("/generate-quiz")
-def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = None, num_questions: int = 8, lesson_ids: str = None, user_id: str = Depends(verify_user)):
+def generate_quiz(
+    classroom_id: str,
+    document_ids: str = None,
+    topics: str = None,
+    num_questions: int = 8,
+    lesson_ids: str = None,
+    user_id: str = Depends(verify_user),
+):
     """Generate the classroom's single MANUAL quiz from chosen coverage.
 
     document_ids -> comma-separated handout ids to cover (empty = whole classroom).
@@ -1524,7 +1776,7 @@ def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = Non
     Only one manual quiz exists per classroom: a successful generation replaces it.
     """
     _require_classroom_owner(user_id, classroom_id)
-    rate_limit(user_id, "generate-quiz", 10, 3600)   # 10/hour
+    rate_limit(user_id, "generate-quiz", 10, 3600)  # 10/hour
     num_questions = max(1, min(num_questions, 15))
     doc_ids = [d.strip() for d in (document_ids or "").split(",") if d.strip()]
 
@@ -1563,7 +1815,9 @@ def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = Non
     source_text = lesson_text or "\n\n".join(r["content"] for r in rows)[:12000]
 
     # 3. Generate (with optional topic focus + learner-level adaptation)
-    clean, err = _questions_from_text(source_text, num_questions, focus=topics, level=_learner_level(user_id))
+    clean, err = _questions_from_text(
+        source_text, num_questions, focus=topics, level=_learner_level(user_id)
+    )
     if err:
         return {"error": err}
 
@@ -1576,7 +1830,14 @@ def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = Non
     if topics:
         title = f"{topics[:40]} \u2014 Quiz"
     elif len(doc_ids) == 1:
-        doc = supabase.table("documents").select("file_name").eq("id", doc_ids[0]).single().execute().data
+        doc = (
+            supabase.table("documents")
+            .select("file_name")
+            .eq("id", doc_ids[0])
+            .single()
+            .execute()
+            .data
+        )
         if doc and doc.get("file_name"):
             title = doc["file_name"].rsplit(".pdf", 1)[0] + " \u2014 Quiz"
 
@@ -1586,14 +1847,24 @@ def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = Non
         return _save_quiz(
             classroom_id,
             doc_ids[0] if len(doc_ids) == 1 else None,
-            owner_id, title, clean, origin="manual",
+            owner_id,
+            title,
+            clean,
+            origin="manual",
         )
     except Exception as e:
         return {"error": f"Saving the quiz failed: {e}"}
 
 
 @app.post("/generate-flashcards")
-def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str = None, count: int = 10, lesson_ids: str = None, user_id: str = Depends(verify_user)):
+def generate_flashcards(
+    classroom_id: str,
+    document_ids: str = None,
+    topics: str = None,
+    count: int = 10,
+    lesson_ids: str = None,
+    user_id: str = Depends(verify_user),
+):
     """Generate spaced-repetition flashcards from chosen coverage and APPEND them.
 
     Unlike the manual quiz (which is replaced on each build), a flashcard deck
@@ -1606,7 +1877,7 @@ def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str
                     cards on those topics.
     """
     _require_classroom_owner(user_id, classroom_id)
-    rate_limit(user_id, "generate-flashcards", 10, 3600)   # 10/hour
+    rate_limit(user_id, "generate-flashcards", 10, 3600)  # 10/hour
     count = max(1, min(count, 20))
     doc_ids = [d.strip() for d in (document_ids or "").split(",") if d.strip()]
 
@@ -1643,7 +1914,9 @@ def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str
 
     source_text = lesson_text or "\n\n".join(r["content"] for r in rows)[:12000]
 
-    clean, err = _flashcards_from_text(source_text, count, focus=topics, level=_learner_level(user_id))
+    clean, err = _flashcards_from_text(
+        source_text, count, focus=topics, level=_learner_level(user_id)
+    )
     if err:
         return {"error": err}
 
@@ -1653,8 +1926,10 @@ def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str
 
     new_rows = [
         {
-            "classroom_id": classroom_id, "user_id": owner_id,
-            "front": c["front"], "back": c["back"],
+            "classroom_id": classroom_id,
+            "user_id": owner_id,
+            "front": c["front"],
+            "back": c["back"],
             "concept_label": (c.get("concept") or "").strip() or None,
             "concept_key": (_concept_key(c.get("concept")) or None),
         }
@@ -1683,12 +1958,15 @@ def grade_answer(
     The app degrades to manual self-grading if this ever fails, so it's safe for
     this to error — but we still guard the parse like the quiz generator.
     """
-    rate_limit(user_id, "grade-answer", 60, 3600)   # 60/hour — interactive recall
+    rate_limit(user_id, "grade-answer", 60, 3600)  # 60/hour — interactive recall
     answer = (answer or "").strip()
     if not answer:
-        return {"verdict": "incorrect", "feedback": "No answer given — take a guess next time, even a partial one helps."}
+        return {
+            "verdict": "incorrect",
+            "feedback": "No answer given — take a guess next time, even a partial one helps.",
+        }
 
-    lvl = _learner_level(user_id)               # Phase 3: adapt feedback tone to the learner
+    lvl = _learner_level(user_id)  # Phase 3: adapt feedback tone to the learner
     tone = (lvl + " ") if lvl else ""
     grade_prompt = f"""You are grading a student's free-recall answer for a study app. Judge how well the answer matches the REFERENCE in MEANING, not exact wording. Be fair and encouraging. {tone}
 
@@ -1706,7 +1984,8 @@ Return ONLY valid JSON: {{ "verdict": "incorrect|partial|correct|excellent", "fe
 
     try:
         response, _model = llm.generate(
-            "standard", contents=grade_prompt,
+            "standard",
+            contents=grade_prompt,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
         data = json.loads((response.text or "").strip())
@@ -1719,8 +1998,16 @@ Return ONLY valid JSON: {{ "verdict": "incorrect|partial|correct|excellent", "fe
         # Signal the app to fall back to manual self-grading for this card.
         return {"error": f"grading unavailable: {e}"}
 
+
 @app.post("/order-from-plan")
-def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = None, dry_run: bool = False, match_threshold: float = 0.45, user_id: str = Depends(verify_user)):
+def order_from_plan(
+    classroom_id: str,
+    plan_path: str = None,
+    plan_id: str = None,
+    dry_run: bool = False,
+    match_threshold: float = 0.45,
+    user_id: str = Depends(verify_user),
+):
     """Reorder a classroom's handouts to follow an uploaded lesson plan / syllabus.
 
     The plan is a META-DOCUMENT used ONLY for ordering: it is never chunked,
@@ -1751,7 +2038,9 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
 
     # Resolve the plan file: either a direct path, or look it up from a plan_id
     if not plan_path and plan_id:
-        prow = supabase.table("lesson_plans").select("storage_path").eq("id", plan_id).execute().data
+        prow = (
+            supabase.table("lesson_plans").select("storage_path").eq("id", plan_id).execute().data
+        )
         if prow:
             plan_path = prow[0]["storage_path"]
     if not plan_path:
@@ -1765,7 +2054,9 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
     plan_text, plan_err = get_pdf_text(pdf_bytes)
     plan_text = plan_text.strip()
     if not plan_text:
-        return {"error": plan_err or "No text found in the lesson plan (it may be a scanned image)."}
+        return {
+            "error": plan_err or "No text found in the lesson plan (it may be a scanned image)."
+        }
 
     # 2. Ordered topics from Gemini
     topics, err = _topics_from_plan(plan_text, _classroom_context(classroom_id))
@@ -1778,7 +2069,9 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
     docs = (
         supabase.table("documents")
         .select("id,file_name,created_at,sort_order,status")
-        .eq("classroom_id", classroom_id).execute().data
+        .eq("classroom_id", classroom_id)
+        .execute()
+        .data
     ) or []
     if not docs:
         return {"error": "No handouts in this classroom to order yet."}
@@ -1795,8 +2088,12 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
     modules = []
     for d in docs:
         crows = (
-            supabase.table("document_chunks").select("embedding,chunk_index")
-            .eq("document_id", d["id"]).order("chunk_index").execute().data
+            supabase.table("document_chunks")
+            .select("embedding,chunk_index")
+            .eq("document_id", d["id"])
+            .order("chunk_index")
+            .execute()
+            .data
         ) or []
         chunks = [(r.get("chunk_index"), _parse_vec(r.get("embedding"))) for r in crows]
         chunks = [(ci, v) for ci, v in chunks if v]
@@ -1821,29 +2118,39 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
                 if sim >= match_threshold and first_chunk is None:
                     first_chunk = ci
             if best_sim >= match_threshold:
-                covered.append({
-                    "topic_index": ti,
-                    "topic": topics[ti],
-                    "score": round(best_sim, 4),
-                    "first_chunk": first_chunk if first_chunk is not None else 0,
-                })
+                covered.append(
+                    {
+                        "topic_index": ti,
+                        "topic": topics[ti],
+                        "score": round(best_sim, 4),
+                        "first_chunk": first_chunk if first_chunk is not None else 0,
+                    }
+                )
         covered.sort(key=lambda c: c["first_chunk"])  # path order: by appearance
         earliest = min((c["topic_index"] for c in covered), default=None)
         top_score = max((c["score"] for c in covered), default=-1.0)
-        modules.append({
-            "document_id": d["id"],
-            "file_name": d.get("file_name"),
-            "covered": covered,
-            "earliest_topic_index": earliest,
-            "_top_score": top_score,
-            "_created": d.get("created_at") or "",
-        })
+        modules.append(
+            {
+                "document_id": d["id"],
+                "file_name": d.get("file_name"),
+                "covered": covered,
+                "earliest_topic_index": earliest,
+                "_top_score": top_score,
+                "_created": d.get("created_at") or "",
+            }
+        )
 
     # 5. Order modules by their earliest covered topic; park the uncovered ones
     strong = [m for m in modules if m["earliest_topic_index"] is not None]
     weak = [m for m in modules if m["earliest_topic_index"] is None]
-    strong.sort(key=lambda m: (m["earliest_topic_index"], -m["_top_score"],
-                               _filename_ordinal(m["file_name"]), m["_created"]))
+    strong.sort(
+        key=lambda m: (
+            m["earliest_topic_index"],
+            -m["_top_score"],
+            _filename_ordinal(m["file_name"]),
+            m["_created"],
+        )
+    )
     weak.sort(key=lambda m: (_filename_ordinal(m["file_name"]), m["_created"]))
     ordered = strong + weak
 
@@ -1852,18 +2159,23 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
         m["new_sort_order"] = pos
     if not dry_run:
         for m in ordered:
-            supabase.table("documents").update({
-                "sort_order": m["new_sort_order"],
-                "topic_coverage": m["covered"],
-            }).eq("id", m["document_id"]).execute()
+            supabase.table("documents").update(
+                {
+                    "sort_order": m["new_sort_order"],
+                    "topic_coverage": m["covered"],
+                }
+            ).eq("id", m["document_id"]).execute()
 
     # Inverted view: which modules touch each topic (the other half of many-to-many)
     topic_to_modules = []
     for ti, t in enumerate(topics):
         hits = [
-            {"file_name": m["file_name"],
-             "score": next(c["score"] for c in m["covered"] if c["topic_index"] == ti)}
-            for m in modules if any(c["topic_index"] == ti for c in m["covered"])
+            {
+                "file_name": m["file_name"],
+                "score": next(c["score"] for c in m["covered"] if c["topic_index"] == ti),
+            }
+            for m in modules
+            if any(c["topic_index"] == ti for c in m["covered"])
         ]
         topic_to_modules.append({"topic_index": ti, "topic": t, "modules": hits})
 
@@ -1873,12 +2185,14 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
 
     # Record this run on the plan row so the app can show its status
     if plan_id and not dry_run:
-        supabase.table("lesson_plans").update({
-            "topics": topics,
-            "topic_count": len(topics),
-            "match_threshold": match_threshold,
-            "last_ordered_at": datetime.now(timezone.utc).isoformat(),
-        }).eq("id", plan_id).execute()
+        supabase.table("lesson_plans").update(
+            {
+                "topics": topics,
+                "topic_count": len(topics),
+                "match_threshold": match_threshold,
+                "last_ordered_at": datetime.now(timezone.utc).isoformat(),
+            }
+        ).eq("id", plan_id).execute()
 
     return {
         "classroom_id": classroom_id,
@@ -1893,9 +2207,16 @@ def order_from_plan(classroom_id: str, plan_path: str = None, plan_id: str = Non
 
 
 @app.post("/derive-topics")
-def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
-                  match_threshold: float = 0.7, top_n_nodes: int = 12, dry_run: bool = False,
-                  merge_threshold: float = 0.86, user_id: str = Depends(verify_user)):
+def derive_topics(
+    classroom_id: str,
+    plan_id: str = None,
+    source: str = "auto",
+    match_threshold: float = 0.7,
+    top_n_nodes: int = 12,
+    dry_run: bool = False,
+    merge_threshold: float = 0.86,
+    user_id: str = Depends(verify_user),
+):
     """Phase 1 of the topic-based path: build the classroom's ordered TOPIC list
     and assign every chunk to its single best-matching topic.
 
@@ -1924,8 +2245,12 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
         plan_row = prows[0] if prows else None
 
     has_brain = bool(
-        supabase.table("brain_nodes").select("id")
-        .eq("classroom_id", classroom_id).limit(1).execute().data
+        supabase.table("brain_nodes")
+        .select("id")
+        .eq("classroom_id", classroom_id)
+        .limit(1)
+        .execute()
+        .data
     )
     if source == "auto":
         chosen = "plan" if plan_row else ("brain" if has_brain else "fallback")
@@ -1963,16 +2288,24 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
 
     # --- 2. Gather the classroom's ready handouts + all chunks ---
     docs = (
-        supabase.table("documents").select("id,file_name,sort_order,created_at")
-        .eq("classroom_id", classroom_id).eq("status", "ready").execute().data
+        supabase.table("documents")
+        .select("id,file_name,sort_order,created_at")
+        .eq("classroom_id", classroom_id)
+        .eq("status", "ready")
+        .execute()
+        .data
     ) or []
     if not docs:
         return {"error": "No processed handouts yet. Upload a handout first."}
     name_by_doc = {d["id"]: d.get("file_name") for d in docs}
 
     chunk_rows = (
-        supabase.table("document_chunks").select("id,document_id,chunk_index,embedding")
-        .eq("classroom_id", classroom_id).order("chunk_index").execute().data
+        supabase.table("document_chunks")
+        .select("id,document_id,chunk_index,embedding")
+        .eq("classroom_id", classroom_id)
+        .order("chunk_index")
+        .execute()
+        .data
     ) or []
     if not chunk_rows:
         return {"error": "No processed chunks yet."}
@@ -1982,11 +2315,16 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
 
     if chosen == "fallback":
         # Each handout is its own topic, in sort_order; assign chunks by document.
-        docs_sorted = sorted(docs, key=lambda d: (
-            d["sort_order"] if d.get("sort_order") is not None else 10 ** 9,
-            d.get("created_at") or "",
-        ))
-        topic_names = [(name_by_doc[d["id"]] or "Untitled").rsplit(".pdf", 1)[0] for d in docs_sorted]
+        docs_sorted = sorted(
+            docs,
+            key=lambda d: (
+                d["sort_order"] if d.get("sort_order") is not None else 10**9,
+                d.get("created_at") or "",
+            ),
+        )
+        topic_names = [
+            (name_by_doc[d["id"]] or "Untitled").rsplit(".pdf", 1)[0] for d in docs_sorted
+        ]
         doc_to_topic = {d["id"]: i for i, d in enumerate(docs_sorted)}
         topic_vecs = [None] * len(topic_names)
         for c in chunk_rows:
@@ -2018,13 +2356,15 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
     for ti, tname in enumerate(topic_names):
         doc_ids = {c["document_id"] for c in chunk_rows if assignment.get(c["id"]) == ti}
         count = sum(1 for t in assignment.values() if t == ti)
-        per_topic.append({
-            "order_index": ti,
-            "name": tname,
-            "is_bridge": tname.lower() in bridge_names,
-            "chunk_count": count,
-            "handouts": sorted({name_by_doc.get(d) for d in doc_ids if name_by_doc.get(d)}),
-        })
+        per_topic.append(
+            {
+                "order_index": ti,
+                "name": tname,
+                "is_bridge": tname.lower() in bridge_names,
+                "chunk_count": count,
+                "handouts": sorted({name_by_doc.get(d) for d in doc_ids if name_by_doc.get(d)}),
+            }
+        )
     parked = sum(1 for t in assignment.values() if t is None)
 
     # --- 5. Persist (unless previewing) ---
@@ -2044,8 +2384,11 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
         # fresh ids, and topics that vanished from the course are pruned. This is
         # what lets a re-derive after an upload GROW the path without resetting it.
         existing = (
-            supabase.table("topics").select("id,name,order_index,embedding,intro,is_bridge")
-            .eq("classroom_id", classroom_id).execute().data
+            supabase.table("topics")
+            .select("id,name,order_index,embedding,intro,is_bridge")
+            .eq("classroom_id", classroom_id)
+            .execute()
+            .data
         ) or []
         for e in existing:
             e["_v"] = _parse_vec(e.get("embedding"))
@@ -2063,7 +2406,7 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
                 if s >= merge_threshold:
                     cands.append((s, i, e["id"]))
         cands.sort(key=lambda x: x[0], reverse=True)
-        resolved_id = {}        # new index -> topic id (reused or freshly created)
+        resolved_id = {}  # new index -> topic id (reused or freshly created)
         used_existing = set()
         for s, i, eid in cands:
             if i in resolved_id or eid in used_existing:
@@ -2077,16 +2420,27 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
             is_b = tname.lower() in bridge_names
             emb = topic_vecs[i] if i < len(topic_vecs) else None
             if i in resolved_id:
-                supabase.table("topics").update({
-                    "name": tname, "order_index": i, "source": chosen,
-                    "is_bridge": is_b, "embedding": emb,
-                }).eq("id", resolved_id[i]).execute()
+                supabase.table("topics").update(
+                    {
+                        "name": tname,
+                        "order_index": i,
+                        "source": chosen,
+                        "is_bridge": is_b,
+                        "embedding": emb,
+                    }
+                ).eq("id", resolved_id[i]).execute()
             else:
-                to_insert.append({
-                    "classroom_id": classroom_id, "user_id": owner_id,
-                    "name": tname, "order_index": i, "source": chosen,
-                    "embedding": emb, "is_bridge": is_b,
-                })
+                to_insert.append(
+                    {
+                        "classroom_id": classroom_id,
+                        "user_id": owner_id,
+                        "name": tname,
+                        "order_index": i,
+                        "source": chosen,
+                        "embedding": emb,
+                        "is_bridge": is_b,
+                    }
+                )
         if to_insert:
             ins = supabase.table("topics").insert(to_insert).execute().data or []
             by_order = {r["order_index"]: r["id"] for r in ins}
@@ -2102,10 +2456,16 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
             supabase.table("lessons").delete().in_("topic_id", orphans).execute()
             supabase.table("topics").delete().in_("id", orphans).execute()
 
-        merge_stats = {"reused": len(used_existing), "created": len(to_insert), "pruned": len(orphans)}
+        merge_stats = {
+            "reused": len(used_existing),
+            "created": len(to_insert),
+            "pruned": len(orphans),
+        }
 
         # Re-stamp chunk -> topic (safe to redo; only affects the next build-path).
-        supabase.table("document_chunks").update({"topic_id": None}).eq("classroom_id", classroom_id).execute()
+        supabase.table("document_chunks").update({"topic_id": None}).eq(
+            "classroom_id", classroom_id
+        ).execute()
         groups_by_id = {}
         for ti, cids in groups_by_index.items():
             tid = resolved_id.get(ti)
@@ -2113,14 +2473,17 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
                 groups_by_id.setdefault(tid, []).extend(cids)
         for tid, cids in groups_by_id.items():
             if cids:
-                supabase.table("document_chunks").update({"topic_id": tid}).in_("id", cids).execute()
+                supabase.table("document_chunks").update({"topic_id": tid}).in_(
+                    "id", cids
+                ).execute()
 
         # Intros: only for topics that don't already have one (new topics, or a
         # matched topic whose intro was empty). Preserves existing intros + saves
         # LLM calls on re-derive.
         try:
             need = [
-                i for i in range(len(topic_names))
+                i
+                for i in range(len(topic_names))
                 if resolved_id.get(i) and not existing_intro.get(resolved_id[i])
             ]
             if need:
@@ -2130,8 +2493,11 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
                     cids = groups_by_index.get(i, [])[:2]
                     if cids:
                         srows = (
-                            supabase.table("document_chunks").select("content")
-                            .in_("id", cids).execute().data
+                            supabase.table("document_chunks")
+                            .select("content")
+                            .in_("id", cids)
+                            .execute()
+                            .data
                         ) or []
                         snippet = " ".join((r.get("content") or "")[:300] for r in srows)[:500]
                     samples.append(f"{i}|{topic_names[i]}|{snippet}")
@@ -2140,11 +2506,12 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
                     "previewing what the learner will explore, in an encouraging, game-like tone. "
                     "Each input line is 'index|topic|sample text'.\n\n"
                     + "\n".join(samples)
-                    + '\n\nReturn ONLY JSON keyed by the index: '
+                    + "\n\nReturn ONLY JSON keyed by the index: "
                     '{ "intros": { "0": "...", "1": "..." } }'
                 )
                 iresp, _model = llm.generate(
-                    "light", contents=intro_prompt,
+                    "light",
+                    contents=intro_prompt,
                     config=types.GenerateContentConfig(response_mime_type="application/json"),
                 )
                 intros = json.loads((iresp.text or "{}")).get("intros", {})
@@ -2169,7 +2536,14 @@ def derive_topics(classroom_id: str, plan_id: str = None, source: str = "auto",
 
 
 @app.post("/build-path")
-def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_lesson: int = 2, max_lessons_per_unit: int = 0, rebuild: bool = False, user_id: str = Depends(verify_user)):
+def build_path(
+    classroom_id: str,
+    background_tasks: BackgroundTasks,
+    chunks_per_lesson: int = 2,
+    max_lessons_per_unit: int = 0,
+    rebuild: bool = False,
+    user_id: str = Depends(verify_user),
+):
     """Build the Duolingo-style path with TOPICS as the units (Philosophy B pacing).
 
     Each topic (from /derive-topics, ordered by order_index) becomes a unit of short
@@ -2193,7 +2567,7 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
     deriving recreates the topic rows.
     """
     _require_classroom_owner(user_id, classroom_id)
-    rate_limit(user_id, "build-path", 100, 3600)     # temporarily high — testing consumed the budget
+    rate_limit(user_id, "build-path", 100, 3600)  # temporarily high — testing consumed the budget
     owner_id = _owner_of_classroom(classroom_id)
     if not owner_id:
         return {"error": "Classroom not found."}
@@ -2202,8 +2576,12 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
         supabase.table("lessons").delete().eq("classroom_id", classroom_id).execute()
 
     topics = (
-        supabase.table("topics").select("id,name,order_index,exam_id,is_bridge,source")
-        .eq("classroom_id", classroom_id).order("order_index").execute().data
+        supabase.table("topics")
+        .select("id,name,order_index,exam_id,is_bridge,source")
+        .eq("classroom_id", classroom_id)
+        .order("order_index")
+        .execute()
+        .data
     ) or []
     if not topics:
         # First build for this classroom: derive the topics automatically so the
@@ -2216,26 +2594,41 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
         if isinstance(derived, dict) and derived.get("error"):
             return {"error": derived["error"]}
         topics = (
-            supabase.table("topics").select("id,name,order_index,exam_id,is_bridge,source")
-            .eq("classroom_id", classroom_id).order("order_index").execute().data
+            supabase.table("topics")
+            .select("id,name,order_index,exam_id,is_bridge,source")
+            .eq("classroom_id", classroom_id)
+            .order("order_index")
+            .execute()
+            .data
         ) or []
         if not topics:
             return {"error": "Upload and process a handout first, then build your path."}
 
     docs = (
-        supabase.table("documents").select("id,file_name,exam_id,sort_order,created_at")
-        .eq("classroom_id", classroom_id).eq("status", "ready").execute().data
+        supabase.table("documents")
+        .select("id,file_name,exam_id,sort_order,created_at")
+        .eq("classroom_id", classroom_id)
+        .eq("status", "ready")
+        .execute()
+        .data
     ) or []
     exam_id_by_doc = {d["id"]: d.get("exam_id") for d in docs}
-    docs_sorted = sorted(docs, key=lambda d: (
-        d["sort_order"] if d.get("sort_order") is not None else 10 ** 9,
-        d.get("created_at") or "",
-    ))
+    docs_sorted = sorted(
+        docs,
+        key=lambda d: (
+            d["sort_order"] if d.get("sort_order") is not None else 10**9,
+            d.get("created_at") or "",
+        ),
+    )
     doc_order = {d["id"]: i for i, d in enumerate(docs_sorted)}
 
     chunk_rows = (
-        supabase.table("document_chunks").select("id,document_id,chunk_index,topic_id")
-        .eq("classroom_id", classroom_id).order("chunk_index").execute().data
+        supabase.table("document_chunks")
+        .select("id,document_id,chunk_index,topic_id")
+        .eq("classroom_id", classroom_id)
+        .order("chunk_index")
+        .execute()
+        .data
     ) or []
 
     # Group chunks by topic (+ collect parked), each ordered by handout then index
@@ -2249,7 +2642,8 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
             parked.append(c)
 
     def _ck(c):
-        return (doc_order.get(c["document_id"], 10 ** 9), c["chunk_index"])
+        return (doc_order.get(c["document_id"], 10**9), c["chunk_index"])
+
     for lst in chunks_by_topic.values():
         lst.sort(key=_ck)
     parked.sort(key=_ck)
@@ -2268,8 +2662,11 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
         topic_exam[t["id"]] = ex
 
     exam_rows = (
-        supabase.table("exams").select("id,name,exam_date")
-        .eq("classroom_id", classroom_id).execute().data
+        supabase.table("exams")
+        .select("id,name,exam_date")
+        .eq("classroom_id", classroom_id)
+        .execute()
+        .data
     ) or []
     exam_by_id = {e["id"]: e for e in exam_rows}
 
@@ -2292,19 +2689,24 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
             total_lessons = max(1, math.ceil(total / cpl))
             lessons_per_day = math.ceil(total_lessons / study_days)
             cpl_by_exam[ex_id] = cpl
-            schedule.append({
-                "exam_id": ex_id,
-                "name": ex.get("name") if ex else None,
-                "exam_date": date,
-                "days_until": du,
-                "study_days": study_days,
-                "total_chunks": total,
-                "chunks_per_lesson": cpl,
-                "total_lessons": total_lessons,
-                "lessons_per_day": lessons_per_day,
-                "pace_note": (f"\u2248{lessons_per_day} lessons/day to finish on time"
-                              if lessons_per_day > 1 else None),
-            })
+            schedule.append(
+                {
+                    "exam_id": ex_id,
+                    "name": ex.get("name") if ex else None,
+                    "exam_date": date,
+                    "days_until": du,
+                    "study_days": study_days,
+                    "total_chunks": total,
+                    "chunks_per_lesson": cpl,
+                    "total_lessons": total_lessons,
+                    "lessons_per_day": lessons_per_day,
+                    "pace_note": (
+                        f"\u2248{lessons_per_day} lessons/day to finish on time"
+                        if lessons_per_day > 1
+                        else None
+                    ),
+                }
+            )
         else:
             cpl_by_exam[ex_id] = chunks_per_lesson
 
@@ -2316,8 +2718,11 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
             last_order_for_exam[ex] = max(last_order_for_exam.get(ex, -1), t["order_index"])
 
     existing = (
-        supabase.table("lessons").select("topic_id,unit_order")
-        .eq("classroom_id", classroom_id).execute().data
+        supabase.table("lessons")
+        .select("topic_id,unit_order")
+        .eq("classroom_id", classroom_id)
+        .execute()
+        .data
     ) or []
     built_topics = {r["topic_id"] for r in existing if r.get("topic_id")}
     next_unit_order = max([r["unit_order"] for r in existing], default=-1) + 1
@@ -2330,10 +2735,14 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
         nonlocal created, next_unit_order
         supabase.table("lessons").insert(rows).execute()
         created += len(rows)
-        units_summary.append({
-            "unit_order": next_unit_order, "title": label,
-            "nodes": len(rows), "exam_tile": is_exam,
-        })
+        units_summary.append(
+            {
+                "unit_order": next_unit_order,
+                "title": label,
+                "nodes": len(rows),
+                "exam_tile": is_exam,
+            }
+        )
         next_unit_order += 1
 
     for t in topics:
@@ -2348,17 +2757,36 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
             # have nothing to teach from, so they stay parked.
             if t.get("is_bridge") or t.get("source") in ("plan", "brain"):
                 rep_doc = docs_sorted[0]["id"] if docs_sorted else None
-                brows = [{
-                    "user_id": owner_id, "classroom_id": classroom_id, "document_id": rep_doc,
-                    "topic_id": t["id"], "unit_order": next_unit_order, "lesson_order": 0,
-                    "kind": "lesson", "title": "Lesson 1", "is_bridge": True,
-                    "chunk_start": None, "chunk_end": None, "chunk_ids": [],
-                }, {
-                    "user_id": owner_id, "classroom_id": classroom_id, "document_id": rep_doc,
-                    "topic_id": t["id"], "unit_order": next_unit_order, "lesson_order": 999,
-                    "kind": "review", "title": "Topic quiz", "is_bridge": True,
-                    "chunk_start": None, "chunk_end": None, "chunk_ids": [],
-                }]
+                brows = [
+                    {
+                        "user_id": owner_id,
+                        "classroom_id": classroom_id,
+                        "document_id": rep_doc,
+                        "topic_id": t["id"],
+                        "unit_order": next_unit_order,
+                        "lesson_order": 0,
+                        "kind": "lesson",
+                        "title": "Lesson 1",
+                        "is_bridge": True,
+                        "chunk_start": None,
+                        "chunk_end": None,
+                        "chunk_ids": [],
+                    },
+                    {
+                        "user_id": owner_id,
+                        "classroom_id": classroom_id,
+                        "document_id": rep_doc,
+                        "topic_id": t["id"],
+                        "unit_order": next_unit_order,
+                        "lesson_order": 999,
+                        "kind": "review",
+                        "title": "Topic quiz",
+                        "is_bridge": True,
+                        "chunk_start": None,
+                        "chunk_end": None,
+                        "chunk_ids": [],
+                    },
+                ]
                 _insert_unit(brows, t["name"], False)
             continue  # all this topic's material parked -> shows up in catch-all
         ex = topic_exam[t["id"]]
@@ -2372,21 +2800,39 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
 
         rows = []
         for li in range(n_lessons):
-            sl = tchunks[li * per:(li + 1) * per]
+            sl = tchunks[li * per : (li + 1) * per]
             if not sl:
                 continue
-            rows.append({
-                "user_id": owner_id, "classroom_id": classroom_id, "document_id": sl[0]["document_id"],
-                "topic_id": t["id"], "unit_order": next_unit_order, "lesson_order": len(rows),
-                "kind": "lesson", "title": f"Lesson {len(rows) + 1}",
-                "chunk_start": None, "chunk_end": None, "chunk_ids": [c["id"] for c in sl],
-            })
-        rows.append({
-            "user_id": owner_id, "classroom_id": classroom_id, "document_id": rep_doc,
-            "topic_id": t["id"], "unit_order": next_unit_order, "lesson_order": 999,
-            "kind": "review", "title": "Topic quiz",
-            "chunk_start": None, "chunk_end": None, "chunk_ids": [c["id"] for c in tchunks][:60],
-        })
+            rows.append(
+                {
+                    "user_id": owner_id,
+                    "classroom_id": classroom_id,
+                    "document_id": sl[0]["document_id"],
+                    "topic_id": t["id"],
+                    "unit_order": next_unit_order,
+                    "lesson_order": len(rows),
+                    "kind": "lesson",
+                    "title": f"Lesson {len(rows) + 1}",
+                    "chunk_start": None,
+                    "chunk_end": None,
+                    "chunk_ids": [c["id"] for c in sl],
+                }
+            )
+        rows.append(
+            {
+                "user_id": owner_id,
+                "classroom_id": classroom_id,
+                "document_id": rep_doc,
+                "topic_id": t["id"],
+                "unit_order": next_unit_order,
+                "lesson_order": 999,
+                "kind": "review",
+                "title": "Topic quiz",
+                "chunk_start": None,
+                "chunk_end": None,
+                "chunk_ids": [c["id"] for c in tchunks][:60],
+            }
+        )
         _insert_unit(rows, t["name"], False)
 
         # Exam tile right after this exam's last covered topic (full builds only)
@@ -2397,10 +2843,17 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
                 if topic_exam[tt["id"]] == ex:
                     exam_chunk_ids += [c["id"] for c in chunks_by_topic.get(tt["id"], [])]
             erow = {
-                "user_id": owner_id, "classroom_id": classroom_id, "document_id": rep_doc,
-                "topic_id": None, "unit_order": next_unit_order, "lesson_order": 0,
-                "kind": "exam", "title": (exam.get("name") if exam else "Exam"),
-                "chunk_start": None, "chunk_end": None, "chunk_ids": exam_chunk_ids[:80],
+                "user_id": owner_id,
+                "classroom_id": classroom_id,
+                "document_id": rep_doc,
+                "topic_id": None,
+                "unit_order": next_unit_order,
+                "lesson_order": 0,
+                "kind": "exam",
+                "title": (exam.get("name") if exam else "Exam"),
+                "chunk_start": None,
+                "chunk_end": None,
+                "chunk_ids": exam_chunk_ids[:80],
             }
             _insert_unit([erow], f"Exam: {erow['title']}", True)
 
@@ -2412,21 +2865,39 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
         per = math.ceil(n / n_lessons)
         rows = []
         for li in range(n_lessons):
-            sl = parked[li * per:(li + 1) * per]
+            sl = parked[li * per : (li + 1) * per]
             if not sl:
                 continue
-            rows.append({
-                "user_id": owner_id, "classroom_id": classroom_id, "document_id": sl[0]["document_id"],
-                "topic_id": None, "unit_order": next_unit_order, "lesson_order": len(rows),
-                "kind": "lesson", "title": f"Lesson {len(rows) + 1}",
-                "chunk_start": None, "chunk_end": None, "chunk_ids": [c["id"] for c in sl],
-            })
-        rows.append({
-            "user_id": owner_id, "classroom_id": classroom_id, "document_id": parked[0]["document_id"],
-            "topic_id": None, "unit_order": next_unit_order, "lesson_order": 999,
-            "kind": "review", "title": "Review", "chunk_start": None, "chunk_end": None,
-            "chunk_ids": [c["id"] for c in parked][:60],
-        })
+            rows.append(
+                {
+                    "user_id": owner_id,
+                    "classroom_id": classroom_id,
+                    "document_id": sl[0]["document_id"],
+                    "topic_id": None,
+                    "unit_order": next_unit_order,
+                    "lesson_order": len(rows),
+                    "kind": "lesson",
+                    "title": f"Lesson {len(rows) + 1}",
+                    "chunk_start": None,
+                    "chunk_end": None,
+                    "chunk_ids": [c["id"] for c in sl],
+                }
+            )
+        rows.append(
+            {
+                "user_id": owner_id,
+                "classroom_id": classroom_id,
+                "document_id": parked[0]["document_id"],
+                "topic_id": None,
+                "unit_order": next_unit_order,
+                "lesson_order": 999,
+                "kind": "review",
+                "title": "Review",
+                "chunk_start": None,
+                "chunk_end": None,
+                "chunk_ids": [c["id"] for c in parked][:60],
+            }
+        )
         _insert_unit(rows, "Additional material", False)
 
     # Pre-generate the first couple of tiles in the background so the freshly
@@ -2449,16 +2920,23 @@ def _lesson_source_text(lesson):
     chunk_ids = lesson.get("chunk_ids")
     if chunk_ids:
         rows2 = (
-            supabase.table("document_chunks").select("id,content,chunk_index")
-            .in_("id", chunk_ids).execute().data
+            supabase.table("document_chunks")
+            .select("id,content,chunk_index")
+            .in_("id", chunk_ids)
+            .execute()
+            .data
         ) or []
         order = {cid: i for i, cid in enumerate(chunk_ids)}
-        rows2.sort(key=lambda c: order.get(c["id"], 10 ** 9))
+        rows2.sort(key=lambda c: order.get(c["id"], 10**9))
         chunks = rows2
     else:
         chunks = (
-            supabase.table("document_chunks").select("content,chunk_index")
-            .eq("document_id", lesson["document_id"]).order("chunk_index").execute().data
+            supabase.table("document_chunks")
+            .select("content,chunk_index")
+            .eq("document_id", lesson["document_id"])
+            .order("chunk_index")
+            .execute()
+            .data
         ) or []
         if lesson.get("chunk_start") is not None and lesson.get("chunk_end") is not None:
             cs, ce = lesson["chunk_start"], lesson["chunk_end"]
@@ -2483,8 +2961,12 @@ def _ensure_lesson_quiz(lesson_id: str):
         q = supabase.table("quizzes").select("id,title").eq("id", lesson["quiz_id"]).execute().data
         if q:
             qq = (
-                supabase.table("quiz_questions").select("*")
-                .eq("quiz_id", lesson["quiz_id"]).order("position").execute().data
+                supabase.table("quiz_questions")
+                .select("*")
+                .eq("quiz_id", lesson["quiz_id"])
+                .order("position")
+                .execute()
+                .data
             ) or []
             return {
                 "quiz_id": q[0]["id"],
@@ -2511,13 +2993,17 @@ def _ensure_lesson_quiz(lesson_id: str):
     if lesson.get("is_bridge"):
         tname = lesson.get("title") or "this topic"
         if lesson.get("topic_id"):
-            trow = supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
+            trow = (
+                supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
+            )
             if trow and trow[0].get("name"):
                 tname = trow[0]["name"]
         num_q = BANK_SIZE
         clean, err = _questions_from_topic(
-            tname, num_q, level=_learner_level(_owner_of_classroom(lesson["classroom_id"])),
-            tag_concept=bool(lesson.get("topic_id")),   # no topic -> don't pollute mastery
+            tname,
+            num_q,
+            level=_learner_level(_owner_of_classroom(lesson["classroom_id"])),
+            tag_concept=bool(lesson.get("topic_id")),  # no topic -> don't pollute mastery
         )
         if err:
             return {"error": err}
@@ -2525,11 +3011,19 @@ def _ensure_lesson_quiz(lesson_id: str):
         if not owner_id:
             return {"error": "Classroom not found."}
         try:
-            payload = _save_quiz(lesson["classroom_id"], lesson["document_id"], owner_id,
-                                 lesson.get("title") or tname, clean, origin="lesson")
+            payload = _save_quiz(
+                lesson["classroom_id"],
+                lesson["document_id"],
+                owner_id,
+                lesson.get("title") or tname,
+                clean,
+                origin="lesson",
+            )
         except Exception as e:
             return {"error": f"Saving the quiz failed: {e}"}
-        supabase.table("lessons").update({"quiz_id": payload["quiz_id"]}).eq("id", lesson_id).execute()
+        supabase.table("lessons").update({"quiz_id": payload["quiz_id"]}).eq(
+            "id", lesson_id
+        ).execute()
         return {**payload, "show": _show_count(lesson.get("kind"))}
 
     source_text = _lesson_source_text(lesson)
@@ -2549,7 +3043,9 @@ def _ensure_lesson_quiz(lesson_id: str):
 
     title = lesson.get("title") or "Lesson"
     try:
-        payload = _save_quiz(lesson["classroom_id"], lesson["document_id"], owner_id, title, clean, origin="lesson")
+        payload = _save_quiz(
+            lesson["classroom_id"], lesson["document_id"], owner_id, title, clean, origin="lesson"
+        )
     except Exception as e:
         return {"error": f"Saving the quiz failed: {e}"}
 
@@ -2564,8 +3060,13 @@ def _top_up_lesson_bank(lesson_id: str):
     if not rows or not rows[0].get("quiz_id"):
         return
     lesson = rows[0]
-    qq = (supabase.table("quiz_questions").select("question,position")
-          .eq("quiz_id", lesson["quiz_id"]).execute().data) or []
+    qq = (
+        supabase.table("quiz_questions")
+        .select("question,position")
+        .eq("quiz_id", lesson["quiz_id"])
+        .execute()
+        .data
+    ) or []
     need = BANK_SIZE - len(qq)
     if need < 3:
         return
@@ -2574,11 +3075,14 @@ def _top_up_lesson_bank(lesson_id: str):
     if lesson.get("is_bridge"):
         tname = lesson.get("title") or "this topic"
         if lesson.get("topic_id"):
-            trow = supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
+            trow = (
+                supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
+            )
             if trow and trow[0].get("name"):
                 tname = trow[0]["name"]
-        clean, err = _questions_from_topic(tname, need, level=level,
-                                           tag_concept=bool(lesson.get("topic_id")), avoid=avoid)
+        clean, err = _questions_from_topic(
+            tname, need, level=level, tag_concept=bool(lesson.get("topic_id")), avoid=avoid
+        )
     else:
         text = _lesson_source_text(lesson)
         if not text:
@@ -2587,21 +3091,33 @@ def _top_up_lesson_bank(lesson_id: str):
     if err or not clean:
         return
     start = max((r["position"] for r in qq), default=-1) + 1
-    supabase.table("quiz_questions").insert([{
-        "quiz_id": lesson["quiz_id"], "position": start + i, "question": q["question"],
-        "choices": q["choices"], "correct_index": q["correct_index"], "explanation": q["explanation"],
-        "concept_label": (q.get("concept") or "").strip() or None,
-        "concept_key": (_concept_key(q.get("concept")) or None),
-    } for i, q in enumerate(clean)]).execute()
+    supabase.table("quiz_questions").insert(
+        [
+            {
+                "quiz_id": lesson["quiz_id"],
+                "position": start + i,
+                "question": q["question"],
+                "choices": q["choices"],
+                "correct_index": q["correct_index"],
+                "explanation": q["explanation"],
+                "concept_label": (q.get("concept") or "").strip() or None,
+                "concept_key": (_concept_key(q.get("concept")) or None),
+            }
+            for i, q in enumerate(clean)
+        ]
+    ).execute()
 
 
 def _path_lessons_in_order(classroom_id: str):
     """All real (non-checkpoint) path nodes for a classroom, in walk order."""
     rows = (
-        supabase.table("lessons").select("id,quiz_id,kind,unit_order,lesson_order")
+        supabase.table("lessons")
+        .select("id,quiz_id,kind,unit_order,lesson_order")
         .eq("classroom_id", classroom_id)
-        .order("unit_order", desc=False).order("lesson_order", desc=False)
-        .execute().data
+        .order("unit_order", desc=False)
+        .order("lesson_order", desc=False)
+        .execute()
+        .data
     ) or []
     return [r for r in rows if r.get("kind") != "checkpoint"]
 
@@ -2613,7 +3129,7 @@ def _prewarm_lessons(classroom_id: str, after_lesson_id: str = None, count: int 
     lessons = _path_lessons_in_order(classroom_id)
     if after_lesson_id:
         idx = next((i for i, l in enumerate(lessons) if l["id"] == after_lesson_id), -1)
-        lessons = lessons[idx + 1:] if idx >= 0 else lessons
+        lessons = lessons[idx + 1 :] if idx >= 0 else lessons
     warmed = 0
     for l in lessons:
         if warmed >= count:
@@ -2632,7 +3148,9 @@ def _prewarm_lessons(classroom_id: str, after_lesson_id: str = None, count: int 
 
 
 @app.post("/lesson-quiz")
-def lesson_quiz(lesson_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user)):
+def lesson_quiz(
+    lesson_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user)
+):
     """Return one lesson node's quiz (generating on first open), then warm the
     NEXT node in the background so the following tile opens instantly."""
     _require_lesson_owner(user_id, lesson_id)
@@ -2654,29 +3172,57 @@ def _build_ai_course_path(classroom_id: str, owner_id: str, subtopics: list, cou
     per sub-topic (document_id NULL, is_bridge so the quiz path fires), plus a
     final 'review' course-quiz node. Mirrors build_path's bridge block, doc-less.
     """
-    topic_rows = [{
-        "user_id": owner_id, "classroom_id": classroom_id, "name": s["name"],
-        "order_index": i, "source": "ai", "intro": s.get("intro") or "", "is_bridge": True,
-    } for i, s in enumerate(subtopics)]
+    topic_rows = [
+        {
+            "user_id": owner_id,
+            "classroom_id": classroom_id,
+            "name": s["name"],
+            "order_index": i,
+            "source": "ai",
+            "intro": s.get("intro") or "",
+            "is_bridge": True,
+        }
+        for i, s in enumerate(subtopics)
+    ]
     inserted = supabase.table("topics").insert(topic_rows).execute().data or []
     inserted.sort(key=lambda r: r.get("order_index", 0))
 
     lesson_rows = []
     for i, t in enumerate(inserted):
-        lesson_rows.append({
-            "user_id": owner_id, "classroom_id": classroom_id, "document_id": None,
-            "topic_id": t["id"], "unit_order": i, "lesson_order": 0,
-            "kind": "lesson", "title": t["name"], "is_bridge": True,
-            "chunk_start": None, "chunk_end": None, "chunk_ids": [],
-        })
+        lesson_rows.append(
+            {
+                "user_id": owner_id,
+                "classroom_id": classroom_id,
+                "document_id": None,
+                "topic_id": t["id"],
+                "unit_order": i,
+                "lesson_order": 0,
+                "kind": "lesson",
+                "title": t["name"],
+                "is_bridge": True,
+                "chunk_start": None,
+                "chunk_end": None,
+                "chunk_ids": [],
+            }
+        )
     # Final whole-course quiz. No topic_id -> _ensure_lesson_quiz falls back to the
     # title, so it quizzes the overall subject.
-    lesson_rows.append({
-        "user_id": owner_id, "classroom_id": classroom_id, "document_id": None,
-        "topic_id": None, "unit_order": len(inserted), "lesson_order": 999,
-        "kind": "review", "title": f"{course_topic} — course quiz", "is_bridge": True,
-        "chunk_start": None, "chunk_end": None, "chunk_ids": [],
-    })
+    lesson_rows.append(
+        {
+            "user_id": owner_id,
+            "classroom_id": classroom_id,
+            "document_id": None,
+            "topic_id": None,
+            "unit_order": len(inserted),
+            "lesson_order": 999,
+            "kind": "review",
+            "title": f"{course_topic} — course quiz",
+            "is_bridge": True,
+            "chunk_start": None,
+            "chunk_end": None,
+            "chunk_ids": [],
+        }
+    )
     supabase.table("lessons").insert(lesson_rows).execute()
     return len(lesson_rows)
 
@@ -2700,7 +3246,9 @@ def _ensure_lesson_content(lesson_id: str):
         if trow and trow[0].get("name"):
             tname = trow[0]["name"]
     course = None
-    crow = supabase.table("classrooms").select("name").eq("id", lesson["classroom_id"]).execute().data
+    crow = (
+        supabase.table("classrooms").select("name").eq("id", lesson["classroom_id"]).execute().data
+    )
     if crow and crow[0].get("name"):
         course = crow[0]["name"]
 
@@ -2722,7 +3270,7 @@ def _prewarm_lesson_content(classroom_id: str, after_lesson_id: str = None, coun
     lessons = _path_lessons_in_order(classroom_id)
     if after_lesson_id:
         idx = next((i for i, l in enumerate(lessons) if l["id"] == after_lesson_id), -1)
-        lessons = lessons[idx + 1:] if idx >= 0 else lessons
+        lessons = lessons[idx + 1 :] if idx >= 0 else lessons
     warmed = 0
     for l in lessons:
         if warmed >= count:
@@ -2794,22 +3342,42 @@ def _ask_limit(user_id: str):
 # ---------- Natural read-aloud voice (Gemini TTS) ----------
 # The phone's own text-to-speech sounds robotic, so the app asks for audio here.
 # Each call reads one short piece; the app plays piece 1 while piece 2 is made.
-TTS_MODELS = [m.strip() for m in (os.environ.get("TTS_MODELS") or "gemini-3.8-flash-tts,gemini-2.5-flash-preview-tts").split(",") if m.strip()]
+TTS_MODELS = [
+    m.strip()
+    for m in (
+        os.environ.get("TTS_MODELS") or "gemini-3.8-flash-tts,gemini-2.5-flash-preview-tts"
+    ).split(",")
+    if m.strip()
+]
 TTS_VOICES = {"warm": "Sulafat", "upbeat": "Puck", "calm": "Achernar", "clear": "Iapetus"}
 
 
 def _wav(pcm: bytes, rate: int = 24000) -> bytes:
     """Wrap raw 16-bit mono PCM in a WAV header so phones can play it."""
     import struct
-    head = b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+
+    head = (
+        b"RIFF"
+        + struct.pack("<I", 36 + len(pcm))
+        + b"WAVEfmt "
+        + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+    )
     return head + b"data" + struct.pack("<I", len(pcm)) + pcm
 
 
 def _tts_call(model: str, body: dict):
     import urllib.request, base64
+
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers={
-        "Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode(),
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": os.environ["GEMINI_API_KEY"],
+        },
+    )
     with urllib.request.urlopen(req, timeout=45) as r:
         out = json.loads(r.read())
     part = out["candidates"][0]["content"]["parts"][0]["inlineData"]
@@ -2827,10 +3395,24 @@ def synthesize(text: str, style: str = None, voice: str = None) -> bytes:
     last = None
     for model in TTS_MODELS:
         tries = [
-            {"contents": [{"role": "user", "parts": [{"text": text, "speechMetadata": {"style": style}}]}],
-             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"voice": name}}}},
-            {"contents": [{"role": "user", "parts": [{"text": f"Say this in a {style} way: {text}"}]}],
-             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": name}}}}},
+            {
+                "contents": [
+                    {"role": "user", "parts": [{"text": text, "speechMetadata": {"style": style}}]}
+                ],
+                "generationConfig": {
+                    "responseModalities": ["AUDIO"],
+                    "speechConfig": {"voiceConfig": {"voice": name}},
+                },
+            },
+            {
+                "contents": [
+                    {"role": "user", "parts": [{"text": f"Say this in a {style} way: {text}"}]}
+                ],
+                "generationConfig": {
+                    "responseModalities": ["AUDIO"],
+                    "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": name}}},
+                },
+            },
         ]
         for body in tries:
             try:
@@ -2864,14 +3446,21 @@ def speak_check():
 # Fixed demo lines so anyone choosing a voice can hear it. No user text is
 # accepted here, and each sample is made once and kept in memory.
 SAMPLE_LINES = {
-    "plain": ("Before 1521, most people in the islands lived in barangays: small, self-ruling communities "
-              "of thirty to a hundred families. Each one was led by a datu, who settled disputes with the elders "
-              "and managed trade with nearby barangays."),
-    "gossip": ("Okay, so you know how every barangay had a datu? Grabe, he was basically the boss of everything! "
-               "He settled fights with the elders, led everyone in war, and handled all the trading. "
-               "And the trading? Super big deal."),
+    "plain": (
+        "Before 1521, most people in the islands lived in barangays: small, self-ruling communities "
+        "of thirty to a hundred families. Each one was led by a datu, who settled disputes with the elders "
+        "and managed trade with nearby barangays."
+    ),
+    "gossip": (
+        "Okay, so you know how every barangay had a datu? Grabe, he was basically the boss of everything! "
+        "He settled fights with the elders, led everyone in war, and handled all the trading. "
+        "And the trading? Super big deal."
+    ),
 }
-SAMPLE_TONES = {"plain": "warm, friendly tutor, natural pace", "gossip": "excited and gossipy, like sharing juicy news with a friend"}
+SAMPLE_TONES = {
+    "plain": "warm, friendly tutor, natural pace",
+    "gossip": "excited and gossipy, like sharing juicy news with a friend",
+}
 _samples = {}
 
 
@@ -2886,11 +3475,17 @@ def voice_sample(voice: str = "warm", tone: str = "plain"):
         except Exception:
             raise HTTPException(503, "The voice is busy. Try again in a minute.")
     from fastapi.responses import Response
+
     return Response(content=_samples[key], media_type="audio/wav")
 
 
 @app.post("/speak")
-def speak(text: str = Body(..., embed=True), style: str = Body(None, embed=True), voice: str = Body(None, embed=True), user_id: str = Depends(verify_user)):
+def speak(
+    text: str = Body(..., embed=True),
+    style: str = Body(None, embed=True),
+    voice: str = Body(None, embed=True),
+    user_id: str = Depends(verify_user),
+):
     """One piece of read-aloud audio (WAV). The app falls back to the phone voice on error."""
     rate_limit(user_id, "speak", 60, 60)
     text = (text or "").strip()[:1200]
@@ -2901,6 +3496,7 @@ def speak(text: str = Body(..., embed=True), style: str = Body(None, embed=True)
     except Exception:
         raise HTTPException(503, "The voice is busy. Using the phone voice instead.")
     from fastapi.responses import Response
+
     return Response(content=audio, media_type="audio/wav")
 
 
@@ -2908,8 +3504,15 @@ def speak(text: str = Body(..., embed=True), style: str = Body(None, embed=True)
 def ask_quota(classroom_id: str, user_id: str = Depends(verify_user)):
     _require_classroom_owner(user_id, classroom_id)
     limit, plan = _ask_limit(user_id)
-    rows = (supabase.table("ask_usage").select("count").eq("user_id", user_id)
-            .eq("classroom_id", classroom_id).eq("day", _manila_today()).execute().data)
+    rows = (
+        supabase.table("ask_usage")
+        .select("count")
+        .eq("user_id", user_id)
+        .eq("classroom_id", classroom_id)
+        .eq("day", _manila_today())
+        .execute()
+        .data
+    )
     return {"used": rows[0]["count"] if rows else 0, "limit": limit, "plan": plan}
 
 
@@ -2920,15 +3523,24 @@ def teach_me(topic: str, user_id: str = Depends(verify_user)):
     topic = (topic or "").strip()[:120]
     if not topic:
         return {"error": "Tell me what you'd like to learn."}
-    rate_limit(user_id, "teach-me", 5, 3600)   # 5/hour — multi-call generation
+    rate_limit(user_id, "teach-me", 5, 3600)  # 5/hour — multi-call generation
 
     subtopics, _sources, err = _syllabus_from_topic(topic, level=_learner_level(user_id))
     if err:
         return {"error": err}
 
-    ins = supabase.table("classrooms").insert({
-        "user_id": user_id, "name": topic[:80], "origin": "ai_course",
-    }).execute().data
+    ins = (
+        supabase.table("classrooms")
+        .insert(
+            {
+                "user_id": user_id,
+                "name": topic[:80],
+                "origin": "ai_course",
+            }
+        )
+        .execute()
+        .data
+    )
     if not ins:
         return {"error": "Could not create the course."}
     classroom_id = ins[0]["id"]
@@ -2944,7 +3556,9 @@ def teach_me(topic: str, user_id: str = Depends(verify_user)):
 
 
 @app.post("/lesson-content")
-def lesson_content(lesson_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user)):
+def lesson_content(
+    lesson_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user)
+):
     """Return one lesson's teaching content (generating on first open), then warm
     the NEXT lesson's content in the background so it opens instantly."""
     _require_lesson_owner(user_id, lesson_id)
@@ -2952,12 +3566,19 @@ def lesson_content(lesson_id: str, background_tasks: BackgroundTasks, user_id: s
     if isinstance(payload, dict) and not payload.get("error"):
         rows = supabase.table("lessons").select("classroom_id").eq("id", lesson_id).execute().data
         if rows:
-            background_tasks.add_task(_prewarm_lesson_content, rows[0]["classroom_id"], lesson_id, 1)
+            background_tasks.add_task(
+                _prewarm_lesson_content, rows[0]["classroom_id"], lesson_id, 1
+            )
     return payload
 
 
 @app.post("/prewarm-lessons")
-def prewarm_lessons(classroom_id: str, background_tasks: BackgroundTasks, user_id: str = Depends(verify_user), count: int = 2):
+def prewarm_lessons(
+    classroom_id: str,
+    background_tasks: BackgroundTasks,
+    user_id: str = Depends(verify_user),
+    count: int = 2,
+):
     """Warm the next `count` uncached tiles for a classroom in the background and
     return immediately. The app calls this when the path screen opens so the
     current (and next) tile are ready before they're tapped."""
@@ -2975,8 +3596,11 @@ def _ensure_doc_connected(owner_id, doc_id):
     Cheap: no LLM calls. Adds 'related' edges (which recompute_connections keeps).
     """
     nodes = (
-        supabase.table("brain_nodes").select("id,embedding")
-        .eq("document_id", doc_id).execute().data
+        supabase.table("brain_nodes")
+        .select("id,embedding")
+        .eq("document_id", doc_id)
+        .execute()
+        .data
     ) or []
     if len(nodes) < 2:
         return 0
@@ -2987,8 +3611,11 @@ def _ensure_doc_connected(owner_id, doc_id):
 
     # Build adjacency from edges that live entirely inside this handout
     all_edges = (
-        supabase.table("brain_edges").select("source_node_id,target_node_id")
-        .eq("user_id", owner_id).execute().data
+        supabase.table("brain_edges")
+        .select("source_node_id,target_node_id")
+        .eq("user_id", owner_id)
+        .execute()
+        .data
     ) or []
     adj = {i: set() for i in ids}
     for e in all_edges:
@@ -3031,10 +3658,15 @@ def _ensure_doc_connected(owner_id, doc_id):
                     best_sim, best = sim, (a, b)
         a, b = best
         s, t = sorted([a, b])
-        new_edges.append({
-            "user_id": owner_id, "source_node_id": s, "target_node_id": t,
-            "relationship": "related concept", "kind": "related",
-        })
+        new_edges.append(
+            {
+                "user_id": owner_id,
+                "source_node_id": s,
+                "target_node_id": t,
+                "relationship": "related concept",
+                "kind": "related",
+            }
+        )
         comps[0] = base + other
         comps.pop(1)
 
@@ -3044,8 +3676,14 @@ def _ensure_doc_connected(owner_id, doc_id):
         ).execute()
     return len(new_edges)
 
+
 @app.post("/build-brain")
-def build_brain(classroom_id: str, document_id: str = None, force: bool = False, user_id: str = Depends(verify_user)):
+def build_brain(
+    classroom_id: str,
+    document_id: str = None,
+    force: bool = False,
+    user_id: str = Depends(verify_user),
+):
     """Build each handout's concept brain ONCE (thoroughly), then connect them.
 
     Extraction is the expensive part and only runs for handouts not yet built
@@ -3053,21 +3691,32 @@ def build_brain(classroom_id: str, document_id: str = None, force: bool = False,
     brains together is cheap and always re-run, so deletes/additions stay tidy.
     """
     _require_classroom_owner(user_id, classroom_id)
-    rate_limit(user_id, "build-brain", 2, 3600)      # 2/hour — most expensive job
+    rate_limit(user_id, "build-brain", 2, 3600)  # 2/hour — most expensive job
     owner_id = (
-        supabase.table("classrooms").select("user_id")
-        .eq("id", classroom_id).single().execute().data["user_id"]
+        supabase.table("classrooms")
+        .select("user_id")
+        .eq("id", classroom_id)
+        .single()
+        .execute()
+        .data["user_id"]
     )
 
     if document_id:
         target_docs = (
-            supabase.table("documents").select("id,brain_built")
-            .eq("id", document_id).execute().data
+            supabase.table("documents")
+            .select("id,brain_built")
+            .eq("id", document_id)
+            .execute()
+            .data
         )
     else:
         target_docs = (
-            supabase.table("documents").select("id,brain_built")
-            .eq("classroom_id", classroom_id).eq("status", "ready").execute().data
+            supabase.table("documents")
+            .select("id,brain_built")
+            .eq("classroom_id", classroom_id)
+            .eq("status", "ready")
+            .execute()
+            .data
         ) or []
 
     if not target_docs:
@@ -3083,8 +3732,12 @@ def build_brain(classroom_id: str, document_id: str = None, force: bool = False,
         supabase.table("brain_nodes").delete().eq("document_id", doc_id).execute()
 
         chunks = (
-            supabase.table("document_chunks").select("content")
-            .eq("document_id", doc_id).order("chunk_index").execute().data
+            supabase.table("document_chunks")
+            .select("content")
+            .eq("document_id", doc_id)
+            .order("chunk_index")
+            .execute()
+            .data
         )
         if not chunks:
             continue
@@ -3101,7 +3754,7 @@ def build_brain(classroom_id: str, document_id: str = None, force: bool = False,
         if cur:
             batches.append("\n\n".join(cur))
 
-        concept_summary = {}   # label_key -> (label, summary)
+        concept_summary = {}  # label_key -> (label, summary)
         all_links = []
         brain_ctx = _classroom_context(classroom_id)
         for btext in batches:
@@ -3152,11 +3805,18 @@ Text:
                 emb = embed_text(f"{label}. {summary}", "RETRIEVAL_DOCUMENT")
             except Exception:
                 emb = None
-            node_rows.append({
-                "user_id": owner_id, "classroom_id": classroom_id, "document_id": doc_id,
-                "label": label, "label_key": key, "summary": summary,
-                "embedding": emb, "source": "pdf",
-            })
+            node_rows.append(
+                {
+                    "user_id": owner_id,
+                    "classroom_id": classroom_id,
+                    "document_id": doc_id,
+                    "label": label,
+                    "label_key": key,
+                    "summary": summary,
+                    "embedding": emb,
+                    "source": "pdf",
+                }
+            )
 
         supabase.table("brain_nodes").upsert(
             node_rows, on_conflict="user_id,document_id,label_key", ignore_duplicates=True
@@ -3164,8 +3824,11 @@ Text:
 
         # Within-handout edges from the model
         this_doc = (
-            supabase.table("brain_nodes").select("id,label_key")
-            .eq("document_id", doc_id).execute().data
+            supabase.table("brain_nodes")
+            .select("id,label_key")
+            .eq("document_id", doc_id)
+            .execute()
+            .data
         )
         id_by_key = {n["label_key"]: n["id"] for n in this_doc}
         edge_rows, edge_seen = [], set()
@@ -3178,13 +3841,20 @@ Text:
             if (s, t) in edge_seen:
                 continue
             edge_seen.add((s, t))
-            edge_rows.append({
-                "user_id": owner_id, "source_node_id": s, "target_node_id": t,
-                "relationship": (link.get("relationship") or "").strip(), "kind": "related",
-            })
+            edge_rows.append(
+                {
+                    "user_id": owner_id,
+                    "source_node_id": s,
+                    "target_node_id": t,
+                    "relationship": (link.get("relationship") or "").strip(),
+                    "kind": "related",
+                }
+            )
         if edge_rows:
             supabase.table("brain_edges").upsert(
-                edge_rows, on_conflict="user_id,source_node_id,target_node_id", ignore_duplicates=True
+                edge_rows,
+                on_conflict="user_id,source_node_id,target_node_id",
+                ignore_duplicates=True,
             ).execute()
 
         supabase.table("documents").update({"brain_built": True}).eq("id", doc_id).execute()
@@ -3193,8 +3863,7 @@ Text:
     # Make sure each handout's OWN concept map is one connected graph (cheap, no LLM).
     # This is what fixes lone/floating concepts after reading a handout.
     class_docs = (
-        supabase.table("documents").select("id")
-        .eq("classroom_id", classroom_id).execute().data
+        supabase.table("documents").select("id").eq("classroom_id", classroom_id).execute().data
     ) or []
     for cd in class_docs:
         _ensure_doc_connected(owner_id, cd["id"])
@@ -3209,7 +3878,13 @@ def delete_document(document_id: str, user_id: str = Depends(verify_user)):
     """Remove a handout completely: its file, chunks, and row. Its brain nodes
     cascade away, then we reconnect any concepts left stranded by the gap."""
     _require_document_owner(user_id, document_id)
-    rows = supabase.table("documents").select("storage_path,user_id").eq("id", document_id).execute().data
+    rows = (
+        supabase.table("documents")
+        .select("storage_path,user_id")
+        .eq("id", document_id)
+        .execute()
+        .data
+    )
     if not rows:
         return {"error": "Document not found."}
     storage_path = rows[0]["storage_path"]
@@ -3237,19 +3912,28 @@ def delete_classroom(classroom_id: str, user_id: str = Depends(verify_user)):
     _require_classroom_owner(user_id, classroom_id)
     paths = []
     for table in ("documents", "lesson_plans"):
-        rows = supabase.table(table).select("storage_path").eq("classroom_id", classroom_id).execute().data
+        rows = (
+            supabase.table(table)
+            .select("storage_path")
+            .eq("classroom_id", classroom_id)
+            .execute()
+            .data
+        )
         paths += [r["storage_path"] for r in rows if r.get("storage_path")]
     try:
         for i in range(0, len(paths), 100):
-            supabase.storage.from_("handouts").remove(paths[i:i + 100])
+            supabase.storage.from_("handouts").remove(paths[i : i + 100])
     except Exception:
         _log.exception("delete-classroom: could not remove files")
-        raise HTTPException(status_code=502, detail="Could not delete the handouts. Nothing else was removed, please try again.")
+        raise HTTPException(
+            status_code=502,
+            detail="Could not delete the handouts. Nothing else was removed, please try again.",
+        )
     supabase.table("classrooms").delete().eq("id", classroom_id).execute()
     try:
         recompute_connections(user_id)
     except Exception:
-        _log.exception("delete-classroom: reconnect failed")   # the subject is already gone
+        _log.exception("delete-classroom: reconnect failed")  # the subject is already gone
     return {"deleted": True}
 
 
@@ -3260,13 +3944,15 @@ def delete_account(user_id: str = Depends(verify_user)):
     paths = []
     for table in ("documents", "lesson_plans"):
         try:
-            rows = supabase.table(table).select("storage_path").eq("user_id", user_id).execute().data
+            rows = (
+                supabase.table(table).select("storage_path").eq("user_id", user_id).execute().data
+            )
             paths += [r["storage_path"] for r in rows if r.get("storage_path")]
         except Exception:
             pass
     for i in range(0, len(paths), 100):
         try:
-            supabase.storage.from_("handouts").remove(paths[i:i + 100])
+            supabase.storage.from_("handouts").remove(paths[i : i + 100])
         except Exception:
             pass
     supabase.auth.admin.delete_user(user_id)
@@ -3297,8 +3983,12 @@ def connect_brain(classroom_id: str, user_id: str = Depends(verify_user)):
     """Cheaply re-connect the existing handout brains (no re-extraction)."""
     _require_classroom_owner(user_id, classroom_id)
     owner_id = (
-        supabase.table("classrooms").select("user_id")
-        .eq("id", classroom_id).single().execute().data["user_id"]
+        supabase.table("classrooms")
+        .select("user_id")
+        .eq("id", classroom_id)
+        .single()
+        .execute()
+        .data["user_id"]
     )
     bridges = recompute_connections(owner_id)
     return {"bridges": bridges}

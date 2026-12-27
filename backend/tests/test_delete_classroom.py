@@ -1,12 +1,19 @@
 """Run: python -m unittest discover -s backend/tests"""
+
 import os
 import sys
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-os.environ.update(SUPABASE_URL="http://localhost:1", SUPABASE_KEY="test", SUPABASE_SERVICE_KEY="test",
-                  SUPABASE_SERVICE_ROLE_KEY="test", GEMINI_API_KEY="test", SENTRY_DSN="")
+os.environ.update(
+    SUPABASE_URL="http://localhost:1",
+    SUPABASE_KEY="test",
+    SUPABASE_SERVICE_KEY="test",
+    SUPABASE_SERVICE_ROLE_KEY="test",
+    GEMINI_API_KEY="test",
+    SENTRY_DSN="",
+)
 with mock.patch("supabase.create_client", return_value=mock.MagicMock()):
     import main
 from fastapi import HTTPException
@@ -14,8 +21,11 @@ from fastapi import HTTPException
 ROWS = {
     "classrooms": [{"id": "c1", "user_id": "me"}, {"id": "c2", "user_id": "me"}],
     "documents": [{"classroom_id": "c1", "storage_path": f"me/{i}.pdf"} for i in range(130)]
-                 + [{"classroom_id": "c2", "storage_path": "me/keep.pdf"}],
-    "lesson_plans": [{"classroom_id": "c1", "storage_path": "me/plan.pdf"}, {"classroom_id": "c1", "storage_path": None}],
+    + [{"classroom_id": "c2", "storage_path": "me/keep.pdf"}],
+    "lesson_plans": [
+        {"classroom_id": "c1", "storage_path": "me/plan.pdf"},
+        {"classroom_id": "c1", "storage_path": None},
+    ],
 }
 
 
@@ -63,7 +73,10 @@ class Query:
 
 class DeleteClassroom(unittest.TestCase):
     def run_it(self, db, user="me"):
-        with mock.patch.object(main, "supabase", db), mock.patch.object(main, "recompute_connections"):
+        with (
+            mock.patch.object(main, "supabase", db),
+            mock.patch.object(main, "recompute_connections"),
+        ):
             return main.delete_classroom("c1", user)
 
     def test_removes_every_file_of_that_subject_then_the_row(self):

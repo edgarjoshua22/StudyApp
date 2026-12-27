@@ -1,18 +1,32 @@
-import React, { useState, useCallback } from 'react';
-import { View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
-import { Text } from './ui/AppText';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
-import { palette, fonts } from '../lib/theme';
+import { fonts, palette } from '../lib/theme';
+import { Text } from './ui/AppText';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 const GOALS = [7, 14, 30, 50, 100, 200, 365];
 
-function ymd(d) { return d.toLocaleDateString('en-CA'); }
+function ymd(d) {
+  return d.toLocaleDateString('en-CA');
+}
 
 export default function StreakScreen({ navigation }) {
   const insets = useSafeAreaInsets();
@@ -21,21 +35,32 @@ export default function StreakScreen({ navigation }) {
   const today = new Date();
   const [view, setView] = useState({ year: today.getFullYear(), month: today.getMonth() });
 
-  useFocusEffect(useCallback(() => { load(); }, []));
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, []),
+  );
 
   async function load() {
     setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     const { data } = await supabase
       .from('profiles')
       .select('current_streak,longest_streak,last_active_date')
-      .eq('id', user?.id).maybeSingle();
+      .eq('id', user?.id)
+      .maybeSingle();
     setProfile(data || null);
     setLoading(false);
   }
 
   const todayStr = ymd(today);
-  const yStr = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })();
+  const yStr = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return ymd(d);
+  })();
   const alive = profile?.last_active_date === todayStr || profile?.last_active_date === yStr;
   const streak = alive ? (profile?.current_streak ?? 0) : 0;
   const longest = profile?.longest_streak ?? 0;
@@ -44,14 +69,17 @@ export default function StreakScreen({ navigation }) {
   // last_active_date (clamped to the streak count).
   const activeSet = new Set();
   if (streak > 0) {
-    const anchor = profile?.last_active_date ? new Date(profile.last_active_date + 'T00:00:00') : today;
+    const anchor = profile?.last_active_date
+      ? new Date(profile.last_active_date + 'T00:00:00')
+      : today;
     for (let i = 0; i < streak; i++) {
-      const d = new Date(anchor); d.setDate(anchor.getDate() - i);
+      const d = new Date(anchor);
+      d.setDate(anchor.getDate() - i);
       activeSet.add(ymd(d));
     }
   }
 
-  const nextGoal = GOALS.find((g) => g > streak) || (streak + 1);
+  const nextGoal = GOALS.find((g) => g > streak) || streak + 1;
   const goalPct = Math.min(streak / nextGoal, 1);
 
   // Build the month grid
@@ -65,8 +93,15 @@ export default function StreakScreen({ navigation }) {
 
   function shiftMonth(delta) {
     setView((v) => {
-      let m = v.month + delta, y = v.year;
-      if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
+      let m = v.month + delta,
+        y = v.year;
+      if (m < 0) {
+        m = 11;
+        y--;
+      } else if (m > 11) {
+        m = 0;
+        y++;
+      }
       return { year: y, month: m };
     });
   }
@@ -84,7 +119,10 @@ export default function StreakScreen({ navigation }) {
       {/* Orange hero */}
       <View style={[styles.hero, { paddingTop: insets.top + 8 }]}>
         <View style={styles.heroTop}>
-          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
             <Ionicons name="chevron-back" size={26} color={palette.ink} />
           </TouchableOpacity>
           <Text style={styles.heroBarTitle}>Streak</Text>
@@ -111,16 +149,28 @@ export default function StreakScreen({ navigation }) {
         <Text style={styles.sectionTitle}>Days you studied</Text>
         <View style={styles.calCard}>
           <View style={styles.calHead}>
-            <TouchableOpacity onPress={() => shiftMonth(-1)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity
+              onPress={() => shiftMonth(-1)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="chevron-back" size={22} color={palette.inkSoft} />
             </TouchableOpacity>
-            <Text style={styles.calMonth}>{MONTHS[view.month]} {view.year}</Text>
-            <TouchableOpacity onPress={() => shiftMonth(1)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Text style={styles.calMonth}>
+              {MONTHS[view.month]} {view.year}
+            </Text>
+            <TouchableOpacity
+              onPress={() => shiftMonth(1)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Ionicons name="chevron-forward" size={22} color={palette.inkSoft} />
             </TouchableOpacity>
           </View>
           <View style={styles.calRow}>
-            {WEEKDAYS.map((w) => <Text key={w} style={styles.calWeekday}>{w}</Text>)}
+            {WEEKDAYS.map((w) => (
+              <Text key={w} style={styles.calWeekday}>
+                {w}
+              </Text>
+            ))}
           </View>
           {Array.from({ length: cells.length / 7 }).map((_, r) => (
             <View key={r} style={styles.calRow}>
@@ -131,12 +181,18 @@ export default function StreakScreen({ navigation }) {
                 const isActive = activeSet.has(ds);
                 return (
                   <View key={c} style={styles.calCell}>
-                    <View style={[
-                      styles.calDay,
-                      isActive && styles.calDayActive,
-                      isToday && styles.calDayToday,
-                    ]}>
-                      <Text style={[styles.calDayText, (isActive || isToday) && styles.calDayTextOn]}>{d}</Text>
+                    <View
+                      style={[
+                        styles.calDay,
+                        isActive && styles.calDayActive,
+                        isToday && styles.calDayToday,
+                      ]}
+                    >
+                      <Text
+                        style={[styles.calDayText, (isActive || isToday) && styles.calDayTextOn]}
+                      >
+                        {d}
+                      </Text>
                     </View>
                   </View>
                 );
@@ -150,7 +206,9 @@ export default function StreakScreen({ navigation }) {
           <View style={styles.goalRow}>
             <Ionicons name="flag" size={22} color={palette.orange} />
             <Text style={styles.goalText}>{nextGoal}-day streak</Text>
-            <Text style={styles.goalCount}>{streak} / {nextGoal}</Text>
+            <Text style={styles.goalCount}>
+              {streak} / {nextGoal}
+            </Text>
           </View>
           <View style={styles.goalTrack}>
             <View style={[styles.goalFill, { width: `${goalPct * 100}%` }]} />
@@ -172,24 +230,64 @@ const styles = StyleSheet.create({
   heroNum: { color: palette.ink, fontSize: 72, fontWeight: '900', lineHeight: 76 },
   heroLabel: { fontFamily: fonts.hand, color: palette.redPen, fontSize: 30 },
 
-  freezeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.note,
-    borderRadius: 12, borderLeftWidth: 6, borderLeftColor: palette.noteEdge, padding: 16, marginBottom: 22 },
+  freezeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: palette.note,
+    borderRadius: 12,
+    borderLeftWidth: 6,
+    borderLeftColor: palette.noteEdge,
+    padding: 16,
+    marginBottom: 22,
+  },
   freezeText: { flex: 1, color: palette.inkSoft, fontSize: 14, fontWeight: '600', lineHeight: 20 },
 
   sectionTitle: { fontSize: 20, fontWeight: '800', color: palette.ink, marginBottom: 12 },
-  calCard: { backgroundColor: palette.bg, borderRadius: 14, padding: 14, marginBottom: 24, borderWidth: 2, borderColor: palette.ink },
-  calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  calCard: {
+    backgroundColor: palette.bg,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 24,
+    borderWidth: 2,
+    borderColor: palette.ink,
+  },
+  calHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
   calMonth: { fontSize: 16, fontWeight: '800', color: palette.ink },
   calRow: { flexDirection: 'row' },
-  calWeekday: { flex: 1, textAlign: 'center', color: palette.hint, fontSize: 13, fontWeight: '700', marginBottom: 8 },
+  calWeekday: {
+    flex: 1,
+    textAlign: 'center',
+    color: palette.hint,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
   calCell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
-  calDay: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  calDay: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   calDayActive: { backgroundColor: palette.orange },
   calDayToday: { backgroundColor: palette.highlight },
   calDayText: { fontSize: 14, fontWeight: '700', color: palette.inkSoft },
   calDayTextOn: { color: palette.white },
 
-  goalCard: { backgroundColor: palette.bg, borderRadius: 14, padding: 16, borderWidth: 2, borderColor: palette.ink },
+  goalCard: {
+    backgroundColor: palette.bg,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 2,
+    borderColor: palette.ink,
+  },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   goalText: { flex: 1, fontSize: 15, fontWeight: '800', color: palette.ink },
   goalCount: { fontSize: 14, fontWeight: '700', color: palette.inkSoft },

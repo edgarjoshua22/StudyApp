@@ -1,20 +1,28 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, Alert, Linking, TouchableOpacity } from 'react-native';
-import { Text } from './ui/AppText';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../lib/api';
-import { palette, space, radius, type, shadow } from '../lib/theme';
-import { Card, GradientButton, RichText, ScreenHeader, Fox } from './ui';
+import { palette, radius, shadow, space, type } from '../lib/theme';
 import ListenPanel from './ListenPanel';
+import { Card, Fox, GradientButton, RichText, ScreenHeader } from './ui';
+import { Text } from './ui/AppText';
 
 // Phase 4 — the "read the lesson" screen for AI courses. Fetches the lesson's
 // cached teaching content (generated on first open), shows a tight explainer +
 // key points, then launches the quiz. Reuses /lesson-quiz for the quiz itself.
 export default function LessonScreen({ route, navigation }) {
-  const { lesson, classroom } = route.params;   // lesson: {id, topic_id, title}; classroom: {id, name}
+  const { lesson, classroom } = route.params; // lesson: {id, topic_id, title}; classroom: {id, name}
   const [loading, setLoading] = useState(true);
-  const [content, setContent] = useState(null);  // { explanation, key_points }
+  const [content, setContent] = useState(null); // { explanation, key_points }
   const [err, setErr] = useState(null);
   const [starting, setStarting] = useState(false);
 
@@ -33,13 +41,20 @@ export default function LessonScreen({ route, navigation }) {
     }
   }, [lesson.id]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   // Pretty host label for a source URL (e.g. "ocw.mit.edu").
   function hostOf(url) {
     try {
-      return (url || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
-    } catch { return url; }
+      return (url || '')
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .split('/')[0];
+    } catch {
+      return url;
+    }
   }
   function openSource(url) {
     if (url) Linking.openURL(url).catch(() => {});
@@ -67,7 +82,11 @@ export default function LessonScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScreenHeader title={classroom?.name || 'Lesson'} onBack={() => navigation.goBack()} safeTop={false} />
+      <ScreenHeader
+        title={classroom?.name || 'Lesson'}
+        onBack={() => navigation.goBack()}
+        safeTop={false}
+      />
 
       {loading ? (
         <View style={styles.center}>
@@ -78,15 +97,23 @@ export default function LessonScreen({ route, navigation }) {
         <View style={styles.center}>
           <Fox size={90} mood="sad" sticker />
           <Text style={styles.errText}>{err}</Text>
-          <GradientButton title="Try again" onPress={load} style={{ marginTop: space.lg, minWidth: 160 }} />
-          <Text style={styles.skip} onPress={startQuiz}>Skip to the quiz</Text>
+          <GradientButton
+            title="Try again"
+            onPress={load}
+            style={{ marginTop: space.lg, minWidth: 160 }}
+          />
+          <Text style={styles.skip} onPress={startQuiz}>
+            Skip to the quiz
+          </Text>
         </View>
       ) : (
         <>
           <ScrollView contentContainerStyle={{ padding: space.xl, paddingBottom: space.xl }}>
             <Text style={styles.lessonTitle}>{lesson.title}</Text>
-            <ListenPanel lesson={lesson}
-              plainText={`${lesson.title}. ${content?.explanation || ''} Key points. ${(content?.key_points || []).join(' ')}`} />
+            <ListenPanel
+              lesson={lesson}
+              plainText={`${lesson.title}. ${content?.explanation || ''} Key points. ${(content?.key_points || []).join(' ')}`}
+            />
             <RichText text={content?.explanation || ''} style={styles.explanation} />
 
             {content?.key_points?.length ? (
@@ -94,7 +121,9 @@ export default function LessonScreen({ route, navigation }) {
                 <Text style={styles.kpHeader}>Key points</Text>
                 {content.key_points.map((k, i) => (
                   <View key={i} style={[styles.kpRow, i > 0 && styles.kpDivider]}>
-                    <View style={styles.kpDot}><Text style={styles.kpDotText}>{i + 1}</Text></View>
+                    <View style={styles.kpDot}>
+                      <Text style={styles.kpDotText}>{i + 1}</Text>
+                    </View>
                     <Text style={styles.kpText}>{k}</Text>
                   </View>
                 ))}
@@ -116,8 +145,12 @@ export default function LessonScreen({ route, navigation }) {
                     activeOpacity={0.6}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.srcTitle} numberOfLines={2}>{s.title || hostOf(s.url)}</Text>
-                      <Text style={styles.srcHost} numberOfLines={1}>{hostOf(s.url)}</Text>
+                      <Text style={styles.srcTitle} numberOfLines={2}>
+                        {s.title || hostOf(s.url)}
+                      </Text>
+                      <Text style={styles.srcHost} numberOfLines={1}>
+                        {hostOf(s.url)}
+                      </Text>
                     </View>
                     <Ionicons name="open-outline" size={16} color={palette.primary} />
                   </TouchableOpacity>
@@ -143,8 +176,11 @@ export default function LessonScreen({ route, navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: palette.bgSoft },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: space.lg, paddingVertical: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
   },
   headerTitle: { ...type.h3, flex: 1, textAlign: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
@@ -158,8 +194,14 @@ const styles = StyleSheet.create({
   kpRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: space.md },
   kpDivider: { borderTopWidth: 1, borderTopColor: palette.lineSoft },
   kpDot: {
-    width: 24, height: 24, borderRadius: 12, backgroundColor: palette.primarySoft,
-    alignItems: 'center', justifyContent: 'center', marginRight: space.md, marginTop: 1,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: palette.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: space.md,
+    marginTop: 1,
   },
   kpDotText: { color: palette.primaryDark, fontWeight: '800', fontSize: 13 },
   kpText: { ...type.body, flex: 1, lineHeight: 22 },
@@ -170,6 +212,9 @@ const styles = StyleSheet.create({
   srcTitle: { ...type.body, fontWeight: '600', color: palette.ink },
   srcHost: { ...type.caption, color: palette.primary, marginTop: 2 },
   footer: {
-    padding: space.xl, borderTopWidth: 1, borderTopColor: palette.line, backgroundColor: palette.bg,
+    padding: space.xl,
+    borderTopWidth: 1,
+    borderTopColor: palette.line,
+    backgroundColor: palette.bg,
   },
 });

@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Text } from './AppText';
+import { StyleSheet, View } from 'react-native';
 import { palette, radius, space } from '../../lib/theme';
+import { Text } from './AppText';
 
 // Section title with an optional emoji chip and a right-aligned action.
 export default function SectionHeader({ title, emoji, right, color = palette.primarySoft, style }) {
@@ -21,6 +21,12 @@ export default function SectionHeader({ title, emoji, right, color = palette.pri
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
-  dot: { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', },
+  dot: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: { fontSize: 22, fontWeight: '700', color: palette.ink, letterSpacing: -0.4 },
 });

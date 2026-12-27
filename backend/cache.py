@@ -10,6 +10,7 @@ A failed connection is NOT cached forever: we back off and retry, so Redis that
 comes up (or gets wired in) shortly after boot connects on its own. The last
 error is exposed via redis_status() for the /models debug endpoint.
 """
+
 import os
 import time
 
@@ -33,6 +34,7 @@ def get_redis():
         return None  # still backing off from a recent failure
     try:
         import redis
+
         client = redis.from_url(
             url,
             socket_connect_timeout=3,

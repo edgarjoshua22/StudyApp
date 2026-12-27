@@ -29,9 +29,7 @@
         "noReactNativeRawText": {
           "level": "error",
           "options": {
-            "skip": [
-              "KitNote"
-            ]
+            "skip": ["KitNote"]
           }
         }
       }

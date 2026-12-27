@@ -1,10 +1,17 @@
 import React from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
-import { Text } from './AppText';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 import { palette, radius } from '../../lib/theme';
+import { Text } from './AppText';
 
 // Small rounded chip. Solid accent when active, soft tint when not.
-export default function Pill({ label, active, color = palette.primary, soft = palette.primarySoft, onPress, style }) {
+export default function Pill({
+  label,
+  active,
+  color = palette.primary,
+  soft = palette.primarySoft,
+  onPress,
+  style,
+}) {
   return (
     <TouchableOpacity
       activeOpacity={0.8}
@@ -18,6 +25,11 @@ export default function Pill({ label, active, color = palette.primary, soft = pa
 }
 
 const styles = StyleSheet.create({
-  pill: { paddingVertical: 7, paddingHorizontal: 14, borderRadius: radius.pill, alignSelf: 'flex-start', },
+  pill: {
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    alignSelf: 'flex-start',
+  },
   text: { fontSize: 14, fontWeight: '800' },
 });
