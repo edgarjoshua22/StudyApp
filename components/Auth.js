@@ -32,7 +32,8 @@ export default function Auth() {
     const problem = signUpProblem(email, password);
     if (problem) return Alert.alert('Almost there', problem);
     setLoading(true);
-    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password,
+      options: { emailRedirectTo: Linking.createURL('auth-callback') } });   // the link in the email opens the app
     setLoading(false);
     if (error) return Alert.alert('Sign up failed', error.message);
     // Supabase answers an address that already has an account with an empty identity list.
