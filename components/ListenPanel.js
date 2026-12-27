@@ -1,19 +1,16 @@
 // "Listen to this lesson": Kit reads the lesson aloud, as it is or retold the
-// way the student asks ("simpler", "like gossip"). Students can type or say
-// their own way, and their own ways are kept as buttons for next time.
+// way the student picks ("simpler", "like gossip").
 import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import { Text, TextInput } from './ui/AppText';
+import { Text } from './ui/AppText';
 import { apiFetch } from '../lib/api';
-import { speak, stopSpeaking, useVoiceInput, getVoice, setVoice, listPhoneVoices, openPhoneVoiceSettings, saveAudio } from '../lib/voice';
+import { speak, stopSpeaking, getVoice, setVoice, listPhoneVoices, openPhoneVoiceSettings, saveAudio } from '../lib/voice';
 import { palette, fonts, space, radius } from '../lib/theme';
 
 const PLAIN = 'Read it as it is';
 const PRESETS = [PLAIN, 'Simpler', 'Like gossip', 'Like a story', 'Like I\'m 10'];
 const SPEEDS = [1, 1.25, 1.5];
-const SAVED = 'listen.myStyles';
 const VOICES = [['warm', 'Warm'], ['upbeat', 'Upbeat'], ['calm', 'Calm'], ['clear', 'Clear']];
 // How the voice should sound for each way of explaining.
 const TONE = {
@@ -26,8 +23,6 @@ const TONE = {
 
 export default function ListenPanel({ lesson, plainText }) {
   const [style, setStyle] = useState(PLAIN);
-  const [mine, setMine] = useState([]);        // the student's own saved ways
-  const [custom, setCustom] = useState('');
   const [speed, setSpeed] = useState(1);
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -36,10 +31,8 @@ export default function ListenPanel({ lesson, plainText }) {
   const [who, setWho] = useState('warm');
   const [phoneVoices, setPhoneVoices] = useState(null);   // shown when the student opens "Phone voices"
   const [saving, setSaving] = useState(false);
-  const voice = useVoiceInput((said) => { setCustom(said); play(said); });
 
   useEffect(() => {
-    AsyncStorage.getItem(SAVED).then((v) => v && setMine(JSON.parse(v))).catch(() => {});
     getVoice().then(setWho);
     return () => stopSpeaking();
   }, []);
@@ -66,14 +59,9 @@ export default function ListenPanel({ lesson, plainText }) {
         }
         setBusy(false);
       }
-      if (!PRESETS.includes(way) && !mine.includes(way)) {
-        const next = [way, ...mine].slice(0, 3);
-        setMine(next);
-        AsyncStorage.setItem(SAVED, JSON.stringify(next)).catch(() => {});
-      }
     }
     setPlaying(true);
-    speak(text, { rate: speed, style: TONE[way] || `${way}, expressive and natural`, onDone: () => setPlaying(false) });
+    speak(text, { rate: speed, style: TONE[way], onDone: () => setPlaying(false) });
   }
 
   function stop() { stopSpeaking(); setPlaying(false); }
@@ -86,12 +74,11 @@ export default function ListenPanel({ lesson, plainText }) {
     setErr(null); setSaving(true);
     try {
       const text = style !== PLAIN && retold?.style === style ? retold.text : plainText;
-      await saveAudio(text, { style: TONE[style] || `${style}, expressive and natural`, name: `${lesson.title || 'Lesson'} (${style})` });
+      await saveAudio(text, { style: TONE[style], name: `${lesson.title || 'Lesson'} (${style})` });
     } catch (e) {
       setErr('Kit could not save the audio just now. Try again in a minute.');
     } finally { setSaving(false); }
   }
-  const ways = [...PRESETS, ...mine];
 
   return (
     <View style={styles.card}>
@@ -139,7 +126,7 @@ export default function ListenPanel({ lesson, plainText }) {
 
       <Text style={styles.label}>How should Kit explain it?</Text>
       <View style={styles.chips}>
-        {ways.map((w) => (
+        {PRESETS.map((w) => (
           <TouchableOpacity key={w} style={[styles.chip, style === w && styles.chipOn]} onPress={() => play(w)}
             accessibilityRole="button" accessibilityState={style === w ? { selected: true } : {}}>
             <Text style={[styles.chipText, style === w && styles.chipTextOn]}>{w}</Text>
@@ -147,19 +134,7 @@ export default function ListenPanel({ lesson, plainText }) {
         ))}
       </View>
 
-      <View style={styles.askRow}>
-        <TextInput style={styles.input} value={voice.listening ? voice.heard : custom} onChangeText={setCustom}
-          placeholder="Your way, e.g. “like a basketball game”" placeholderTextColor={palette.hint}
-          returnKeyType="go" onSubmitEditing={() => custom.trim() && play(custom.trim())} maxLength={120}
-          accessibilityLabel="Your own way to explain it" />
-        <TouchableOpacity style={[styles.mic, voice.listening && styles.micOn]} onPress={voice.listening ? voice.stop : voice.start}
-          accessibilityRole="button" accessibilityLabel={voice.listening ? 'Stop listening' : 'Say how to explain it'}>
-          <Ionicons name={voice.listening ? 'stop' : 'mic'} size={22} color={voice.listening ? palette.white : palette.ink} />
-        </TouchableOpacity>
-      </View>
-      {voice.listening ? <Text style={styles.hint}>Listening… say how you want it explained</Text> : null}
-
-      <TouchableOpacity style={styles.play} onPress={playing ? stop : () => play(custom.trim() && !ways.includes(style) ? custom.trim() : style)}
+      <TouchableOpacity style={styles.play} onPress={playing ? stop : () => play()}
         disabled={busy} accessibilityRole="button" accessibilityLabel={playing ? 'Stop' : `Play, ${style}`}>
         {busy ? <ActivityIndicator color={palette.white} /> : (
           <>
@@ -206,10 +181,6 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: palette.primary, borderColor: palette.primaryDark },
   chipText: { fontFamily: fonts.ui, fontSize: 15, color: palette.ink },
   chipTextOn: { color: palette.white },
-  askRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
-  input: { flex: 1, minHeight: 48, borderRadius: radius.md, borderWidth: 2, borderColor: palette.ink, paddingHorizontal: 12, fontSize: 15, color: palette.ink },
-  mic: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: palette.ink, alignItems: 'center', justifyContent: 'center' },
-  micOn: { backgroundColor: palette.redPen, borderColor: palette.redPen },
   hint: { fontFamily: fonts.hand, fontSize: 20, color: palette.primary, marginTop: 6 },
   play: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderRadius: radius.md, backgroundColor: palette.ink, marginTop: space.md },
   playText: { fontFamily: fonts.display, fontSize: 17, color: palette.white },
