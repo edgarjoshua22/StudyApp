@@ -13,7 +13,7 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - Proven on the Android emulator on 2026-12-28 with a debug build: the app starts, and the voice page downloads the real voice, offers "Try again" 5 seconds after the internet is cut, continues, and ends with every file whole. The emulator is signed out, so the rest of the app was not seen there
 - Next step: the owner tests the APK on a phone, starting with one guided lesson; then fix what they find
 - Waiting on the owner: the "Owner" list below
-- The live `profiles` table lets a student change any column of their own row, so also their XP and streak. Seen on 2026-12-28 (read only), not changed. It is older than this release and deserves its own ticket
+- Students can no longer change their own XP, streak or goal in the database: `backend/sql/lock_profile_scores.sql`, run live on 2026-12-28 and rehearsed first (setup, school level and award_xp still work). A new `profiles` column the app writes needs a grant there. What is left: the app itself reports how much XP was earned (at most 105 a call), so a modified app could still add XP bit by bit
 - Exams made before 1.0.5 keep a list of at most 80 handout pieces, so a very long one can still miss late topics until its path is rebuilt
 - `pipx` is installed on the owner's PC (`python -m pipx`; `D:\Python\Scripts` is not on PATH, so run-checks still skips the two scans there and says so; run by hand on 2026-12-28 they found nothing)
 - Lint cleanup, same branch: biome, ruff and the rule checker pass; the Android bundle builds; not run on a phone. 78 `useExhaustiveDependencies` and 18 `noArrayIndexKey` findings were turned into warnings, because changing hook dependencies can cause reload loops: fix them when working on each screen
