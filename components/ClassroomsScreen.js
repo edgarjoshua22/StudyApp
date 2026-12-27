@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { palette, fonts, subjectIcon, space, radius, type, shadow } from '../lib/theme';
-import { GradientButton, IconTile, Mascot, PressScale, FadeIn, Highlight } from './ui';
+import { GradientButton, IconTile, KitStroll, PressScale, FadeIn, Highlight } from './ui';
 import { words } from '../lib/copy';
 
 const SEMESTERS = ['1st Semester', '2nd Semester', 'Mid Year'];
@@ -207,7 +207,7 @@ export default function ClassroomsScreen({ navigation, session }) {
           <Text style={styles.hero} accessibilityRole="header">{headline}</Text>
           <Text style={styles.heroSub}>{subline}</Text>
         </View>
-        <Mascot size={92} mood={goalDone ? 'cheer' : 'idle'} style={styles.heroFox} />
+        <KitStroll size={64} mood={goalDone ? 'cheer' : 'idle'} style={styles.heroFox} />
       </FadeIn>
 
       {recent ? (
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginTop: space.lg, marginBottom: space.xxl },
   hero: { ...type.hero },
   heroSub: { fontSize: 17, lineHeight: 24, color: palette.inkSoft, marginTop: space.md },
-  heroFox: { marginBottom: -4 },
+  heroFox: { marginBottom: -6, marginRight: -8 },
   ctaText: { fontSize: 18, fontWeight: '700' },
   goalRow: { alignItems: 'center', marginTop: space.lg },
   goalText: { fontSize: 15, fontWeight: '600', color: palette.ink, paddingHorizontal: 4 },

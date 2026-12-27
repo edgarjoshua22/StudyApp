@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { palette, space, radius, type, shadow, fonts } from '../lib/theme';
-import { Mascot, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
+import { Mascot, FoxBody, KitPeek, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
 import { Ionicons as Icon } from '@expo/vector-icons';
 
 export default function QuizScreen({ route, navigation }) {
@@ -23,6 +23,14 @@ export default function QuizScreen({ route, navigation }) {
   const [award, setAward] = useState(null);
   const [awardErr, setAwardErr] = useState(null);
   const [shakeStyle, shake] = useShake();
+  const [peek, setPeek] = useState(null);   // Kit popping in from an edge
+
+  // Now and then Kit sneaks a look at a new question.
+  useEffect(() => {
+    if (index % 2 !== 1 || finished) return;
+    const t = setTimeout(() => setPeek({ kind: 'curious', key: `q${index}` }), 700);
+    return () => clearTimeout(t);
+  }, [index]);
 
   // XP for this run: 10 per correct answer + a 5 XP completion bonus
   const xpEarned = score * 10 + 5;
@@ -103,7 +111,7 @@ export default function QuizScreen({ route, navigation }) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.center}>
-          <Mascot size={96} mood={passed ? 'cheer' : 'sad'} style={{ marginBottom: space.md }} />
+          <FoxBody size={84} mood={passed ? 'cheer' : 'sad'} style={{ marginBottom: space.md }} />
           <Text style={styles.resultTitle}>{ace ? 'Perfect score.' : passed ? 'You know this.' : 'Almost. Go again?'}</Text>
 
           <View style={styles.scoreCard}>
@@ -158,6 +166,7 @@ export default function QuizScreen({ route, navigation }) {
       setChecked(true);
       const right = selected === q.correct_index;
       if (right) setScore((s) => s + 1); else shake();
+      setPeek({ kind: right ? 'right' : 'wrong', key: `a${index}` });
       if (q.concept_key) {
         outcomes.current.push({
           concept_key: q.concept_key,
@@ -199,7 +208,6 @@ export default function QuizScreen({ route, navigation }) {
 
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.askRow}>
-          <Mascot size={48} mood={checked ? (isCorrect ? 'happy' : 'sad') : 'idle'} />
           <Text style={styles.question}>{q.question}</Text>
         </View>
         {q.choices.map((choice, i) => {
@@ -226,6 +234,8 @@ export default function QuizScreen({ route, navigation }) {
           {q.explanation ? <Text style={styles.feedbackText}>{q.explanation}</Text> : null}
         </FadeIn>
       )}
+
+      <KitPeek event={peek} />
 
       <View style={styles.footer}>
         <TouchableOpacity

@@ -39,8 +39,9 @@ We share data with these providers only as needed to run the app:
 Each provider processes data under its own terms and security practices.
 
 ## Data retention & deletion
-Your content remains until you delete it or request account deletion. To delete your account and
-associated data, email us at the address below and we will process your request.
+Your content remains until you delete it or delete your account. To delete your account and all
+associated data, open More > Settings > Delete account in the app; it is removed right away. Without the
+app, email us at the address below from your sign-up address and we will delete it within 7 days.
 
 ## Your choices
 - You can edit or delete your classrooms, handouts, and chat history in the app.

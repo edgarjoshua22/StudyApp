@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { palette, radius, space, shadow, subjectEmoji, unitColor, type, fonts } from '../lib/theme';
-import { GradientButton, ProgressBar as UIProgressBar, Fox, PressScale, FadeIn } from './ui';
+import { GradientButton, ProgressBar as UIProgressBar, Fox, KitStroll, PressScale, FadeIn } from './ui';
 import { MASCOT } from './ui/Mascot';
 
 // What Kit says. Tapping Kit shows the next line.
@@ -385,8 +385,6 @@ export default function LessonPath({ route, navigation }) {
                 <Text style={styles.pathSub}>{kitLine || headerLine()}</Text>
               </FadeIn>
             </View>
-            <Fox size={68} mood={allDone ? 'cheer' : 'idle'}
-              onPress={() => { const k = kitTaps + 1; setKitTaps(k); setKitLine(CHEERS[k % CHEERS.length]); }} />
           </View>
           <View style={styles.progressRow}>
             <UIProgressBar progress={flat.length ? doneCount / flat.length : 0} grad={[palette.primary]} height={6} style={{ flex: 1 }} />
@@ -445,6 +443,7 @@ export default function LessonPath({ route, navigation }) {
                       offset={Math.round(Math.sin(li * 1.1) * 70)}
                       lesson={lesson}
                       state={stateOf(lesson)}
+                      onKitTap={() => { const k = kitTaps + 1; setKitTaps(k); setKitLine(CHEERS[k % CHEERS.length]); }}
                       busy={openingId === lesson.id}
                       onPress={() => {
                         if (stateOf(lesson) === 'locked') {
@@ -578,7 +577,7 @@ function ChapterHeader({ unit, done, total }) {
 }
 
 // ---------- A single stop on the winding path ----------
-function JourneyStop({ lesson, state, busy, onPress, offset = 0 }) {
+function JourneyStop({ lesson, state, busy, onPress, onKitTap, offset = 0 }) {
   const isReview = lesson.kind === 'review';
   const done = state === 'done';
   const current = state === 'current';
@@ -592,6 +591,12 @@ function JourneyStop({ lesson, state, busy, onPress, offset = 0 }) {
   return (
     <View style={[styles.stopRow, { transform: [{ translateX: offset }] }]}>
       <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+        {current && (
+          // Kit lives on the path: it walks over and waits beside your next step.
+          <KitStroll size={46} from={offset > 0 ? 'left' : 'right'} distance={160} delay={500}
+            onPress={onKitTap}
+            style={[styles.kitSpot, offset > 0 ? { right: size + 26 } : { left: size + 26 }]} />
+        )}
         {current && <View pointerEvents="none" style={[styles.currentRing, { width: size + 16, height: size + 16, borderRadius: (size + 16) / 2 }]} />}
         <PressScale onPress={onPress} disabled={busy} scaleTo={0.92}
           accessibilityLabel={`${label}, ${locked ? 'locked' : done ? 'done' : 'start'}`}>
@@ -707,6 +712,7 @@ const styles = StyleSheet.create({
   // The winding path
   trail: { paddingVertical: 18 },
   stopRow: { alignItems: 'center', marginVertical: 10 },
+  kitSpot: { position: 'absolute', bottom: -8 },
   currentRing: { position: 'absolute', borderWidth: 6, borderColor: palette.primarySoft },
   stop: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   stopNow: { backgroundColor: palette.primary, ...shadow.lift },
