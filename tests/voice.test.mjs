@@ -74,3 +74,9 @@ test('lists and very long sentences are split too, with no word lost', () => {
   }
   assert.match(pieces(list)[0], /^Types of water\. Surface water\. Ground water\./);
 });
+
+test('a short title is not followed by one huge piece', () => {
+  const p = pieces('The datu. Each barangay was led by a datu, who settled disputes with the elders, kept the peace between families, organised the planting and the harvest, looked after the boats, and spoke for the village when traders arrived.');
+  assert.ok(p[0].length > 40 && p[0].length <= 80, p[0]);
+  assert.ok(p[1].length <= 140, p[1]);
+});
