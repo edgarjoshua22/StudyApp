@@ -44,6 +44,8 @@ export default function LessonPath({ route, navigation }) {
   const [classrooms, setClassrooms] = useState([]);   // for the course switcher
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const offsetsRef = useRef({});      // unit index -> y position of its header
+  const scrollRef = useRef(null);
+  const openedNext = useRef(false);
   const [kitLine, setKitLine] = useState(null);   // what Kit says when tapped
   const [kitTaps, setKitTaps] = useState(0);
 
@@ -273,6 +275,23 @@ export default function LessonPath({ route, navigation }) {
   const allDone = flat.length > 0 && currentId === null;
   const doneCount = flat.filter((l) => progress[l.id]).length;
 
+  // Land on the lesson you're up to, not the top of the course. From Home's
+  // Continue button, open that lesson straight away.
+  useEffect(() => {
+    if (loading || !currentId) return;
+    const ui = units.findIndex((u) => u.lessons.some((l) => l.id === currentId));
+    const t = setTimeout(() => {
+      const y = offsetsRef.current[ui];
+      if (ui > 0 && y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: false });
+    }, 250);
+    if (route.params?.openNext && !openedNext.current) {
+      openedNext.current = true;
+      navigation.setParams({ openNext: false });
+      if (firstOpen) openLesson(firstOpen);
+    }
+    return () => clearTimeout(t);
+  }, [loading, currentId]);
+
   function stateOf(lesson) {
     if (progress[lesson.id]) return 'done';
     if (lesson.id === currentId) return 'current';
@@ -371,6 +390,7 @@ export default function LessonPath({ route, navigation }) {
       <PinnedBanner unit={active} />
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ paddingBottom: insets.bottom + 72 }}
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -608,9 +628,12 @@ function JourneyStop({ lesson, state, busy, onPress, onKitTap, offset = 0 }) {
         </PressScale>
       </View>
       {current ? (
-        <PressScale onPress={onPress} disabled={busy} style={styles.startPill} accessibilityLabel={`Start ${label}`}>
-          <Text style={styles.startPillText}>Start {isReview ? 'quiz' : label.toLowerCase()}</Text>
-        </PressScale>
+        <>
+          <Text style={[styles.stopLabel, styles.stopLabelNow]}>{label}</Text>
+          <PressScale onPress={onPress} disabled={busy} style={styles.startPill} accessibilityLabel={`Start ${label}`}>
+            <Text style={styles.startPillText}>{isReview ? 'Start quiz' : 'Start lesson'}</Text>
+          </PressScale>
+        </>
       ) : (
         <Text style={[styles.stopLabel, locked && styles.stopLabelLocked]} numberOfLines={3}>{label}</Text>
       )}
@@ -719,6 +742,7 @@ const styles = StyleSheet.create({
   stopDone: { backgroundColor: palette.bg, borderWidth: 2.5, borderColor: palette.primary },
   stopLocked: { backgroundColor: palette.bg, borderWidth: 2, borderColor: '#B9C2D6', borderStyle: 'dashed' },
   stopLabel: { fontFamily: fonts.body, fontSize: 14, color: palette.inkSoft, marginTop: 8, maxWidth: 160, textAlign: 'center' },
+  stopLabelNow: { fontFamily: fonts.displayMedium, fontSize: 17, lineHeight: 22, color: palette.ink, maxWidth: 260 },
   stopLabelLocked: { color: palette.lockedText },
 
   startPill: { marginTop: 14, backgroundColor: palette.primary, borderRadius: 12, minHeight: 46,

@@ -275,7 +275,9 @@ export default function ClassroomsScreen({ navigation, session }) {
 
               <GradientButton
                 title={steps.length ? 'Continue lesson' : 'Open subject'}
-                onPress={() => navigation.navigate(steps.length ? 'LessonPath' : 'ClassroomDetail', { classroom: recent })}
+                onPress={() => (steps.length
+                  ? navigation.navigate('LessonPath', { classroom: recent, openNext: true })
+                  : navigation.navigate('ClassroomDetail', { classroom: recent }))}
                 style={{ marginTop: space.lg }}
                 accessibilityLabel={steps.length ? `Continue ${steps[0].title} in ${recent.name}` : `Open ${recent.name}`}
               />
