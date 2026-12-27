@@ -1,111 +1,93 @@
-// Kit's whole body, and the two ways Kit lives in the app:
-//   <KitStroll>  walks in from the edge, sits down, wags, hops now and then.
-//   <KitPeek>    pops in from a screen edge to react (quizzes), then ducks out.
-// Plain Animated + SVG, native driver only, so it stays smooth on a phone.
-// With Reduce Motion on, Kit just sits still where it would end up.
+// Kit, in 3D. Kit is modelled and lit in 3D, then baked into short animated
+// WebP clips (assets/kit), so a phone only plays images: no 3D engine, no jank.
+//   <Kit3D>     Kit standing, idling; tap for a wave.
+//   <KitStroll> walks in from an edge, settles, waves now and then.
+//   <KitPeek>   leans out of the screen toward you to react, then ducks away.
+// Reduce Motion: Kit stands still (a single frame) and never moves across.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, View, StyleSheet, useWindowDimensions } from 'react-native';
-import Svg, { Path, Ellipse } from 'react-native-svg';
-import Fox from './Fox';
+import { Animated, Easing, Pressable, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { EASE, useReducedMotion } from './motion';
 
-const FUR = '#e8692c', FUR_DARK = '#c4521c', CREAM = '#fff4e6';
-const loop = (v, ms) => Animated.loop(Animated.sequence([
-  Animated.timing(v, { toValue: 1, duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-  Animated.timing(v, { toValue: 0, duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-]));
+const SRC = {
+  idle: require('../../assets/kit/kit-idle.webp'),
+  cheer: require('../../assets/kit/kit-cheer.webp'),
+  sad: require('../../assets/kit/kit-sad.webp'),
+  wave: require('../../assets/kit/kit-wave.webp'),
+  walk: require('../../assets/kit/kit-walk.webp'),
+  peek: require('../../assets/kit/kit-peek.webp'),
+  still: require('../../assets/kit/kit-idle-still.png'),
+};
+const LEN = { cheer: 1000, sad: 1714, wave: 1200, walk: 800, peek: 2000, idle: 2000 };
+const RATIO = 420 / 360;   // clip height / width
 
-// size = head width. The whole fox is about 1.5x wide and 1.55x tall.
-export function FoxBody({ size = 64, mood = 'idle', walking = false, onPress, style }) {
+// size = width in dp. `anim` is the resting move; `play` runs a move once.
+export function Kit3D({ size = 160, anim = 'idle', mirror = false, interactive = true, onPress, style, shadow = true }) {
   const reduced = useReducedMotion();
-  const step = useRef(new Animated.Value(0)).current;   // leg cycle while walking
-  const wag = useRef(new Animated.Value(0)).current;    // tail, always a little
-  const hop = useRef(new Animated.Value(0)).current;
-
+  const [once, setOnce] = useState(null);
+  const n = useRef(0);
+  const play = (a) => { n.current += 1; setOnce({ a, k: n.current }); };
   useEffect(() => {
-    if (reduced) return;
-    const w = loop(wag, walking ? 220 : 700); w.start();
-    const s = walking ? loop(step, 190) : null; s?.start();
-    if (!walking) step.setValue(0);
-    return () => { w.stop(); s?.stop(); };
-  }, [walking, reduced]);
+    if (!once) return;
+    const t = setTimeout(() => setOnce(null), LEN[once.a] * (once.a === 'wave' ? 2 : 1));
+    return () => clearTimeout(t);
+  }, [once?.k]);
 
-  const jump = (h = 0.3) => {
-    if (reduced) return;
-    Animated.sequence([
-      Animated.timing(hop, { toValue: -size * h, duration: 180, easing: EASE, useNativeDriver: true }),
-      Animated.timing(hop, { toValue: 0, duration: 300, easing: Easing.bounce, useNativeDriver: true }),
-    ]).start();
-  };
-  useEffect(() => { if (mood === 'happy') jump(0.25); if (mood === 'cheer') jump(0.4); }, [mood]);
-
-  const S = size;
-  const bob = step.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -S * 0.04, 0] });
-  const pawA = step.interpolate({ inputRange: [0, 1], outputRange: [0, -S * 0.09] });
-  const pawB = step.interpolate({ inputRange: [0, 1], outputRange: [-S * 0.09, 0] });
-  const tail = wag.interpolate({ inputRange: [0, 1], outputRange: walking ? ['-14deg', '14deg'] : ['-7deg', '9deg'] });
-  const paw = { position: 'absolute', top: S * 1.36, width: S * 0.2, height: S * 0.17, borderRadius: S * 0.09, backgroundColor: FUR_DARK };
-
+  const showing = reduced ? 'still' : (once ? once.a : anim);
+  const body = (
+    <View style={[{ width: size, height: size * RATIO }, style]}>
+      {shadow ? <View pointerEvents="none" style={[styles.shadow, { width: size * 0.42, height: size * 0.06, left: size * 0.25, bottom: size * 0.17 }]} /> : null}
+      <Image
+        key={`${showing}-${once?.k || 0}`}
+        source={SRC[showing]}
+        style={{ width: size, height: size * RATIO, transform: mirror ? [{ scaleX: -1 }] : undefined }}
+        contentFit="contain" autoplay={!reduced} cachePolicy="memory"
+        accessible={false}
+      />
+    </View>
+  );
+  if (!interactive) return body;
   return (
-    <Animated.View style={[{ width: S * 1.5, height: S * 1.55 }, style, { transform: [{ translateY: hop }] }]}>
-      <Animated.View style={{ position: 'absolute', left: S * 0.62, top: S * 0.5, width: S * 0.9, height: S * 0.9, transform: [{ rotate: tail }] }}>
-        <Svg width="100%" height="100%" viewBox="0 0 100 100">
-          <Path d="M50 52 Q86 52 90 14 Q102 40 92 58 Q80 76 50 62 Z" fill={FUR} />
-          <Path d="M90 14 Q100 30 96 44 Q88 34 84 26 Z" fill={CREAM} />
-        </Svg>
-      </Animated.View>
-      <Animated.View style={{ position: 'absolute', left: S * 0.36, top: S * 0.7, width: S * 0.78, height: S * 0.74, transform: [{ translateY: bob }] }}>
-        <Svg width="100%" height="100%" viewBox="0 0 80 76">
-          <Ellipse cx="40" cy="40" rx="30" ry="35" fill={FUR} />
-          <Ellipse cx="40" cy="48" rx="16" ry="24" fill={CREAM} />
-        </Svg>
-      </Animated.View>
-      <Animated.View style={[paw, { left: S * 0.48, transform: [{ translateY: pawA }] }]} />
-      <Animated.View style={[paw, { left: S * 0.82, transform: [{ translateY: pawB }] }]} />
-      <Animated.View style={{ position: 'absolute', left: S * 0.25, top: 0, transform: [{ translateY: bob }] }}>
-        <Fox size={S} mood={mood} onPress={() => { jump(); onPress?.(); }} />
-      </Animated.View>
-    </Animated.View>
+    <Pressable onPress={() => { play('wave'); onPress?.(); }} accessibilityRole="button" accessibilityLabel="Kit the fox, your study buddy">{body}</Pressable>
   );
 }
 
-// Walks in from `from` ('right' | 'left'), sits, and hops on its own now and then.
-export function KitStroll({ size = 64, mood, from = 'right', distance, delay = 250, onPress, style }) {
+// Walks in from `from` ('right' | 'left') to its spot, then idles and waves now and then.
+export function KitStroll({ size = 160, from = 'right', distance, delay = 250, anim = 'idle', onPress, style }) {
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
   const start = (distance ?? width) * (from === 'left' ? -1 : 1);
   const x = useRef(new Animated.Value(reduced ? 0 : start)).current;
   const [walking, setWalking] = useState(!reduced);
-  const [beat, setBeat] = useState(mood);
+  const [beat, setBeat] = useState(anim);
 
   useEffect(() => {
     if (reduced) { x.setValue(0); setWalking(false); return; }
-    const a = Animated.timing(x, { toValue: 0, duration: 1500, delay, easing: Easing.out(Easing.quad), useNativeDriver: true });
-    a.start(() => setWalking(false));
+    const a = Animated.timing(x, { toValue: 0, duration: 1700, delay, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    a.start(() => { setWalking(false); setBeat('wave'); setTimeout(() => setBeat(anim), 2400); });
     return () => a.stop();
   }, [reduced]);
 
-  // Every so often: a small happy hop, so Kit never looks like a sticker.
   useEffect(() => {
     if (reduced || walking) return;
     let t;
-    const tick = () => { setBeat('happy'); setTimeout(() => setBeat(mood), 900); t = setTimeout(tick, 9000 + Math.random() * 6000); };
-    t = setTimeout(tick, 5000);
+    const tick = () => { setBeat('wave'); setTimeout(() => setBeat(anim), 2400); t = setTimeout(tick, 11000 + Math.random() * 7000); };
+    t = setTimeout(tick, 9000);
     return () => clearTimeout(t);
-  }, [walking, reduced, mood]);
-  useEffect(() => setBeat(mood), [mood]);
+  }, [walking, reduced, anim]);
+  useEffect(() => setBeat(anim), [anim]);
 
+  // The walk clip faces right; mirror it when walking toward the left.
   return (
     <Animated.View style={[style, { transform: [{ translateX: x }] }]}>
-      <FoxBody size={size} mood={beat} walking={walking} onPress={onPress} />
+      <Kit3D size={size} anim={walking ? 'walk' : beat} mirror={walking && from === 'right'} onPress={onPress} />
     </Animated.View>
   );
 }
 
-// Pops in from a side edge, reacts, ducks back out. Change `event` ({ kind, key })
-// to trigger: kind 'right' (cheers from the right), 'wrong' (peeks from the left,
-// sad), 'curious' (shy look from the right, higher up). Never blocks touches.
-export function KitPeek({ event, size = 84 }) {
+// Leans out from a side edge, big, over the content, then ducks away.
+// event: { kind: 'right' | 'wrong' | 'curious', key }. Never blocks touches.
+export function KitPeek({ event, size = 220 }) {
   const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(0)).current;
   const [shown, setShown] = useState(null);
@@ -114,11 +96,11 @@ export function KitPeek({ event, size = 84 }) {
     if (!event) return;
     setShown(event);
     v.setValue(0);
-    const hold = event.kind === 'curious' ? 1300 : 1700;
+    const hold = event.kind === 'curious' ? 1500 : 1700;
     const a = Animated.sequence([
-      Animated.timing(v, { toValue: 1, duration: reduced ? 0 : 380, easing: EASE, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 1, duration: reduced ? 0 : 420, easing: EASE, useNativeDriver: true }),
       Animated.delay(hold),
-      Animated.timing(v, { toValue: 0, duration: reduced ? 0 : 320, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: reduced ? 0 : 340, easing: Easing.in(Easing.quad), useNativeDriver: true }),
     ]);
     a.start(({ finished }) => finished && setShown(null));
     return () => a.stop();
@@ -127,20 +109,21 @@ export function KitPeek({ event, size = 84 }) {
   if (!shown) return null;
   const left = shown.kind === 'wrong';
   const sign = left ? -1 : 1;
-  const out = sign * size * 1.2, peek = sign * size * 0.5;
-  const translateX = v.interpolate({ inputRange: [0, 1], outputRange: [out, peek] });
-  const mood = shown.kind === 'right' ? 'cheer' : shown.kind === 'wrong' ? 'sad' : 'idle';
+  const translateX = v.interpolate({ inputRange: [0, 1], outputRange: [sign * size, sign * size * 0.3] });
+  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] });
+  const anim = shown.kind === 'right' ? 'cheer' : shown.kind === 'wrong' ? 'sad' : 'peek';
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Animated.View style={{
-        position: 'absolute', top: shown.kind === 'curious' ? '16%' : '38%',
-        [left ? 'left' : 'right']: 0,
-        transform: [{ translateX }, { rotate: `${-sign * 22}deg` }],
+        position: 'absolute', top: shown.kind === 'curious' ? '10%' : '24%', [left ? 'left' : 'right']: 0,
+        transform: [{ translateX }, { scale }, { rotate: `${-sign * 12}deg` }],
       }}>
-        <Fox size={size} mood={mood} interactive={false} />
-        <View style={{ position: 'absolute', bottom: size * 0.02, [left ? 'right' : 'left']: size * 0.08,
-          width: size * 0.24, height: size * 0.2, borderRadius: size * 0.1, backgroundColor: FUR_DARK }} />
+        <Kit3D size={size} anim={anim} interactive={false} shadow={false} />
       </Animated.View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  shadow: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(10,20,60,0.28)', transform: [{ scaleY: 0.8 }] },
+});

@@ -5,7 +5,7 @@ export { default as Pill } from './Pill';
 export { default as SectionHeader } from './SectionHeader';
 export { default as Mascot, MASCOT } from './Mascot';
 export { default as Fox } from './Fox';
-export { FoxBody, KitStroll, KitPeek } from './Kit';
+export { Kit3D, KitStroll, KitPeek } from './Kit';
 export { default as RichText } from './RichText';
 export { default as IconTile } from './IconTile';
 export { PressScale, FadeIn, AnimatedBar, Highlight, useShake, useReducedMotion, EASE } from './motion';

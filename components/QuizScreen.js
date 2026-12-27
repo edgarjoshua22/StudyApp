@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { palette, space, radius, type, shadow, fonts } from '../lib/theme';
-import { Mascot, FoxBody, KitPeek, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
+import { Mascot, Kit3D, KitPeek, PressScale, FadeIn, AnimatedBar, useShake } from './ui';
 import { Ionicons as Icon } from '@expo/vector-icons';
 
 export default function QuizScreen({ route, navigation }) {
@@ -111,7 +111,7 @@ export default function QuizScreen({ route, navigation }) {
     return (
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.center}>
-          <FoxBody size={84} mood={passed ? 'cheer' : 'sad'} style={{ marginBottom: space.md }} />
+          <Kit3D size={190} anim={passed ? 'cheer' : 'sad'} />
           <Text style={styles.resultTitle}>{ace ? 'Perfect score.' : passed ? 'You know this.' : 'Almost. Go again?'}</Text>
 
           <View style={styles.scoreCard}>

@@ -181,7 +181,7 @@ export default function ClassroomsScreen({ navigation, session }) {
   const recent = examClass || classrooms[0];
   const days = nextExam ? daysUntil(nextExam.exam_date) : null;
   const headline = nextExam
-    ? (days <= 0 ? `${nextExam.name} is today.` : days === 1 ? `${nextExam.name} is tomorrow.` : `${nextExam.name} in ${days} days.`)
+    ? (days <= 0 ? `${nextExam.name} is today.` : days === 1 ? `${nextExam.name} is tomorrow.` : `${nextExam.name} in\u00a0${days}\u00a0days.`)
     : goalDone ? `Goal done${name1 ? `, ${name1}` : ''}.`
     : recent ? 'Pick up where you left off.' : 'Start with one subject.';
   const subline = nextExam
@@ -202,30 +202,35 @@ export default function ClassroomsScreen({ navigation, session }) {
         </PressScale>
       </View>
 
-      <FadeIn style={styles.heroRow}>
-        <View style={{ flex: 1 }}>
+      {/* Kit stands on top of the Continue button, feet over its edge, as if
+          it stepped out of the screen onto it. */}
+      <View>
+        <FadeIn style={styles.heroRow}>
           <Text style={styles.hero} accessibilityRole="header">{headline}</Text>
           <Text style={styles.heroSub}>{subline}</Text>
-        </View>
-        <KitStroll size={64} mood={goalDone ? 'cheer' : 'idle'} style={styles.heroFox} />
-      </FadeIn>
-
-      {recent ? (
-        <FadeIn delay={80}>
-          <GradientButton
-            title={`Continue ${shortName(recent.name)}`}
-            onPress={() => navigation.navigate('LessonPath', { classroom: recent })}
-            r={radius.pill} height={58} textStyle={styles.ctaText}
-            accessibilityLabel={`Continue ${recent.name}`}
-          />
-          {goal ? (
-            <View style={styles.goalRow}>
-              <Highlight progress={Math.max(goal ? todayXp / goal : 0, 0.04)} color={palette.highlight} delay={450} style={{ alignSelf: 'center' }}>
-                <Text style={styles.goalText}>{todayXp} of {goal} XP today</Text>
-              </Highlight>
-            </View>
-          ) : null}
         </FadeIn>
+
+        {recent ? (
+          <FadeIn delay={80}>
+            <GradientButton
+              title={`Continue ${shortName(recent.name)}`}
+              onPress={() => navigation.navigate('LessonPath', { classroom: recent })}
+              r={radius.pill} height={58} textStyle={styles.ctaText}
+              style={styles.cta}
+              accessibilityLabel={`Continue ${recent.name}`}
+            />
+          </FadeIn>
+        ) : null}
+
+        <KitStroll size={170} style={[styles.heroKit, !recent && { bottom: -40 }]} />
+      </View>
+
+      {recent && goal ? (
+        <View style={styles.goalRow}>
+          <Highlight progress={Math.max(todayXp / goal, 0.04)} color={palette.highlight} delay={450} style={{ alignSelf: 'center' }}>
+            <Text style={styles.goalText}>{todayXp} of {goal} XP today</Text>
+          </Highlight>
+        </View>
       ) : null}
     </View>
   );
@@ -369,10 +374,12 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: space.md },
   chipText: { fontFamily: fonts.display, fontSize: 17, color: palette.ink },
 
-  heroRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginTop: space.lg, marginBottom: space.xxl },
+  heroRow: { marginTop: space.lg, marginBottom: space.xxl },
   hero: { ...type.hero },
-  heroSub: { fontSize: 17, lineHeight: 24, color: palette.inkSoft, marginTop: space.md },
-  heroFox: { marginBottom: -6, marginRight: -8 },
+  heroSub: { fontSize: 17, lineHeight: 24, color: palette.inkSoft, marginTop: space.md, paddingRight: 150 },
+  // Kit overlaps the button: its feet land about 22dp below the button's top edge.
+  heroKit: { position: 'absolute', right: -22, bottom: 10 },
+  cta: { marginRight: 0 },
   ctaText: { fontSize: 18, fontWeight: '700' },
   goalRow: { alignItems: 'center', marginTop: space.lg },
   goalText: { fontSize: 15, fontWeight: '600', color: palette.ink, paddingHorizontal: 4 },

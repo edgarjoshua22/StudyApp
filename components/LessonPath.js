@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { palette, radius, space, shadow, subjectEmoji, unitColor, type, fonts } from '../lib/theme';
-import { GradientButton, ProgressBar as UIProgressBar, Fox, KitStroll, PressScale, FadeIn } from './ui';
+import { GradientButton, ProgressBar as UIProgressBar, Kit3D, KitStroll, PressScale, FadeIn } from './ui';
 import { MASCOT } from './ui/Mascot';
 
 // What Kit says. Tapping Kit shows the next line.
@@ -323,7 +323,7 @@ export default function LessonPath({ route, navigation }) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <View style={styles.center}>
-          <Fox size={84} style={{ marginBottom: 16 }} />
+          <Kit3D size={150} style={{ marginBottom: 8 }} />
           <Text style={styles.emptyTitle}>No learning path yet</Text>
           <Text style={styles.emptyText}>
             Build a path from your topics. Each topic becomes a chapter of short lessons,
@@ -593,9 +593,9 @@ function JourneyStop({ lesson, state, busy, onPress, onKitTap, offset = 0 }) {
       <View style={{ alignItems: 'center', justifyContent: 'center' }}>
         {current && (
           // Kit lives on the path: it walks over and waits beside your next step.
-          <KitStroll size={46} from={offset > 0 ? 'left' : 'right'} distance={160} delay={500}
+          <KitStroll size={120} from={offset > 0 ? 'left' : 'right'} distance={180} delay={500}
             onPress={onKitTap}
-            style={[styles.kitSpot, offset > 0 ? { right: size + 26 } : { left: size + 26 }]} />
+            style={[styles.kitSpot, offset > 0 ? { right: size - 4 } : { left: size - 4 }]} />
         )}
         {current && <View pointerEvents="none" style={[styles.currentRing, { width: size + 16, height: size + 16, borderRadius: (size + 16) / 2 }]} />}
         <PressScale onPress={onPress} disabled={busy} scaleTo={0.92}
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
   // The winding path
   trail: { paddingVertical: 18 },
   stopRow: { alignItems: 'center', marginVertical: 10 },
-  kitSpot: { position: 'absolute', bottom: -8 },
+  kitSpot: { position: 'absolute', bottom: -30 },
   currentRing: { position: 'absolute', borderWidth: 6, borderColor: palette.primarySoft },
   stop: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   stopNow: { backgroundColor: palette.primary, ...shadow.lift },
