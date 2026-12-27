@@ -17,6 +17,9 @@
         "EXPO_PUBLIC_API_URL": "https://studyapp-api-a9bc.onrender.com",
         "EXPO_PUBLIC_SENTRY_DSN": "https://cca6084c6f1d4cccd32e9cc42e781955@o4511669254946816.ingest.de.sentry.io/4511669266874448",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      },
+      "android": {
+        "buildType": "apk"
       }
     },
     "production": {
