@@ -1,0 +1,22 @@
+# Render Blueprint: hosts the FastAPI backend on Render's free plan.
+# In Render: New > Blueprint > pick this repo. Fill in the three secrets when asked.
+services:
+  - type: web
+    name: studyapp-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PORT
+        value: "8000"          # the Dockerfile binds 8000
+      - key: WEB_CONCURRENCY
+        value: "1"             # free plan has 512 MB; one worker keeps PDF jobs in memory
