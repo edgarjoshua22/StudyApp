@@ -476,7 +476,24 @@ def _owner_of_classroom(classroom_id: str):
     rows = supabase.table("classrooms").select("user_id").eq("id", classroom_id).execute().data
     return rows[0]["user_id"] if rows else None
 
-def _questions_from_text(source_text: str, num_questions: int, focus: str = None, level: str = ""):
+# Lesson quizzes keep a bank of questions; each attempt shows a shuffled few
+# (drawn in the app), so students can't pass by memorizing five answers.
+BANK_SIZE = 20
+
+
+def _show_count(kind):
+    return 10 if kind == "exam" else (8 if kind == "review" else 5)
+
+
+def _avoid_line(avoid):
+    """Prompt line asking for questions that differ from ones already in the bank."""
+    if not avoid:
+        return ""
+    listed = "\n".join(f"- {q}" for q in avoid[:40])
+    return f"\nThese questions already exist. Write NEW ones that test other facts or angles; do not repeat or rephrase them:\n{listed}\n"
+
+
+def _questions_from_text(source_text: str, num_questions: int, focus: str = None, level: str = "", avoid: list = None):
     """Ask Gemini for multiple-choice questions from text.
 
     Returns (clean_questions, error_message). On success error_message is None;
@@ -484,14 +501,14 @@ def _questions_from_text(source_text: str, num_questions: int, focus: str = None
     emphasise particular topics that appear in the material. `level` (from
     _learner_level) adapts difficulty/wording to the learner.
     """
-    num_questions = max(1, min(num_questions, 15))
-    focus_line = ""
+    num_questions = max(1, min(num_questions, 20))
+    focus_line = _avoid_line(avoid)
     if focus:
         focus_line = (
             f"\nThe student wants this quiz to focus on: {focus}. "
             "Prioritise questions about those topics where the material covers them, "
             "but still only use facts present in the material.\n"
-        )
+        ) + focus_line
     level_line = f"\n{level}\n" if level else ""
     prompt = f"""You are a quiz writer for a study app. Using ONLY the course material below, write {num_questions} multiple-choice questions that test understanding of the material.
 {focus_line}{level_line}
@@ -665,15 +682,15 @@ Return ONLY valid JSON: {{ "gaps": ["string"] }}"""
     return gaps, None
 
 
-def _questions_from_topic(topic_name: str, num_questions: int, level: str = "", tag_concept: bool = True):
+def _questions_from_topic(topic_name: str, num_questions: int, level: str = "", tag_concept: bool = True, avoid: list = None):
     """Generate quiz questions for a topic from the model's OWN knowledge (no source
     material). Powers 'bridge' lessons that fill gaps the student's uploads don't
     cover. Returns (clean_questions, error). `level` adapts difficulty/wording.
     `tag_concept=False` leaves the concept blank (used for whole-course review nodes
     that have no single topic, so they don't write a junk concept into mastery).
     """
-    num_questions = max(1, min(num_questions, 15))
-    level_line = f"\n{level}\n" if level else ""
+    num_questions = max(1, min(num_questions, 20))
+    level_line = (f"\n{level}\n" if level else "") + _avoid_line(avoid)
     prompt = f"""You are a tutor writing a short practice quiz to teach a FOUNDATIONAL prerequisite topic to a student whose course materials assume it but do not cover it.
 {level_line}
 Topic: "{topic_name}"
@@ -1281,13 +1298,17 @@ def ask(question: str, classroom_id: str, style: str = None, level: str = None, 
         # No prior answer to restyle: fall through and answer the question normally.
 
     # 1. Retrieve the most relevant handout chunks (the PRIMARY knowledge base).
-    query_embedding = embed_text(question, "RETRIEVAL_QUERY")
-    matches = supabase.rpc("match_chunks", {
-        "query_embedding": query_embedding,
-        "match_classroom_id": classroom_id,
-        "match_count": 6,
-        "match_threshold": 0,
-    }).execute().data or []
+    # A class with no handouts skips the embedding round trip entirely.
+    has_docs = bool(supabase.table("documents").select("id").eq("classroom_id", classroom_id).limit(1).execute().data)
+    matches = []
+    if has_docs:
+        query_embedding = embed_text(question, "RETRIEVAL_QUERY")
+        matches = supabase.rpc("match_chunks", {
+            "query_embedding": query_embedding,
+            "match_classroom_id": classroom_id,
+            "match_count": 6,
+            "match_threshold": 0,
+        }).execute().data or []
 
     # Do the handouts actually cover this question? Judge by the best chunk's
     # cosine similarity. Above STRONG we answer from the materials only (no web);
@@ -1342,8 +1363,12 @@ COURSE MATERIALS:
         "model": None, "sources": [], "web_sources": [],
     }
 
-    if covered:
-        # Handouts cover it: answer straight from the materials (no web search).
+    # Web search is slow (tens of seconds), so only use it when the question is
+    # about something recent; otherwise the model's own knowledge fills the gap.
+    wants_web = bool(re.search(r"\b(latest|today|this (week|month|year)|current(ly)?|news|recent(ly)?|now|20[2-3][0-9])\b", question, re.I))
+
+    if covered or not wants_web:
+        # Handouts cover it (or it's general knowledge): one fast model call.
         try:
             response, used_model = llm.generate("standard", contents=prompt)
             answer = response.text
@@ -2313,6 +2338,32 @@ def build_path(classroom_id: str, background_tasks: BackgroundTasks, chunks_per_
     }
 
 
+def _lesson_source_text(lesson):
+    """The handout text a lesson node covers (None if nothing is processed yet)."""
+    # Gather this node's chunks. Topic-based nodes store explicit chunk ids
+    # (which may span several handouts); legacy nodes slice one handout by index.
+    chunk_ids = lesson.get("chunk_ids")
+    if chunk_ids:
+        rows2 = (
+            supabase.table("document_chunks").select("id,content,chunk_index")
+            .in_("id", chunk_ids).execute().data
+        ) or []
+        order = {cid: i for i, cid in enumerate(chunk_ids)}
+        rows2.sort(key=lambda c: order.get(c["id"], 10 ** 9))
+        chunks = rows2
+    else:
+        chunks = (
+            supabase.table("document_chunks").select("content,chunk_index")
+            .eq("document_id", lesson["document_id"]).order("chunk_index").execute().data
+        ) or []
+        if lesson.get("chunk_start") is not None and lesson.get("chunk_end") is not None:
+            cs, ce = lesson["chunk_start"], lesson["chunk_end"]
+            chunks = [c for c in chunks if cs <= c["chunk_index"] <= ce]
+    if not chunks:
+        return None
+    return "\n\n".join(c["content"] for c in chunks)[:12000]
+
+
 def _ensure_lesson_quiz(lesson_id: str):
     """Return one lesson node's quiz, generating + caching it on first open.
 
@@ -2334,6 +2385,7 @@ def _ensure_lesson_quiz(lesson_id: str):
             return {
                 "quiz_id": q[0]["id"],
                 "title": q[0]["title"],
+                "show": _show_count(lesson.get("kind")),
                 "questions": [
                     {
                         "position": r["position"],
@@ -2358,7 +2410,7 @@ def _ensure_lesson_quiz(lesson_id: str):
             trow = supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
             if trow and trow[0].get("name"):
                 tname = trow[0]["name"]
-        num_q = 8 if lesson.get("kind") == "review" else 5
+        num_q = BANK_SIZE
         clean, err = _questions_from_topic(
             tname, num_q, level=_learner_level(_owner_of_classroom(lesson["classroom_id"])),
             tag_concept=bool(lesson.get("topic_id")),   # no topic -> don't pollute mastery
@@ -2374,32 +2426,12 @@ def _ensure_lesson_quiz(lesson_id: str):
         except Exception as e:
             return {"error": f"Saving the quiz failed: {e}"}
         supabase.table("lessons").update({"quiz_id": payload["quiz_id"]}).eq("id", lesson_id).execute()
-        return payload
+        return {**payload, "show": _show_count(lesson.get("kind"))}
 
-    # Gather this node's chunks. Topic-based nodes store explicit chunk ids
-    # (which may span several handouts); legacy nodes slice one handout by index.
-    chunk_ids = lesson.get("chunk_ids")
-    if chunk_ids:
-        rows2 = (
-            supabase.table("document_chunks").select("id,content,chunk_index")
-            .in_("id", chunk_ids).execute().data
-        ) or []
-        order = {cid: i for i, cid in enumerate(chunk_ids)}
-        rows2.sort(key=lambda c: order.get(c["id"], 10 ** 9))
-        chunks = rows2
-    else:
-        chunks = (
-            supabase.table("document_chunks").select("content,chunk_index")
-            .eq("document_id", lesson["document_id"]).order("chunk_index").execute().data
-        ) or []
-        if lesson.get("chunk_start") is not None and lesson.get("chunk_end") is not None:
-            cs, ce = lesson["chunk_start"], lesson["chunk_end"]
-            chunks = [c for c in chunks if cs <= c["chunk_index"] <= ce]
-    if not chunks:
+    source_text = _lesson_source_text(lesson)
+    if not source_text:
         return {"error": "No processed material for this lesson yet."}
-
-    source_text = "\n\n".join(c["content"] for c in chunks)[:12000]
-    num_q = 10 if lesson.get("kind") == "exam" else (8 if lesson.get("kind") == "review" else 5)
+    num_q = BANK_SIZE
 
     clean, err = _questions_from_text(
         source_text, num_q, level=_learner_level(_owner_of_classroom(lesson["classroom_id"]))
@@ -2419,7 +2451,44 @@ def _ensure_lesson_quiz(lesson_id: str):
 
     # Cache the quiz on the lesson so reopening this node is instant next time
     supabase.table("lessons").update({"quiz_id": payload["quiz_id"]}).eq("id", lesson_id).execute()
-    return payload
+    return {**payload, "show": _show_count(lesson.get("kind"))}
+
+
+def _top_up_lesson_bank(lesson_id: str):
+    """Grow an older 5-question lesson quiz into a full bank, in the background."""
+    rows = supabase.table("lessons").select("*").eq("id", lesson_id).execute().data
+    if not rows or not rows[0].get("quiz_id"):
+        return
+    lesson = rows[0]
+    qq = (supabase.table("quiz_questions").select("question,position")
+          .eq("quiz_id", lesson["quiz_id"]).execute().data) or []
+    need = BANK_SIZE - len(qq)
+    if need < 3:
+        return
+    avoid = [r["question"] for r in qq]
+    level = _learner_level(_owner_of_classroom(lesson["classroom_id"]))
+    if lesson.get("is_bridge"):
+        tname = lesson.get("title") or "this topic"
+        if lesson.get("topic_id"):
+            trow = supabase.table("topics").select("name").eq("id", lesson["topic_id"]).execute().data
+            if trow and trow[0].get("name"):
+                tname = trow[0]["name"]
+        clean, err = _questions_from_topic(tname, need, level=level,
+                                           tag_concept=bool(lesson.get("topic_id")), avoid=avoid)
+    else:
+        text = _lesson_source_text(lesson)
+        if not text:
+            return
+        clean, err = _questions_from_text(text, need, level=level, avoid=avoid)
+    if err or not clean:
+        return
+    start = max((r["position"] for r in qq), default=-1) + 1
+    supabase.table("quiz_questions").insert([{
+        "quiz_id": lesson["quiz_id"], "position": start + i, "question": q["question"],
+        "choices": q["choices"], "correct_index": q["correct_index"], "explanation": q["explanation"],
+        "concept_label": (q.get("concept") or "").strip() or None,
+        "concept_key": (_concept_key(q.get("concept")) or None),
+    } for i, q in enumerate(clean)]).execute()
 
 
 def _path_lessons_in_order(classroom_id: str):
@@ -2465,6 +2534,8 @@ def lesson_quiz(lesson_id: str, background_tasks: BackgroundTasks, user_id: str 
     _require_lesson_owner(user_id, lesson_id)
     payload = _ensure_lesson_quiz(lesson_id)
     if isinstance(payload, dict) and not payload.get("error"):
+        if len(payload.get("questions") or []) < BANK_SIZE - 2:
+            background_tasks.add_task(_top_up_lesson_bank, lesson_id)
         rows = supabase.table("lessons").select("classroom_id").eq("id", lesson_id).execute().data
         if rows:
             background_tasks.add_task(_prewarm_lessons, rows[0]["classroom_id"], lesson_id, 1)
