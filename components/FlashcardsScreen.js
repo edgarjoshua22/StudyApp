@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform, Animated, PanResponder, Dimensions } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, Animated, PanResponder, Dimensions } from 'react-native';
 import { Fox } from './ui';
 import { Text, TextInput } from './ui/AppText';
+import KeyboardRoom from './ui/KeyboardRoom';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
@@ -49,7 +50,7 @@ export default function FlashcardsScreen({ route, navigation }) {
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [cardIds, setCardIds] = useState(route.params?.cardIds || null);   // a set just made
-  const [talking, setTalking] = useState(false);
+  const [talking, setTalking] = useState('idle');  // 'idle' | 'loading' | 'playing'
 
   // Recall-mode state
   const [answer, setAnswer] = useState('');
@@ -60,7 +61,7 @@ export default function FlashcardsScreen({ route, navigation }) {
 
   function resetCardState() {
     stopSpeaking();
-    setTalking(false);
+    setTalking('idle');
     setFlipped(false);
     setAnswer('');
     setResult(null);
@@ -146,11 +147,10 @@ export default function FlashcardsScreen({ route, navigation }) {
 
   function readAloud() {
     if (!card) return;
-    if (talking) { stopSpeaking(); setTalking(false); return; }
-    setTalking(true);
-    speak(flipped ? card.back : card.front, { style: 'clear, friendly study partner', onDone: () => setTalking(false) });
+    if (talking !== 'idle') { stopSpeaking(); setTalking('idle'); return; }
+    speak(flipped ? card.back : card.front, { onState: setTalking });
   }
-  function stopTalk() { stopSpeaking(); setTalking(false); }
+  function stopTalk() { stopSpeaking(); setTalking('idle'); }
 
   const done = !loading && queue.length === 0;
 
@@ -217,7 +217,7 @@ export default function FlashcardsScreen({ route, navigation }) {
           )}
         </View>
       ) : mode === 'recall' ? (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardRoom style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.cardWrap} keyboardShouldPersistTaps="handled">
             <View style={styles.promptCard}>
               <Text style={styles.promptTag}>Write it from memory</Text>
@@ -285,7 +285,7 @@ export default function FlashcardsScreen({ route, navigation }) {
               ))}
             </View>
           )}
-        </KeyboardAvoidingView>
+        </KeyboardRoom>
       ) : (
         <>
           <SwipeDeck
@@ -366,8 +366,9 @@ function SwipeDeck({ card, nextCard, flipped, onFlip, onSwipe, talking, onSpeak,
           <Text style={styles.tapHint}>{flipped ? 'Swipe right if you knew it, left to see it again' : 'Tap to turn it over'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.speakBtn} onPress={onSpeak} hitSlop={8}
-          accessibilityRole="button" accessibilityLabel={talking ? 'Stop reading' : 'Read this card aloud'}>
-          <Ionicons name={talking ? 'stop-circle-outline' : 'volume-high-outline'} size={24} color={palette.ink} />
+          accessibilityRole="button" accessibilityLabel={talking === 'idle' ? 'Read this card aloud' : 'Stop reading'}>
+          {talking === 'loading' ? <ActivityIndicator color={palette.ink} />
+            : <Ionicons name={talking === 'playing' ? 'stop-circle-outline' : 'volume-high-outline'} size={24} color={palette.ink} />}
         </TouchableOpacity>
         {onMore ? (
           <TouchableOpacity style={styles.reloadBtn} onPress={onMore} hitSlop={8} accessibilityRole="button" accessibilityLabel="Make new cards">

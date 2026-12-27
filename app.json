@@ -3,7 +3,7 @@
     "name": "StudyApp",
     "slug": "StudyApp",
     "scheme": "studyapp",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -33,7 +33,7 @@
         "RECORD_AUDIO",
         "CAMERA"
       ],
-      "versionCode": 4
+      "versionCode": 5
     },
     "web": {
       "favicon": "./assets/favicon.png"

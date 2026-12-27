@@ -56,3 +56,7 @@ __pycache__/
 
 # local dev tunnel binary
 ngrok.exe
+
+# speech engine, fetched by scripts/fetch-voice-engine.mjs
+modules/kit-voice/android/libs/
+modules/*/android/build/

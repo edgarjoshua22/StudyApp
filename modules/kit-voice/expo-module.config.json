@@ -1,0 +1,9 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "gradleAarProjects": [
+      { "name": "sherpa-onnx", "aarFilePath": "android/libs/sherpa-onnx.aar" }
+    ],
+    "modules": ["studyapp.kitvoice.KitVoiceModule"]
+  }
+}

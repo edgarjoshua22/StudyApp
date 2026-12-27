@@ -5,31 +5,23 @@ import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-nat
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './ui/AppText';
 import { apiFetch } from '../lib/api';
-import { speak, stopSpeaking, getVoice, setVoice, listPhoneVoices, openPhoneVoiceSettings, saveAudio } from '../lib/voice';
+import { speak, prepare, stopSpeaking, getVoice, setVoice, saveAudio } from '../lib/voice';
+import { useVoiceModel, downloadVoice, VOICE_MB } from '../lib/voiceModel';
+import { VOICES } from '../lib/speechText';
 import { palette, fonts, space, radius } from '../lib/theme';
 
 const PLAIN = 'Read it as it is';
 const PRESETS = [PLAIN, 'Simpler', 'Like gossip', 'Like a story', 'Like I\'m 10'];
 const SPEEDS = [1, 1.25, 1.5];
-const VOICES = [['warm', 'Warm'], ['upbeat', 'Upbeat'], ['calm', 'Calm'], ['clear', 'Clear']];
-// How the voice should sound for each way of explaining.
-const TONE = {
-  [PLAIN]: 'warm, friendly tutor, natural pace',
-  Simpler: 'patient and gentle, a little slower',
-  'Like gossip': 'excited and gossipy, like sharing juicy news with a friend',
-  'Like a story': 'storyteller, expressive, with pauses for suspense',
-  "Like I'm 10": 'playful and cheerful, talking to a ten-year-old',
-};
-
 export default function ListenPanel({ lesson, plainText }) {
   const [style, setStyle] = useState(PLAIN);
   const [speed, setSpeed] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const [sound, setSound] = useState('idle');  // 'idle' | 'loading' | 'playing'
+  const model = useVoiceModel();
   const [retold, setRetold] = useState(null);  // { style, text }
   const [err, setErr] = useState(null);
-  const [who, setWho] = useState('warm');
-  const [phoneVoices, setPhoneVoices] = useState(null);   // shown when the student opens "Phone voices"
+  const [who, setWho] = useState(VOICES[0].id);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -37,10 +29,13 @@ export default function ListenPanel({ lesson, plainText }) {
     return () => stopSpeaking();
   }, []);
 
+  // Make the start of the lesson early, so Play has something to play.
+  useEffect(() => { if (model.status === 'ready') prepare(plainText); }, [model.status, plainText, who]);
+
   async function play(way = style) {
     setErr(null);
     setStyle(way);
-    if (playing) stopSpeaking();
+    stop();
     let text = plainText;
     if (way !== PLAIN) {
       if (retold?.style === way) text = retold.text;
@@ -60,24 +55,51 @@ export default function ListenPanel({ lesson, plainText }) {
         setBusy(false);
       }
     }
-    setPlaying(true);
-    speak(text, { rate: speed, style: TONE[way], onDone: () => setPlaying(false) });
+    speak(text, { rate: speed, onState: setSound });
   }
 
-  function stop() { stopSpeaking(); setPlaying(false); }
-  function pick(v) { setWho(v); setVoice(v); if (playing) stop(); }
-  async function togglePhone() {
-    if (phoneVoices) return setPhoneVoices(null);
-    setPhoneVoices(await listPhoneVoices());
+  function stop() { stopSpeaking(); setSound('idle'); }
+  async function pick(v) { stop(); await setVoice(v); setWho(v); }
+  async function getModel() {
+    setErr(null);
+    try { await downloadVoice(); } catch (e) { setErr(e.message); }
   }
   async function save() {
     setErr(null); setSaving(true);
     try {
       const text = style !== PLAIN && retold?.style === style ? retold.text : plainText;
-      await saveAudio(text, { style: TONE[style], name: `${lesson.title || 'Lesson'} (${style})` });
+      await saveAudio(text, { name: `${lesson.title || 'Lesson'} (${style})` });
     } catch (e) {
       setErr('Kit could not save the audio just now. Try again in a minute.');
     } finally { setSaving(false); }
+  }
+
+  if (model.status === 'none') return null;   // no voice engine in this build
+  if (model.status !== 'ready') {
+    const pct = Math.round(model.progress * 100);
+    return (
+      <View style={styles.card}>
+        <View style={styles.head}>
+          <Ionicons name="headset-outline" size={22} color={palette.ink} />
+          <Text style={styles.title}>Listen to this lesson</Text>
+        </View>
+        <Text style={styles.about}>
+          Get Kit's voice once ({VOICE_MB} MB). After that Kit reads your lessons aloud, even offline.
+        </Text>
+        {model.status === 'loading' ? (
+          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }}>
+            <View style={styles.bar}><View style={[styles.barFill, { width: `${pct}%` }]} /></View>
+            <Text style={styles.about}>{pct}%. Keep StudyApp open until it's done.</Text>
+          </View>
+        ) : (
+          <TouchableOpacity style={styles.play} onPress={getModel} accessibilityRole="button">
+            <Ionicons name="download-outline" size={20} color={palette.white} />
+            <Text style={styles.playText}>Get Kit's voice</Text>
+          </TouchableOpacity>
+        )}
+        {err ? <Text style={styles.err}>{err}</Text> : null}
+      </View>
+    );
   }
 
   return (
@@ -93,36 +115,13 @@ export default function ListenPanel({ lesson, plainText }) {
 
       <Text style={styles.label}>Kit's voice</Text>
       <View style={styles.chips}>
-        {VOICES.map(([k, name]) => (
+        {VOICES.map(({ id: k, name }) => (
           <TouchableOpacity key={k} style={[styles.chip, who === k && styles.chipOn]} onPress={() => pick(k)}
-            accessibilityRole="button" accessibilityState={who === k ? { selected: true } : {}} accessibilityLabel={`${name} voice`}>
+            accessibilityRole="button" accessibilityState={who === k ? { selected: true } : {}} accessibilityLabel={name}>
             <Text style={[styles.chipText, who === k && styles.chipTextOn]}>{name}</Text>
           </TouchableOpacity>
         ))}
-        <TouchableOpacity style={[styles.chip, who.startsWith('phone:') && styles.chipOn]} onPress={togglePhone}
-          accessibilityRole="button" accessibilityLabel="Voices on your phone">
-          <Text style={[styles.chipText, who.startsWith('phone:') && styles.chipTextOn]}>Phone voices</Text>
-        </TouchableOpacity>
       </View>
-      {phoneVoices ? (
-        <View style={styles.phoneBox}>
-          {phoneVoices.length === 0 ? <Text style={styles.small}>No voices found on this phone yet.</Text> : phoneVoices.map((v) => {
-            const on = who === `phone:${v.identifier}`;
-            return (
-              <TouchableOpacity key={v.identifier} style={styles.phoneRow} onPress={() => pick(`phone:${v.identifier}`)}
-                accessibilityRole="button" accessibilityState={on ? { selected: true } : {}}>
-                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? palette.primary : palette.inkSoft} />
-                <Text style={styles.phoneName} numberOfLines={1}>{v.name}</Text>
-                <Text style={styles.small}>{v.language}</Text>
-              </TouchableOpacity>
-            );
-          })}
-          <TouchableOpacity onPress={openPhoneVoiceSettings} style={styles.more} accessibilityRole="link">
-            <Ionicons name="download-outline" size={18} color={palette.primary} />
-            <Text style={styles.moreText}>Download more voices in your phone settings</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
 
       <Text style={styles.label}>How should Kit explain it?</Text>
       <View style={styles.chips}>
@@ -134,14 +133,12 @@ export default function ListenPanel({ lesson, plainText }) {
         ))}
       </View>
 
-      <TouchableOpacity style={styles.play} onPress={playing ? stop : () => play()}
-        disabled={busy} accessibilityRole="button" accessibilityLabel={playing ? 'Stop' : `Play, ${style}`}>
-        {busy ? <ActivityIndicator color={palette.white} /> : (
-          <>
-            <Ionicons name={playing ? 'stop' : 'play'} size={20} color={palette.white} />
-            <Text style={styles.playText}>{playing ? 'Stop' : busy ? 'Kit is rewriting…' : 'Play'}</Text>
-          </>
-        )}
+      <TouchableOpacity style={styles.play} onPress={sound === 'idle' ? () => play() : stop} disabled={busy}
+        accessibilityRole="button" accessibilityState={{ busy: sound === 'loading' }}
+        accessibilityLabel={sound === 'playing' ? 'Stop' : sound === 'loading' ? 'Getting ready. Tap to cancel' : `Play, ${style}`}>
+        {busy || sound === 'loading' ? <ActivityIndicator color={palette.white} />
+          : <Ionicons name={sound === 'playing' ? 'stop' : 'play'} size={20} color={palette.white} />}
+        {busy ? null : <Text style={styles.playText}>{sound === 'playing' ? 'Stop' : sound === 'loading' ? 'Getting ready…' : 'Play'}</Text>}
       </TouchableOpacity>
       <TouchableOpacity style={styles.saveBtn} onPress={save} disabled={saving || busy}
         accessibilityRole="button" accessibilityLabel="Save this lesson as audio">
@@ -162,12 +159,9 @@ export default function ListenPanel({ lesson, plainText }) {
 }
 
 const styles = StyleSheet.create({
-  phoneBox: { borderWidth: 2, borderColor: palette.rule, borderRadius: radius.md, padding: space.sm, marginBottom: space.sm },
-  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
-  phoneName: { flex: 1, fontFamily: fonts.ui, fontSize: 15, color: palette.ink },
-  small: { fontFamily: fonts.ui, fontSize: 13, color: palette.inkSoft },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
-  moreText: { fontFamily: fonts.displayMedium, fontSize: 14, color: palette.primary, flexShrink: 1 },
+  about: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: palette.inkSoft, marginTop: space.sm },
+  bar: { height: 10, borderRadius: 5, backgroundColor: palette.grid, overflow: 'hidden', marginTop: space.md },
+  barFill: { height: 10, borderRadius: 5, backgroundColor: palette.primary },
   saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 48, marginTop: space.sm, borderRadius: radius.md, borderWidth: 2, borderColor: palette.ink },
   saveText: { fontFamily: fonts.displayMedium, fontSize: 15, color: palette.ink },
   card: { backgroundColor: palette.bg, borderWidth: 2, borderColor: palette.ink, borderRadius: radius.lg, padding: space.lg, marginBottom: space.xl },

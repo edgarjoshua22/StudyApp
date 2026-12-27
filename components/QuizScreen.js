@@ -78,7 +78,7 @@ export default function QuizScreen({ route, navigation }) {
 
   useEffect(() => {
     if (voiceMode && !finished && questions[index]) {
-      const t = setTimeout(() => { const qq = questions[index]; speak(`${qq.question} ${qq.choices.map((c, i) => `${'ABCD'[i]}: ${c}.`).join(' ')}`); }, 300);
+      const t = setTimeout(() => { const qq = questions[index]; speak(`${qq.question} ${qq.choices.map((c, i) => `${'ABCD'[i]}: ${c}.`).join(' ')}`, { quiet: true }); }, 300);
       return () => clearTimeout(t);
     }
   }, [index, voiceMode]);
@@ -216,7 +216,7 @@ export default function QuizScreen({ route, navigation }) {
       setChecked(true);
       const right = i === q.correct_index;
       if (right) setScore((s) => s + 1); else shake();
-      if (voiceMode) speak(right ? "That's right." : `Not quite. The answer is ${q.choices[q.correct_index]}.`);
+      if (voiceMode) speak(right ? "That's right." : `Not quite. The answer is ${q.choices[q.correct_index]}.`, { quiet: true });
       setPeek({ kind: right ? 'right' : 'wrong', key: `a${index}` });
       if (q.concept_key) {
         outcomes.current.push({
