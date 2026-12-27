@@ -2,7 +2,7 @@
 
 ![StudyApp demo](docs/demo/studyapp-demo.gif)
 
-[Watch the 20-second demo (MP4)](docs/demo/studyapp-demo.mp4) · demo uses sample content
+[Watch the 25-second demo (MP4)](docs/demo/studyapp-demo.mp4) · demo uses sample content
 
 Duolingo-inspired mobile learning app. Upload course handouts (PDFs), get a personalized hexagonal learning path, an AI tutor grounded in your own materials, and AI-generated quizzes.
 
