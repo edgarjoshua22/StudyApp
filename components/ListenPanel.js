@@ -7,13 +7,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, TextInput } from './ui/AppText';
 import { apiFetch } from '../lib/api';
-import { speak, stopSpeaking, useVoiceInput } from '../lib/voice';
+import { speak, stopSpeaking, useVoiceInput, getVoice, setVoice } from '../lib/voice';
 import { palette, fonts, space, radius } from '../lib/theme';
 
 const PLAIN = 'Read it as it is';
 const PRESETS = [PLAIN, 'Simpler', 'Like gossip', 'Like a story', 'Like I\'m 10'];
 const SPEEDS = [1, 1.25, 1.5];
 const SAVED = 'listen.myStyles';
+const VOICES = [['warm', 'Warm'], ['upbeat', 'Upbeat'], ['calm', 'Calm'], ['clear', 'Clear']];
+// How the voice should sound for each way of explaining.
+const TONE = {
+  [PLAIN]: 'warm, friendly tutor, natural pace',
+  Simpler: 'patient and gentle, a little slower',
+  'Like gossip': 'excited and gossipy, like sharing juicy news with a friend',
+  'Like a story': 'storyteller, expressive, with pauses for suspense',
+  "Like I'm 10": 'playful and cheerful, talking to a ten-year-old',
+};
 
 export default function ListenPanel({ lesson, plainText }) {
   const [style, setStyle] = useState(PLAIN);
@@ -24,10 +33,12 @@ export default function ListenPanel({ lesson, plainText }) {
   const [playing, setPlaying] = useState(false);
   const [retold, setRetold] = useState(null);  // { style, text }
   const [err, setErr] = useState(null);
+  const [who, setWho] = useState('warm');
   const voice = useVoiceInput((said) => { setCustom(said); play(said); });
 
   useEffect(() => {
     AsyncStorage.getItem(SAVED).then((v) => v && setMine(JSON.parse(v))).catch(() => {});
+    getVoice().then(setWho);
     return () => stopSpeaking();
   }, []);
 
@@ -60,7 +71,7 @@ export default function ListenPanel({ lesson, plainText }) {
       }
     }
     setPlaying(true);
-    speak(text, { rate: speed, onDone: () => setPlaying(false) });
+    speak(text, { rate: speed, style: TONE[way] || `${way}, expressive and natural`, onDone: () => setPlaying(false) });
   }
 
   function stop() { stopSpeaking(); setPlaying(false); }
@@ -75,6 +86,16 @@ export default function ListenPanel({ lesson, plainText }) {
           style={styles.speed} accessibilityRole="button" accessibilityLabel={`Speed ${speed} times. Change speed`}>
           <Text style={styles.speedText}>{speed}x</Text>
         </TouchableOpacity>
+      </View>
+
+      <Text style={styles.label}>Kit's voice</Text>
+      <View style={styles.chips}>
+        {VOICES.map(([k, name]) => (
+          <TouchableOpacity key={k} style={[styles.chip, who === k && styles.chipOn]} onPress={() => { setWho(k); setVoice(k); if (playing) stop(); }}
+            accessibilityRole="button" accessibilityState={who === k ? { selected: true } : {}} accessibilityLabel={`${name} voice`}>
+            <Text style={[styles.chipText, who === k && styles.chipTextOn]}>{name}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       <Text style={styles.label}>How should Kit explain it?</Text>

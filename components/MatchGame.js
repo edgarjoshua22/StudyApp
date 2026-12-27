@@ -5,7 +5,7 @@ import { Text } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import { apiFetch } from '../lib/api';
+import PracticeSheet from './PracticeSheet';
 import { palette, space, radius, shadow } from '../lib/theme';
 
 // Matching mini-game built from a classroom's flashcards. Deliberately READ-ONLY:
@@ -35,6 +35,8 @@ function buildTiles(cards) {
 
 export default function MatchGame({ route, navigation }) {
   const classroom = route.params?.classroom || null;
+  const [cardIds, setCardIds] = useState(route.params?.cardIds || null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [pool, setPool] = useState([]);        // all fetched cards
@@ -44,8 +46,6 @@ export default function MatchGame({ route, navigation }) {
   const [wrong, setWrong] = useState([]);           // [key, key] briefly
   const [moves, setMoves] = useState(0);
   const [elapsed, setElapsed] = useState(0);
-  const [generating, setGenerating] = useState(false);
-  const [genMsg, setGenMsg] = useState('');
   const startRef = useRef(null);
   const busyRef = useRef(false);
 
@@ -53,18 +53,19 @@ export default function MatchGame({ route, navigation }) {
   const roundPairs = tiles.length / 2;
   const won = tiles.length > 0 && matchedCount === roundPairs;
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [cardIds]);
 
   const load = useCallback(async () => {
     setLoading(true);
     let q = supabase.from('flashcards').select('id,front,back').limit(40);
+    if (cardIds?.length) q = q.in('id', cardIds);
     if (classroom) q = q.eq('classroom_id', classroom.id);
     const { data } = await q;
     const cards = data || [];
     setPool(cards);
     if (cards.length >= MIN_CARDS) newRound(cards);
     setLoading(false);
-  }, [classroom]);
+  }, [classroom, cardIds]);
 
   function newRound(cards = pool) {
     setTiles(buildTiles(cards));
@@ -112,23 +113,6 @@ export default function MatchGame({ route, navigation }) {
     }
   }
 
-  async function generateDeck() {
-    if (!classroom || generating) return;
-    setGenerating(true);
-    setGenMsg('Reading your handouts and writing cards…');
-    try {
-      const res = await apiFetch(`/generate-flashcards?classroom_id=${classroom.id}&count=12`, { method: 'POST' });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setGenMsg('');
-      await load();
-    } catch (e) {
-      setGenMsg(e.message || 'Could not generate flashcards.');
-    } finally {
-      setGenerating(false);
-    }
-  }
-
   const notEnough = !loading && pool.length < MIN_CARDS;
 
   return (
@@ -149,11 +133,10 @@ export default function MatchGame({ route, navigation }) {
         <View style={styles.center}>
           <Fox size={110} sticker />
           <Text style={styles.doneTitle}>Not enough cards yet</Text>
-          <Text style={styles.doneSub}>Match-up needs at least {MIN_CARDS} flashcards in this subject.</Text>
-          {genMsg ? <Text style={styles.genMsg}>{genMsg}</Text> : null}
+          <Text style={styles.doneSub}>Match-up needs at least {MIN_CARDS} cards. Pick any lessons or handouts and Kit will make them.</Text>
           {classroom ? (
-            <TouchableOpacity style={[styles.cta, generating && styles.dim]} onPress={generateDeck} disabled={generating} activeOpacity={0.85}>
-              {generating ? <ActivityIndicator color={palette.white} /> : <Text style={styles.ctaText}>✨ Generate flashcards</Text>}
+            <TouchableOpacity style={styles.cta} onPress={() => setPickerOpen(true)} activeOpacity={0.85}>
+              <Text style={styles.ctaText}>Pick what to match</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={styles.cta} onPress={() => navigation.goBack()} activeOpacity={0.85}>
@@ -201,6 +184,8 @@ export default function MatchGame({ route, navigation }) {
           })}
         </ScrollView>
       )}
+      <PracticeSheet visible={pickerOpen} kind="match" classroom={classroom} onClose={() => setPickerOpen(false)}
+        onReady={(data) => { setPickerOpen(false); setCardIds(data.ids?.length ? data.ids : null); if (!data.ids?.length) load(); }} />
     </SafeAreaView>
   );
 }

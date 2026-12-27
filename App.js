@@ -15,6 +15,7 @@ import ChatScreen from './components/ChatScreen';
 import ProfileScreen from './components/ProfileScreen';
 import QuizScreen from './components/QuizScreen';
 import LessonPath from './components/LessonPath';
+import NotesScreen from './components/NotesScreen';
 import FlashcardsScreen from './components/FlashcardsScreen';
 import MatchGame from './components/MatchGame';
 import KnowledgeMap from './components/KnowledgeMap';
@@ -65,6 +66,7 @@ function HomeStack({ session }) {
       <Stack.Screen name="Lesson" component={LessonScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Flashcards" component={FlashcardsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="MatchGame" component={MatchGame} options={{ headerShown: false }} />
+      <Stack.Screen name="Notes" component={NotesScreen} options={{ headerShown: false }} />
       <Stack.Screen name="KnowledgeMap" component={KnowledgeMap} options={{ headerShown: false }} />
       <Stack.Screen name="Quiz" component={QuizScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Streak" component={StreakScreen} options={{ headerShown: false }} />
@@ -136,10 +138,11 @@ function FunTabBar({ state, navigation }) {
             accessibilityLabel={label}
             accessibilityState={focused ? { selected: true } : {}}
           >
-            <View style={[tabStyles.iconBox, focused && tabStyles.iconBoxActive]}>
-              <Ionicons name={focused ? icon.on : icon.off} size={24} color={focused ? palette.primary : palette.inkSoft} />
+            <Ionicons name={focused ? icon.on : icon.off} size={24} color={focused ? palette.primary : palette.inkSoft} />
+            <View style={tabStyles.labelWrap}>
+              {focused ? <View style={tabStyles.mark} /> : null}
+              <Text style={[tabStyles.label, focused && tabStyles.labelActive]}>{label}</Text>
             </View>
-            <Text style={[tabStyles.label, focused && tabStyles.labelActive]}>{label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -272,8 +275,9 @@ const tabStyles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56 },
-  iconBox: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  iconBoxActive: { backgroundColor: palette.primarySoft },
-  label: { fontFamily: fonts.ui, fontSize: 12, color: palette.inkSoft, marginTop: 2 },
-  labelActive: { color: palette.primary, fontFamily: fonts.displayMedium },
+  labelWrap: { marginTop: 3, paddingHorizontal: 4 },
+  // A short yellow highlighter stroke behind the open tab's name.
+  mark: { position: 'absolute', left: -2, right: -2, bottom: 1, height: 9, borderRadius: 3, backgroundColor: palette.highlight, transform: [{ rotate: '-2deg' }] },
+  label: { fontFamily: fonts.ui, fontSize: 13, color: palette.inkSoft },
+  labelActive: { color: palette.ink, fontFamily: fonts.display },
 });

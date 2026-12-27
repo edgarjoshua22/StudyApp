@@ -11,8 +11,8 @@ import Prerequisites from './Prerequisites';
 import { syncExamReminders, clearExamReminders } from '../lib/reminders';
 import { palette, fonts, space, radius, type, shadow, solid } from '../lib/theme';
 import { GradientButton, ScreenHeader } from './ui';
+import PracticeSheet from './PracticeSheet';
 
-const QUESTION_OPTIONS = [5, 8, 10, 15];
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -50,16 +50,12 @@ export default function ClassroomDetail({ route, navigation }) {
   // flashcards, match) and the handout/Manage admin don't apply — path + map only.
   const isAiCourse = classroom.origin === 'ai_course';
   const [quiz, setQuiz] = useState(null);          // the single MANUAL quiz, or null
-  const [generating, setGenerating] = useState(false);
+  const generating = false;
   const [opening, setOpening] = useState(false);
   const [showManage, setShowManage] = useState(false);  // collapse admin (exams/handouts/prereqs)
 
-  // Coverage picker state (quiz)
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [handouts, setHandouts] = useState([]);
-  const [selected, setSelected] = useState({});    // { [documentId]: true }
-  const [topics, setTopics] = useState('');
-  const [numQ, setNumQ] = useState(8);
+  // What-to-practice picker
+  const [practice, setPractice] = useState(null);   // 'quiz' | 'match' while the picker is open
 
   // Exams state
   const [exams, setExams] = useState([]);
@@ -273,54 +269,7 @@ export default function ClassroomDetail({ route, navigation }) {
     }
   }
 
-  async function openPicker() {
-    const { data } = await supabase
-      .from('documents').select('id,file_name,status')
-      .eq('classroom_id', classroom.id)
-      .eq('status', 'ready')
-      .order('created_at', { ascending: true });
-    setHandouts(data || []);
-    setSelected({});
-    setTopics('');
-    setNumQ(8);
-    setPickerOpen(true);
-  }
-
-  function toggleDoc(id) {
-    setSelected((s) => ({ ...s, [id]: !s[id] }));
-  }
-
-  async function runGenerate() {
-    setGenerating(true);
-    try {
-      const ids = Object.keys(selected).filter((k) => selected[k]);
-      const params = new URLSearchParams({
-        classroom_id: classroom.id,
-        num_questions: String(numQ),
-      });
-      if (ids.length) params.append('document_ids', ids.join(','));
-      if (topics.trim()) params.append('topics', topics.trim());
-
-      const res = await apiFetch(`/generate-quiz?${params.toString()}`, { method: 'POST' });
-      const text = await res.text();
-      let data;
-      try { data = JSON.parse(text); }
-      catch { throw new Error(`Server error ${res.status}: ${text.slice(0, 140) || 'no response body'}`); }
-      if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
-      if (data.error) throw new Error(data.error);
-
-      setPickerOpen(false);
-      await fetchQuiz();
-      navigation.navigate('Quiz', { quiz: data, classroomId: classroom.id });
-    } catch (e) {
-      Alert.alert(
-        'Could not make a quiz',
-        e.message || "Make sure Docker is running and lib/api.js has your PC's current IPv4."
-      );
-    } finally {
-      setGenerating(false);
-    }
-  }
+  function openPicker() { setPractice('quiz'); }
 
   async function openQuiz(q) {
     setOpening(true);
@@ -391,23 +340,36 @@ export default function ClassroomDetail({ route, navigation }) {
           style={{ marginTop: space.md }} />
       </View>
 
+      {/* Photos of the board or a notebook page become part of the subject */}
+      {!isAiCourse ? (
+        <TouchableOpacity style={styles.notesCard} onPress={() => navigation.navigate('Notes', { classroom })}
+          accessibilityRole="button" accessibilityLabel="Notes from class. Snap a notebook, whiteboard or chalkboard">
+          <Ionicons name="camera-outline" size={26} color={palette.ink} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.toolTitle}>Notes from class</Text>
+            <Text style={styles.toolMeta}>Snap a notebook page, whiteboard or chalkboard. Kit reads it for you.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={palette.inkSoft} />
+        </TouchableOpacity>
+      ) : null}
+
       {/* Other ways to study */}
       <Text style={styles.groupLabel}>Practice</Text>
       <View style={styles.list}>
         {!isAiCourse ? (
           <>
             <ToolRow icon="help-circle-outline" title={quiz ? 'Practice quiz' : 'Make a practice quiz'}
-              meta={quiz ? `Last made ${new Date(quiz.created_at).toLocaleDateString()}` : 'Pick handouts and how many questions'}
+              meta={quiz ? `Last made ${new Date(quiz.created_at).toLocaleDateString()}` : 'Any lessons or handouts, finished or not'}
               busy={generating || opening}
               onPress={quiz ? () => openQuiz(quiz) : onGeneratePress} />
             {quiz ? (
-              <ToolRow icon="refresh-outline" title="New practice quiz" meta="Fresh questions from your handouts"
-                busy={generating} onPress={onGeneratePress} />
+              <ToolRow icon="refresh-outline" title="New practice quiz" meta="Pick lessons or handouts to cover"
+                busy={generating} onPress={openPicker} />
             ) : null}
-            <ToolRow icon="albums-outline" title="Flashcards" meta="Review what you're about to forget"
+            <ToolRow icon="albums-outline" title="Flashcards" meta="Swipe through cards, or make new ones from any lesson"
               onPress={() => navigation.navigate('Flashcards', { classroom })} />
-            <ToolRow icon="git-compare-outline" title="Match-up" meta="Pair terms with their meanings"
-              onPress={() => navigation.navigate('MatchGame', { classroom })} />
+            <ToolRow icon="git-compare-outline" title="Match-up" meta="Pick lessons, then pair terms with meanings"
+              onPress={() => setPractice('match')} />
           </>
         ) : null}
         <ToolRow icon="git-network-outline" title="What you know" meta="Your strong topics and your gaps"
@@ -569,78 +531,14 @@ export default function ClassroomDetail({ route, navigation }) {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* ---------- Quiz coverage picker ---------- */}
-      <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalWrap}
-        >
-          <View style={styles.sheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>What should this quiz cover?</Text>
-
-            <Text style={styles.fieldLabel}>Handouts</Text>
-            <Text style={styles.fieldHint}>Leave all unchecked to cover the whole classroom.</Text>
-            <ScrollView style={styles.handoutBox}>
-              {handouts.length === 0 ? (
-                <Text style={styles.emptyHandouts}>No processed handouts yet.</Text>
-              ) : handouts.map((h) => {
-                const on = !!selected[h.id];
-                return (
-                  <TouchableOpacity key={h.id} style={styles.checkRow} onPress={() => toggleDoc(h.id)} activeOpacity={0.7}>
-                    <Ionicons
-                      name={on ? 'checkbox' : 'square-outline'}
-                      size={24}
-                      color={on ? palette.primary : palette.hint}
-                    />
-                    <Text style={styles.checkLabel} numberOfLines={3}>
-                      {(h.file_name || 'Handout').replace(/\.pdf$/i, '')}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            <Text style={styles.fieldLabel}>Topics (optional)</Text>
-            <TextInput
-              style={styles.topicInput}
-              placeholder="e.g. Newton's laws, friction, momentum"
-              placeholderTextColor={palette.hint}
-              value={topics}
-              onChangeText={setTopics}
-              multiline
-            />
-
-            <Text style={styles.fieldLabel}>Questions</Text>
-            <View style={styles.chipRow}>
-              {QUESTION_OPTIONS.map((n) => (
-                <TouchableOpacity
-                  key={n}
-                  style={[styles.chip, numQ === n && styles.chipOn]}
-                  onPress={() => setNumQ(n)}
-                  activeOpacity={0.85}
-                >
-                  <Text style={[styles.chipText, numQ === n && styles.chipTextOn]}>{n}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <TouchableOpacity
-              style={[styles.genConfirm, solid(palette.primary, palette.primaryDark, radius.lg), generating && styles.dim]}
-              onPress={runGenerate}
-              disabled={generating}
-              activeOpacity={0.85}
-            >
-              {generating
-                ? <ActivityIndicator color={palette.white} />
-                : <Text style={styles.genConfirmText}>Make quiz</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setPickerOpen(false)} disabled={generating}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <PracticeSheet visible={!!practice} kind={practice || 'quiz'} classroom={classroom}
+        onClose={() => setPractice(null)}
+        onReady={async (data) => {
+          const kind = practice;
+          setPractice(null);
+          if (kind === 'quiz') { await fetchQuiz(); navigation.navigate('Quiz', { quiz: data, classroomId: classroom.id }); }
+          else navigation.navigate('MatchGame', { classroom, cardIds: data.ids });
+        }} />
     </ScrollView>
     </View>
   );
@@ -662,6 +560,7 @@ function ToolRow({ icon, title, meta, onPress, busy, last }) {
 }
 
 const styles = StyleSheet.create({
+  notesCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginTop: space.md, backgroundColor: palette.note, borderWidth: 2, borderColor: palette.ink, borderRadius: radius.lg, transform: [{ rotate: '-0.6deg' }] },
   container: { flex: 1 },
 
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md, marginBottom: space.md },

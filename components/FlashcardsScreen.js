@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform, Modal } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform, Animated, PanResponder, Dimensions } from 'react-native';
 import { Fox } from './ui';
 import { Text, TextInput } from './ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,10 @@ import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/api';
 import { palette, space, radius, type, shadow, fonts } from '../lib/theme';
 import { schedule, keepsInSession, previewInterval } from '../lib/srs';
+import { speak, stopSpeaking } from '../lib/voice';
+import PracticeSheet from './PracticeSheet';
+
+const SWIPE = 110;   // how far a card must travel to count as a swipe
 
 // Review a due-flashcard queue with SM-2 scheduling. Cards can be scoped to one
 // classroom (route.params.classroom) or the whole account (the Today "Review"
@@ -43,11 +47,9 @@ export default function FlashcardsScreen({ route, navigation }) {
   const [generating, setGenerating] = useState(false);
   const [genMsg, setGenMsg] = useState('');
 
-  // Generate/coverage picker
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [handouts, setHandouts] = useState([]);
-  const [selDocs, setSelDocs] = useState({});   // { [documentId]: true }
-  const [topicsText, setTopicsText] = useState('');
+  const [cardIds, setCardIds] = useState(route.params?.cardIds || null);   // a set just made
+  const [talking, setTalking] = useState(false);
 
   // Recall-mode state
   const [answer, setAnswer] = useState('');
@@ -57,27 +59,32 @@ export default function FlashcardsScreen({ route, navigation }) {
   const card = queue[0] || null;
 
   function resetCardState() {
+    stopSpeaking();
+    setTalking(false);
     setFlipped(false);
     setAnswer('');
     setResult(null);
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [cardIds]);
+  useEffect(() => () => stopSpeaking(), []);
 
   const load = useCallback(async () => {
     setLoading(true);
     let q = supabase
       .from('flashcards')
       .select('id,front,back,ease,interval_days,repetitions,classroom_id,concept_key,concept_label')
-      .lte('due_at', new Date().toISOString())
       .order('due_at', { ascending: true })
       .limit(60);
+    // A set the student just made shows all its cards; otherwise only what's due.
+    if (cardIds?.length) q = q.in('id', cardIds);
+    else q = q.lte('due_at', new Date().toISOString());
     if (classroom) q = q.eq('classroom_id', classroom.id);
     const { data } = await q;
     setQueue(data || []);
     resetCardState();
     setLoading(false);
-  }, [classroom]);
+  }, [classroom, cardIds]);
 
   async function grade(g) {
     if (!card || saving) return;
@@ -135,40 +142,15 @@ export default function FlashcardsScreen({ route, navigation }) {
     resetCardState();
   }
 
-  async function openPicker() {
-    if (!classroom) return;
-    const { data } = await supabase
-      .from('documents').select('id,file_name,status')
-      .eq('classroom_id', classroom.id).eq('status', 'ready')
-      .order('created_at', { ascending: true });
-    setHandouts(data || []);
-    setSelDocs({});
-    setTopicsText('');
-    setGenMsg('');
-    setPickerOpen(true);
-  }
+  function openPicker() { if (classroom) setPickerOpen(true); }
 
-  async function generateDeck() {
-    if (!classroom || generating) return;
-    setGenerating(true);
-    setGenMsg('Reading your handouts and writing cards…');
-    try {
-      const ids = Object.keys(selDocs).filter((k) => selDocs[k]);
-      const params = new URLSearchParams({ classroom_id: classroom.id, count: '12' });
-      if (ids.length) params.append('document_ids', ids.join(','));
-      if (topicsText.trim()) params.append('topics', topicsText.trim());
-      const res = await apiFetch(`/generate-flashcards?${params.toString()}`, { method: 'POST' });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      setPickerOpen(false);
-      setGenMsg('');
-      await load();
-    } catch (e) {
-      setGenMsg(e.message || 'Could not generate flashcards.');
-    } finally {
-      setGenerating(false);
-    }
+  function readAloud() {
+    if (!card) return;
+    if (talking) { stopSpeaking(); setTalking(false); return; }
+    setTalking(true);
+    speak(flipped ? card.back : card.front, { style: 'clear, friendly study partner', onDone: () => setTalking(false) });
   }
+  function stopTalk() { stopSpeaking(); setTalking(false); }
 
   const done = !loading && queue.length === 0;
 
@@ -220,13 +202,13 @@ export default function FlashcardsScreen({ route, navigation }) {
             {reviewed
               ? `You reviewed ${reviewed} card${reviewed === 1 ? '' : 's'}. Come back when more are due.`
               : classroom
-                ? 'No cards are due right now. Add some from this subject’s handouts.'
+                ? 'No cards are due right now. Make some from any lessons or handouts, finished or not.'
                 : 'No cards are due right now. Check back later.'}
           </Text>
           {genMsg ? <Text style={styles.genMsg}>{genMsg}</Text> : null}
-          {classroom && !reviewed ? (
+          {classroom ? (
             <TouchableOpacity style={styles.doneBtn} onPress={openPicker} activeOpacity={0.85}>
-              <Text style={styles.doneBtnText}>✨ Generate flashcards</Text>
+              <Text style={styles.doneBtnText}>Make new cards</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={styles.doneBtn} onPress={() => navigation.goBack()} activeOpacity={0.85}>
@@ -238,7 +220,7 @@ export default function FlashcardsScreen({ route, navigation }) {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.cardWrap} keyboardShouldPersistTaps="handled">
             <View style={styles.promptCard}>
-              <Text style={styles.promptTag}>RECALL — WRITE IT FROM MEMORY</Text>
+              <Text style={styles.promptTag}>Write it from memory</Text>
               <Text style={styles.promptText}>{card.front}</Text>
             </View>
 
@@ -306,92 +288,100 @@ export default function FlashcardsScreen({ route, navigation }) {
         </KeyboardAvoidingView>
       ) : (
         <>
-          {/* Card */}
-          <ScrollView contentContainerStyle={styles.cardWrap}>
-            <TouchableOpacity activeOpacity={0.95} onPress={() => setFlipped((f) => !f)} style={{ width: '100%' }}>
-              <View style={[styles.card, flipped && styles.cardFlipped]}>
-                {classroom ? (
-                  <TouchableOpacity style={styles.reloadBtn} onPress={openPicker} hitSlop={12} activeOpacity={0.7}>
-                    <Ionicons name="refresh" size={20} color={palette.ink} />
-                  </TouchableOpacity>
-                ) : null}
-                <Text style={styles.cardTag}>{flipped ? 'answer' : 'question'}</Text>
-                <Text style={styles.cardText}>{flipped ? card.back : card.front}</Text>
-                {!flipped ? <Text style={styles.tapHint}>Tap to see the answer</Text> : null}
-              </View>
+          <SwipeDeck
+            card={card}
+            nextCard={queue[1]}
+            flipped={flipped}
+            onFlip={() => { stopTalk(); setFlipped((f) => !f); }}
+            onSwipe={(dir) => grade(dir === 'right' ? 'good' : 'again')}
+            talking={talking}
+            onSpeak={readAloud}
+            onMore={classroom ? openPicker : null}
+          />
+          <View style={styles.grades}>
+            <TouchableOpacity style={[styles.gradeBtn, { backgroundColor: palette.redSoft }, saving && styles.dim]}
+              onPress={() => grade('again')} disabled={saving} accessibilityRole="button" accessibilityLabel="Still learning, see it again">
+              <Ionicons name="arrow-back" size={18} color={palette.red} />
+              <Text style={[styles.gradeLabel, { color: palette.red }]}>Still learning</Text>
             </TouchableOpacity>
-          </ScrollView>
-
-          {/* Grade buttons (only after flip) */}
-          {flipped ? (
-            <View style={styles.grades}>
-              {GRADE_BUTTONS.map((b) => (
-                <TouchableOpacity
-                  key={b.grade}
-                  style={[styles.gradeBtn, { backgroundColor: b.soft }, saving && styles.dim]}
-                  onPress={() => grade(b.grade)}
-                  disabled={saving}
-                  activeOpacity={0.85}
-                >
-                  <Text style={[styles.gradeLabel, { color: b.color }]}>{b.label}</Text>
-                  <Text style={[styles.gradeInt, { color: b.color }]}>{previewInterval(card, b.grade)}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          ) : (
-            <View style={styles.grades}>
-              <TouchableOpacity style={styles.revealBtn} onPress={() => setFlipped(true)} activeOpacity={0.85}>
-                <Text style={styles.revealText}>Show answer</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            <TouchableOpacity style={[styles.gradeBtn, { backgroundColor: palette.greenSoft }, saving && styles.dim]}
+              onPress={() => grade('good')} disabled={saving} accessibilityRole="button" accessibilityLabel={`Got it, next review ${previewInterval(card, 'good')}`}>
+              <Ionicons name="arrow-forward" size={18} color={palette.green} />
+              <Text style={[styles.gradeLabel, { color: palette.green }]}>Got it</Text>
+              <Text style={[styles.gradeInt, { color: palette.green }]}>{previewInterval(card, 'good')}</Text>
+            </TouchableOpacity>
+          </View>
         </>
       )}
 
-      {/* Generate / coverage picker */}
-      <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalWrap}>
-          <View style={styles.sheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>New flashcards</Text>
-
-            <Text style={styles.fieldLabel}>Topics (optional)</Text>
-            <TextInput
-              style={styles.topicInput}
-              placeholder="e.g. supply and demand, market structures"
-              placeholderTextColor={palette.hint}
-              value={topicsText}
-              onChangeText={setTopicsText}
-              multiline
-            />
-
-            <Text style={styles.fieldLabel}>Handouts</Text>
-            <Text style={styles.fieldHint}>Leave all unchecked to cover the whole subject.</Text>
-            <ScrollView style={styles.handoutBox}>
-              {handouts.length === 0 ? (
-                <Text style={styles.emptyHandouts}>No processed handouts yet.</Text>
-              ) : handouts.map((h) => {
-                const on = !!selDocs[h.id];
-                return (
-                  <TouchableOpacity key={h.id} style={styles.checkRow} onPress={() => setSelDocs((s) => ({ ...s, [h.id]: !s[h.id] }))} activeOpacity={0.7}>
-                    <Ionicons name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? palette.primary : palette.hint} />
-                    <Text style={styles.checkLabel} numberOfLines={3}>{(h.file_name || 'Handout').replace(/\.pdf$/i, '')}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            {genMsg ? <Text style={styles.genMsg}>{genMsg}</Text> : null}
-            <TouchableOpacity style={[styles.doneBtn, { marginTop: space.lg, alignSelf: 'stretch' }, generating && styles.dim]} onPress={generateDeck} disabled={generating} activeOpacity={0.85}>
-              {generating ? <ActivityIndicator color={palette.white} /> : <Text style={styles.doneBtnText}>✨ Generate</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setPickerOpen(false)} disabled={generating}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <PracticeSheet visible={pickerOpen} kind="cards" classroom={classroom}
+        onClose={() => setPickerOpen(false)}
+        onReady={(data) => { setPickerOpen(false); setReviewed(0); setCardIds(data.ids?.length ? data.ids : null); if (!data.ids?.length) load(); }} />
     </SafeAreaView>
+  );
+}
+
+// A stack of cards: drag the top one right if you knew it, left to see it again.
+// Tap it to turn it over. The next card waits underneath.
+function SwipeDeck({ card, nextCard, flipped, onFlip, onSwipe, talking, onSpeak, onMore }) {
+  const pos = useRef(new Animated.ValueXY()).current;
+  const width = Dimensions.get('window').width;
+  const swipeRef = useRef(onSwipe); swipeRef.current = onSwipe;
+  const flipRef = useRef(onFlip); flipRef.current = onFlip;
+
+  useEffect(() => { pos.setValue({ x: 0, y: 0 }); }, [card?.id]);
+
+  const fling = (dir) => {
+    Animated.timing(pos, { toValue: { x: dir === 'right' ? width * 1.2 : -width * 1.2, y: 0 }, duration: 220, useNativeDriver: true })
+      .start(() => swipeRef.current(dir));
+  };
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderMove: Animated.event([null, { dx: pos.x, dy: pos.y }], { useNativeDriver: false }),
+    onPanResponderRelease: (_e, g) => {
+      if (g.dx > SWIPE) fling('right');
+      else if (g.dx < -SWIPE) fling('left');
+      else Animated.spring(pos, { toValue: { x: 0, y: 0 }, friction: 6, useNativeDriver: true }).start();
+    },
+  })).current;
+
+  const rotate = pos.x.interpolate({ inputRange: [-width, 0, width], outputRange: ['-12deg', '0deg', '12deg'] });
+  const gotIt = pos.x.interpolate({ inputRange: [0, SWIPE], outputRange: [0, 1], extrapolate: 'clamp' });
+  const again = pos.x.interpolate({ inputRange: [-SWIPE, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+  const under = pos.x.interpolate({ inputRange: [-width, 0, width], outputRange: [1, 0.95, 1], extrapolate: 'clamp' });
+
+  return (
+    <View style={styles.deck}>
+      {nextCard ? (
+        <Animated.View style={[styles.card, styles.cardUnder, { transform: [{ scale: under }] }]}>
+          <Text style={styles.cardText} numberOfLines={6}>{nextCard.front}</Text>
+        </Animated.View>
+      ) : null}
+      <Animated.View {...pan.panHandlers}
+        style={[styles.card, flipped && styles.cardFlipped, { transform: [{ translateX: pos.x }, { translateY: pos.y }, { rotate }] }]}>
+        <TouchableOpacity activeOpacity={0.95} onPress={() => flipRef.current()} style={styles.cardTap}
+          accessibilityRole="button" accessibilityLabel={flipped ? `Answer: ${card.back}. Tap to see the question` : `Question: ${card.front}. Tap to see the answer`}>
+          <Text style={styles.cardTag}>{flipped ? 'answer' : 'question'}</Text>
+          <Text style={styles.cardText}>{flipped ? card.back : card.front}</Text>
+          <Text style={styles.tapHint}>{flipped ? 'Swipe right if you knew it, left to see it again' : 'Tap to turn it over'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.speakBtn} onPress={onSpeak} hitSlop={8}
+          accessibilityRole="button" accessibilityLabel={talking ? 'Stop reading' : 'Read this card aloud'}>
+          <Ionicons name={talking ? 'stop-circle-outline' : 'volume-high-outline'} size={24} color={palette.ink} />
+        </TouchableOpacity>
+        {onMore ? (
+          <TouchableOpacity style={styles.reloadBtn} onPress={onMore} hitSlop={8} accessibilityRole="button" accessibilityLabel="Make new cards">
+            <Ionicons name="add-circle-outline" size={24} color={palette.ink} />
+          </TouchableOpacity>
+        ) : null}
+        <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampRight, { opacity: gotIt }]}>
+          <Text style={[styles.stampText, { color: palette.green }]}>got it</Text>
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[styles.stamp, styles.stampLeft, { opacity: again }]}>
+          <Text style={[styles.stampText, { color: palette.redPen }]}>again</Text>
+        </Animated.View>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -434,7 +424,7 @@ const styles = StyleSheet.create({
   tapHint: { color: palette.inkSoft, fontSize: 15, fontWeight: '500', marginTop: space.xl },
 
   grades: { flexDirection: 'row', gap: space.sm, padding: space.lg },
-  gradeBtn: { flex: 1, borderRadius: radius.lg, paddingVertical: 14, alignItems: 'center', gap: 2 },
+  gradeBtn: { flex: 1, borderRadius: radius.lg, paddingVertical: 12, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 },
   gradeLabel: { fontSize: 15, fontWeight: '800' },
   gradeInt: { fontSize: 13, fontWeight: '700', opacity: 0.9 },
   dim: { opacity: 0.6 },
@@ -448,18 +438,12 @@ const styles = StyleSheet.create({
   doneBtnText: { color: palette.white, fontSize: 16, fontWeight: '800' },
   genMsg: { marginTop: space.lg, fontSize: 13, color: palette.inkSoft, textAlign: 'center', fontWeight: '600' },
 
-  // Picker sheet
-  modalWrap: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { backgroundColor: palette.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xl, paddingBottom: space.xxl, maxHeight: '85%' },
-  sheetHandle: { width: 40, height: 5, borderRadius: 3, backgroundColor: palette.line, alignSelf: 'center', marginBottom: space.md },
-  sheetTitle: { fontSize: 20, fontWeight: '800', color: palette.ink, marginBottom: space.lg },
-  fieldLabel: { fontSize: 14, fontWeight: '800', color: palette.ink, marginTop: space.sm },
-  fieldHint: { fontSize: 13, color: palette.inkSoft, marginBottom: space.sm },
-  topicInput: { borderWidth: 2, borderColor: palette.line, borderRadius: radius.md, padding: 12, fontSize: 15, minHeight: 48, marginTop: 6, marginBottom: 6, textAlignVertical: 'top', color: palette.ink },
-  handoutBox: { maxHeight: 180, borderWidth: 2, borderColor: palette.lineSoft, borderRadius: radius.md, paddingHorizontal: 6, marginBottom: 6 },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 10, paddingHorizontal: 6 },
-  checkLabel: { fontSize: 15, color: palette.ink, flex: 1 },
-  emptyHandouts: { fontSize: 13, color: palette.inkSoft, padding: 12 },
-  cancelBtn: { paddingVertical: 14, alignItems: 'center' },
-  cancelText: { color: palette.hint, fontSize: 15, fontWeight: '800' },
+  deck: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xl },
+  cardUnder: { position: 'absolute', left: space.xl, right: space.xl, opacity: 0.9 },
+  cardTap: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', minHeight: 240 },
+  speakBtn: { position: 'absolute', top: 8, left: 8, width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  stamp: { position: 'absolute', top: 18, borderWidth: 3, borderRadius: radius.sm, paddingHorizontal: 10, transform: [{ rotate: '-8deg' }] },
+  stampRight: { left: 60, borderColor: palette.green },
+  stampLeft: { right: 60, borderColor: palette.redPen, transform: [{ rotate: '8deg' }] },
+  stampText: { fontFamily: fonts.hand, fontSize: 28 },
 });

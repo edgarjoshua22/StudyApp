@@ -147,7 +147,7 @@ export default function LessonPath({ route, navigation }) {
           u.title = (meta && meta.name) || (u.isBridge ? 'Foundation' : `Topic ${tnum}`);
           u.intro = meta && meta.intro;
           u.aiFilled = !u.isBridge && u.lessons.length > 0 && u.lessons.every((l) => l.is_bridge);
-          u.kicker = u.isBridge ? '✨ AI foundation' : `Chapter ${tnum}${u.aiFilled ? ', built by AI ✨' : ''}`;
+          u.kicker = u.isBridge ? 'AI foundation' : `Chapter ${tnum}${u.aiFilled ? ', built by AI' : ''}`;
         } else {
           u.title = 'Additional material';
           u.kicker = 'Bonus';

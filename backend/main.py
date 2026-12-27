@@ -142,11 +142,23 @@ def get_pdf_text(pdf_bytes: bytes, min_chars_per_page: int = 50) -> str:
     the whole document averages below `min_chars_per_page` we treat it as
     image-only and let Gemini read it.
     """
-    text = extract_text_from_pdf(pdf_bytes)
     try:
+        text = extract_text_from_pdf(pdf_bytes)
         n_pages = max(1, len(PdfReader(io.BytesIO(pdf_bytes)).pages))
     except Exception:
-        n_pages = 1
+        # pypdf gives up on damaged or cut-off files ("Stream has ended
+        # unexpectedly"). Gemini can often still read what's there.
+        transcribed, _err = transcribe_pdf_with_gemini(pdf_bytes)
+        if transcribed.strip():
+            return transcribed, None
+        size_kb = max(1, len(pdf_bytes) // 1024)
+        cut = not pdf_bytes.rstrip().endswith(b"%%EOF")
+        return "", (
+            f"This PDF arrived incomplete ({size_kb} KB), so it can't be read. "
+            "If it's in Google Drive or an email, download it to your phone first, then upload it again."
+            if cut else
+            "This PDF is damaged, so it can't be read. Try saving it again as a new PDF, then upload it."
+        )
     if len(text.strip()) >= min_chars_per_page * n_pages:
         return text, None  # plenty of real text -> use the free extraction
     # Thin: likely scanned / image-only -> let Gemini read the whole PDF
@@ -1073,6 +1085,34 @@ def _require_lesson_owner(user_id: str, lesson_id: str):
     _require_classroom_owner(user_id, row["classroom_id"])
 
 
+IMAGE_TYPES = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heic": "image/heic"}
+
+NOTE_KINDS = {
+    "notebook": "a page of handwritten notes in a notebook",
+    "whiteboard": "a whiteboard (dark marker on a light board, maybe with glare)",
+    "chalkboard": "a chalkboard (light chalk on a dark board, maybe faint or smudged)",
+    "slide": "a projected slide or screen",
+}
+
+
+def transcribe_note_photo(img_bytes: bytes, mime: str, kind: str = None):
+    """Turn a photo of notes into clean Markdown a lesson can be built from."""
+    what = NOTE_KINDS.get(kind or "", "a photo of class notes")
+    prompt = (
+        f"This is {what}. Transcribe it to clean Markdown for a study app.\n"
+        "- Keep every readable word, in reading order. Fix obvious spelling slips only.\n"
+        "- Keep the student's structure: headings, bullets, numbered steps, arrows as '->'.\n"
+        "- Wrap math in single dollars inline and double dollars for block equations.\n"
+        "- Describe each drawing or diagram in one bracketed line, e.g. [Diagram: water cycle].\n"
+        "- If part of it can't be read, write [unclear] there. Return only the transcription."
+    )
+    try:
+        resp, _model = llm.generate("heavy", contents=[types.Part.from_bytes(data=img_bytes, mime_type=mime), prompt])
+        return (resp.text or "").strip()
+    except Exception:
+        return ""
+
+
 def _process_pdf_job(document_id: str):
     """Heavy PDF work run in the background so the upload returns instantly.
 
@@ -1090,9 +1130,16 @@ def _process_pdf_job(document_id: str):
         # Clear any existing chunks so re-processing a new version doesn't duplicate
         supabase.table("document_chunks").delete().eq("document_id", document_id).execute()
 
-        # Download, get text (transcribes scanned PDFs), chunk
-        pdf_bytes = supabase.storage.from_("handouts").download(storage_path)
-        text, text_err = get_pdf_text(pdf_bytes)
+        # Download, get text (transcribes scanned PDFs and note photos), chunk
+        file_bytes = supabase.storage.from_("handouts").download(storage_path)
+        ext = storage_path.rsplit(".", 1)[-1].lower()
+        if ext in IMAGE_TYPES:
+            text = transcribe_note_photo(file_bytes, IMAGE_TYPES[ext], doc.get("note_kind"))
+            text_err = None if text else "Couldn't read the writing in this photo. Try again with more light."
+            if text:
+                supabase.table("documents").update({"note_text": text}).eq("id", document_id).execute()
+        else:
+            text, text_err = get_pdf_text(file_bytes)
         chunks = chunk_text(text)
 
         if not chunks:
@@ -1446,8 +1493,28 @@ def _delete_manual_quizzes(classroom_id):
         supabase.table("quizzes").delete().eq("id", qid).execute()
 
 
+def _lessons_text(classroom_id: str, lesson_ids: str):
+    """Source text for the lessons a student picked (in path order), or ''."""
+    ids = [x.strip() for x in (lesson_ids or "").split(",") if x.strip()][:30]
+    if not ids:
+        return ""
+    rows = (
+        supabase.table("lessons").select("*").eq("classroom_id", classroom_id).in_("id", ids)
+        .order("unit_order").order("lesson_order").execute().data
+    ) or []
+    parts = []
+    for l in rows:
+        t = _lesson_source_text(l)
+        if not t and isinstance(l.get("content"), dict):
+            c = l["content"]
+            t = c.get("explanation") or c.get("text") or json.dumps(c)[:3000]
+        if t:
+            parts.append(f"## {l.get('title') or 'Lesson'}\n{t[:4000]}")
+    return "\n\n".join(parts)[:12000]
+
+
 @app.post("/generate-quiz")
-def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = None, num_questions: int = 8, user_id: str = Depends(verify_user)):
+def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = None, num_questions: int = 8, lesson_ids: str = None, user_id: str = Depends(verify_user)):
     """Generate the classroom's single MANUAL quiz from chosen coverage.
 
     document_ids -> comma-separated handout ids to cover (empty = whole classroom).
@@ -1469,7 +1536,8 @@ def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = Non
     if doc_ids:
         q = q.in_("document_id", doc_ids)
     rows = q.order("chunk_index").execute().data or []
-    if not rows:
+    lesson_text = _lessons_text(classroom_id, lesson_ids)
+    if not rows and not lesson_text:
         return {"error": "No processed material found for that selection yet."}
 
     # 2. If the user typed topics, rank chunks by similarity to those topics
@@ -1491,7 +1559,7 @@ def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = Non
     else:
         rows = rows[:40]
 
-    source_text = "\n\n".join(r["content"] for r in rows)[:12000]
+    source_text = lesson_text or "\n\n".join(r["content"] for r in rows)[:12000]
 
     # 3. Generate (with optional topic focus + learner-level adaptation)
     clean, err = _questions_from_text(source_text, num_questions, focus=topics, level=_learner_level(user_id))
@@ -1524,7 +1592,7 @@ def generate_quiz(classroom_id: str, document_ids: str = None, topics: str = Non
 
 
 @app.post("/generate-flashcards")
-def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str = None, count: int = 10, user_id: str = Depends(verify_user)):
+def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str = None, count: int = 10, lesson_ids: str = None, user_id: str = Depends(verify_user)):
     """Generate spaced-repetition flashcards from chosen coverage and APPEND them.
 
     Unlike the manual quiz (which is replaced on each build), a flashcard deck
@@ -1549,7 +1617,8 @@ def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str
     if doc_ids:
         q = q.in_("document_id", doc_ids)
     rows = q.order("chunk_index").execute().data or []
-    if not rows:
+    lesson_text = _lessons_text(classroom_id, lesson_ids)
+    if not rows and not lesson_text:
         return {"error": "No processed material found for that selection yet."}
 
     # If the user named topics, rank chunks by similarity to those topics.
@@ -1571,7 +1640,7 @@ def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str
     else:
         rows = rows[:40]
 
-    source_text = "\n\n".join(r["content"] for r in rows)[:12000]
+    source_text = lesson_text or "\n\n".join(r["content"] for r in rows)[:12000]
 
     clean, err = _flashcards_from_text(source_text, count, focus=topics, level=_learner_level(user_id))
     if err:
@@ -1591,11 +1660,11 @@ def generate_flashcards(classroom_id: str, document_ids: str = None, topics: str
         for c in clean
     ]
     try:
-        supabase.table("flashcards").insert(new_rows).execute()
+        saved = supabase.table("flashcards").insert(new_rows).execute().data or []
     except Exception as e:
         return {"error": f"Saving the flashcards failed: {e}"}
 
-    return {"created": len(new_rows)}
+    return {"created": len(new_rows), "ids": [r["id"] for r in saved if r.get("id")]}
 
 
 @app.post("/grade-answer")
@@ -2719,6 +2788,71 @@ def _ask_limit(user_id: str):
     rows = supabase.table("user_plans").select("plan").eq("user_id", user_id).execute().data
     plan = (rows[0]["plan"] if rows else "free") or "free"
     return (FREE_ASKS_PER_DAY if plan == "free" else None), plan
+
+
+# ---------- Natural read-aloud voice (Gemini TTS) ----------
+# The phone's own text-to-speech sounds robotic, so the app asks for audio here.
+# Each call reads one short piece; the app plays piece 1 while piece 2 is made.
+TTS_MODELS = [m.strip() for m in (os.environ.get("TTS_MODELS") or "gemini-3.8-flash-tts,gemini-2.5-flash-preview-tts").split(",") if m.strip()]
+TTS_VOICES = {"warm": "Sulafat", "upbeat": "Puck", "calm": "Achernar", "clear": "Iapetus"}
+
+
+def _wav(pcm: bytes, rate: int = 24000) -> bytes:
+    """Wrap raw 16-bit mono PCM in a WAV header so phones can play it."""
+    import struct
+    head = b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+    return head + b"data" + struct.pack("<I", len(pcm)) + pcm
+
+
+def _tts_call(model: str, body: dict):
+    import urllib.request, base64
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers={
+        "Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    with urllib.request.urlopen(req, timeout=45) as r:
+        out = json.loads(r.read())
+    part = out["candidates"][0]["content"]["parts"][0]["inlineData"]
+    data, mime = base64.b64decode(part["data"]), part.get("mimeType", "")
+    if data[:4] == b"RIFF":
+        return data
+    rate = int((re.search(r"rate=(\d+)", mime) or [None, 24000])[1])
+    return _wav(data, rate)
+
+
+def synthesize(text: str, style: str = None, voice: str = None) -> bytes:
+    """Speak text in a natural voice; raises if every model fails."""
+    name = TTS_VOICES.get(voice or "", TTS_VOICES["warm"])
+    style = (style or "warm, friendly tutor explaining to a student, natural pace").strip()[:160]
+    last = None
+    for model in TTS_MODELS:
+        tries = [
+            {"contents": [{"role": "user", "parts": [{"text": text, "speechMetadata": {"style": style}}]}],
+             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"voice": name}}}},
+            {"contents": [{"role": "user", "parts": [{"text": f"Say this in a {style} way: {text}"}]}],
+             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": name}}}}},
+        ]
+        for body in tries:
+            try:
+                return _tts_call(model, body)
+            except Exception as e:
+                last = e
+                _log.warning("tts %s failed: %s", model, str(e)[:200])
+    raise RuntimeError(f"voice unavailable: {last}")
+
+
+@app.post("/speak")
+def speak(text: str = Body(..., embed=True), style: str = Body(None, embed=True), voice: str = Body(None, embed=True), user_id: str = Depends(verify_user)):
+    """One piece of read-aloud audio (WAV). The app falls back to the phone voice on error."""
+    rate_limit(user_id, "speak", 60, 60)
+    text = (text or "").strip()[:1200]
+    if not text:
+        raise HTTPException(400, "Nothing to read.")
+    try:
+        audio = synthesize(text, style, voice)
+    except Exception:
+        raise HTTPException(503, "The voice is busy. Using the phone voice instead.")
+    from fastapi.responses import Response
+    return Response(content=audio, media_type="audio/wav")
 
 
 @app.get("/ask-quota")

@@ -12,6 +12,17 @@ import { palette, shadow } from '../lib/theme';
 
 const ACTION_W = 84;
 
+// A PDF from Google Drive or an email that isn't fully downloaded reaches the app
+// cut short. Catch that here, before it's uploaded and fails on the server.
+function checkWholePdf(buf, file) {
+  const bytes = new Uint8Array(buf);
+  const tail = String.fromCharCode(...bytes.slice(Math.max(0, bytes.length - 1024)));
+  const short = file.size && bytes.length < file.size;
+  if (short || !tail.includes('%%EOF')) {
+    throw new Error("Your phone only gave StudyApp part of this PDF. If it's in Google Drive or an email, download it to your phone first, then add it again.");
+  }
+}
+
 export default function HandoutsList({ classroomId }) {
   const mountedRef = useRef(true);
   React.useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
@@ -105,6 +116,7 @@ export default function HandoutsList({ classroomId }) {
     if (!user) throw new Error('You are not logged in.');
     const base64 = await FileSystem.readAsStringAsync(file.uri, { encoding: 'base64' });
     const arrayBuffer = decode(base64);
+    checkWholePdf(arrayBuffer, file);
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const path = `${user.id}/${classroomId}/${Date.now()}_${safeName}`;
     const { error } = await supabase.storage.from('handouts').upload(path, arrayBuffer, { contentType: 'application/pdf' });
@@ -390,19 +402,19 @@ export default function HandoutsList({ classroomId }) {
   return (
     <View style={{ marginBottom: 24 }}>
       <View style={styles.sectionHeader}>
-        <Ionicons name="document-text" size={22} color="#1cb0f6" />
+        <Ionicons name="document-text" size={22} color={palette.primary} />
         <Text style={styles.sectionTitle}>Handouts</Text>
         <View style={{ flex: 1 }} />
         <TouchableOpacity style={styles.reorderBtn} onPress={openPlan} activeOpacity={0.8}>
-          <Ionicons name="reader-outline" size={20} color="#1cb0f6" />
+          <Ionicons name="reader-outline" size={20} color={palette.primary} />
         </TouchableOpacity>
         {docs.length > 1 && (
           <TouchableOpacity style={styles.reorderBtn} onPress={openReorder} activeOpacity={0.8}>
-            <Ionicons name="swap-vertical" size={22} color="#1cb0f6" />
+            <Ionicons name="swap-vertical" size={22} color={palette.primary} />
           </TouchableOpacity>
         )}
         <TouchableOpacity style={styles.addBtn} onPress={addHandout} disabled={adding} activeOpacity={0.8}>
-          {adding ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="add" size={26} color="#fff" />}
+          {adding ? <ActivityIndicator color={palette.white} size="small" /> : <Ionicons name="add" size={26} color={palette.white} />}
         </TouchableOpacity>
       </View>
 
@@ -442,8 +454,8 @@ export default function HandoutsList({ classroomId }) {
                   </View>
                 </View>
                 {busyId === doc.id
-                  ? <ActivityIndicator color="#1cb0f6" />
-                  : <Ionicons name="pencil" size={16} color="#ccc" />}
+                  ? <ActivityIndicator color={palette.primary} />
+                  : <Ionicons name="pencil" size={16} color={palette.rule} />}
               </View>
             </SwipeableRow>
           ))}
@@ -461,7 +473,7 @@ export default function HandoutsList({ classroomId }) {
               onChangeText={setRenameText}
               autoFocus
               placeholder="Handout name"
-              placeholderTextColor="#aaa"
+              placeholderTextColor={palette.hint}
             />
             <View style={styles.dialogButtons}>
               <TouchableOpacity onPress={() => setRenameDoc(null)}><Text style={styles.dialogCancel}>CANCEL</Text></TouchableOpacity>
@@ -477,7 +489,7 @@ export default function HandoutsList({ classroomId }) {
           <View style={styles.notesSheet}>
             <View style={styles.notesHeader}>
               <Text style={styles.notesTitle} numberOfLines={3}>{notesDoc?.file_name}</Text>
-              <TouchableOpacity onPress={() => setNotesDoc(null)}><Ionicons name="close" size={26} color="#999" /></TouchableOpacity>
+              <TouchableOpacity onPress={() => setNotesDoc(null)}><Ionicons name="close" size={26} color={palette.hint} /></TouchableOpacity>
             </View>
             <TextInput
               style={styles.notesInput}
@@ -487,10 +499,10 @@ export default function HandoutsList({ classroomId }) {
               autoFocus
               textAlignVertical="top"
               placeholder="Jot down notes during class discussion…"
-              placeholderTextColor="#bbb"
+              placeholderTextColor={palette.hint}
             />
             <TouchableOpacity style={styles.notesSave} onPress={saveNotes} disabled={savingNotes} activeOpacity={0.8}>
-              {savingNotes ? <ActivityIndicator color="#fff" /> : <Text style={styles.notesSaveText}>SAVE NOTES</Text>}
+              {savingNotes ? <ActivityIndicator color={palette.white} /> : <Text style={styles.notesSaveText}>SAVE NOTES</Text>}
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -502,7 +514,7 @@ export default function HandoutsList({ classroomId }) {
           <View style={styles.reorderSheet}>
             <View style={styles.notesHeader}>
               <Text style={styles.notesTitle}>Reorder lessons</Text>
-              <TouchableOpacity onPress={() => setReordering(false)}><Ionicons name="close" size={26} color="#999" /></TouchableOpacity>
+              <TouchableOpacity onPress={() => setReordering(false)}><Ionicons name="close" size={26} color={palette.hint} /></TouchableOpacity>
             </View>
             <Text style={styles.reorderHint}>This is the order your learning path will follow. Use the arrows to move a handout up or down, then save.</Text>
             <ScrollView style={{ maxHeight: 380 }}>
@@ -530,7 +542,7 @@ export default function HandoutsList({ classroomId }) {
               ))}
             </ScrollView>
             <TouchableOpacity style={styles.notesSave} onPress={saveOrder} disabled={savingOrder} activeOpacity={0.8}>
-              {savingOrder ? <ActivityIndicator color="#fff" /> : <Text style={styles.notesSaveText}>SAVE ORDER</Text>}
+              {savingOrder ? <ActivityIndicator color={palette.white} /> : <Text style={styles.notesSaveText}>SAVE ORDER</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -542,7 +554,7 @@ export default function HandoutsList({ classroomId }) {
           <View style={styles.reorderSheet}>
             <View style={styles.notesHeader}>
               <Text style={styles.notesTitle}>Lesson plan</Text>
-              <TouchableOpacity onPress={() => setPlanOpen(false)}><Ionicons name="close" size={26} color="#999" /></TouchableOpacity>
+              <TouchableOpacity onPress={() => setPlanOpen(false)}><Ionicons name="close" size={26} color={palette.hint} /></TouchableOpacity>
             </View>
             <Text style={styles.reorderHint}>
               Upload your course syllabus to auto-order handouts to match how the course is taught.
@@ -567,13 +579,13 @@ export default function HandoutsList({ classroomId }) {
               onChangeText={setThreshold}
               keyboardType="decimal-pad"
               placeholder="0.45"
-              placeholderTextColor="#aaa"
+              placeholderTextColor={palette.hint}
             />
 
             {planBusy && planMsg ? <Text style={[styles.addingMsg, { marginTop: 12 }]}>{planMsg}</Text> : null}
 
             <TouchableOpacity style={styles.notesSave} onPress={handleUploadAndOrder} disabled={planBusy} activeOpacity={0.8}>
-              {planBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.notesSaveText}>{plan ? 'REPLACE PLAN & ORDER' : 'UPLOAD PLAN & ORDER'}</Text>}
+              {planBusy ? <ActivityIndicator color={palette.white} /> : <Text style={styles.notesSaveText}>{plan ? 'REPLACE PLAN & ORDER' : 'UPLOAD PLAN & ORDER'}</Text>}
             </TouchableOpacity>
 
             {plan ? (
@@ -643,7 +655,7 @@ function SwipeableRow({ leftActions = [], rightActions = [], onPressRow, childre
           {leftActions.map((a, i) => (
             <TouchableOpacity key={i} style={[styles.action, { width: ACTION_W, backgroundColor: a.color }]}
               onPress={() => runAction(a.onPress)} activeOpacity={0.8}>
-              <Ionicons name={a.icon} size={20} color="#fff" />
+              <Ionicons name={a.icon} size={20} color={palette.white} />
               <Text style={styles.actionText}>{a.label}</Text>
             </TouchableOpacity>
           ))}
@@ -654,7 +666,7 @@ function SwipeableRow({ leftActions = [], rightActions = [], onPressRow, childre
           {rightActions.map((a, i) => (
             <TouchableOpacity key={i} style={[styles.action, { width: ACTION_W, backgroundColor: a.color }]}
               onPress={() => runAction(a.onPress)} activeOpacity={0.8}>
-              <Ionicons name={a.icon} size={20} color="#fff" />
+              <Ionicons name={a.icon} size={20} color={palette.white} />
               <Text style={styles.actionText}>{a.label}</Text>
             </TouchableOpacity>
           ))}

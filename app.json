@@ -30,7 +30,8 @@
       "permissions": [
         "READ_CALENDAR",
         "WRITE_CALENDAR",
-        "RECORD_AUDIO"
+        "RECORD_AUDIO",
+        "CAMERA"
       ],
       "versionCode": 3
     },
@@ -52,6 +53,19 @@
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
           ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "StudyApp uses the camera when you snap a photo of your notes, a whiteboard or a chalkboard.",
+          "photosPermission": "StudyApp opens your photos when you pick a picture of your notes."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
         }
       ]
     ],
