@@ -69,9 +69,14 @@
       "note": "OWASP Top 10 security rules from the Semgrep registry. tools/*.mjs are the kit's own scripts, so .mjs alone does not start it. Silence one finding only with // nosemgrep: <rule-id> and the reason. Same version in ci.yml."
     },
     {
-      "name": "tests",
-      "cmd": "{{TEST_COMMAND}}",
-      "enabled": false
+      "name": "app-tests",
+      "cmd": "npm test",
+      "note": "Same command in .github/workflows/ci.yml."
+    },
+    {
+      "name": "server-tests",
+      "cmd": "python -m pytest backend/tests",
+      "note": "Same command in .github/workflows/ci.yml."
     }
   ]
 }

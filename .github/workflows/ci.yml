@@ -52,6 +52,12 @@ jobs:
       - name: Semgrep SAST (OWASP Top 10)
         if: hashFiles('**/*.py', '**/*.js', '**/*.cjs', '**/*.ts', '**/*.tsx', '**/*.jsx') != ''
         run: pipx run semgrep==1.190.0 scan --config p/owasp-top-ten --error --metrics=off --disable-version-check --exclude "tools/*.mjs"
-      # Add your test command here once the project has one, e.g.:
-      # - run: npm ci && npm test
-      # - run: pip install pytest && python -m pytest   # plus -r requirements.txt if there is one
+      # Same test commands as in _config/checks.json. The app tests use no npm packages, so no npm ci.
+      - name: App tests
+        run: npm test
+      - name: Server tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          . "$RUNNER_TEMP/venv/bin/activate"
+          pip install -r backend/requirements.txt pytest
+          python -m pytest backend/tests

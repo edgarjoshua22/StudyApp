@@ -13,12 +13,13 @@ Keep it short: it is a pointer to the work, not a copy of it.
 - Waiting on the owner: the "Owner" list below
 - Coding kit: set up and committed on local branch `lint-cleanup` (from `feedback-1.0.5`, not pushed, not merged). Hooks not yet seen firing inside Claude Code: start a new session to check
 - Lint cleanup, same branch: biome, ruff and the rule checker pass; the Android bundle builds; not run on a phone. 78 `useExhaustiveDependencies` and 18 `noArrayIndexKey` findings were turned into warnings, because changing hook dependencies can cause reload loops: fix them when working on each screen
-- Branch `dependency-fixes` (on top of `lint-cleanup`, local): `npm audit fix` without --force. 32 findings down to 13, no critical left. Tests, lint, Expo version check and Android bundle pass; not run on a phone. Expo and expo-file-system changed, so it needs a new APK build
+- Branch `dependency-fixes` (on top of `lint-cleanup`, pushed up to 8afd8ce; the setup commits after it are local): `npm audit fix` without --force. 32 findings down to 13, no critical left. Tests, lint, Expo version check and Android bundle pass; not run on a phone. Expo and expo-file-system changed, so it needs a new APK build
 - The owner approved the remaining high npm advisories (domutils, image-size, postcss, tar; css-select only through domutils) as known exceptions: `_config/audit-exceptions.json`, by advisory, checked by `tools/npm-audit.mjs`. Any other high or critical one still blocks. None is in the app bundle. Remove them with the Expo upgrade, planned after 1.0.5
 - Semgrep and the Python audit did not run here (no `pipx`)
 - Over 1000 lines, allowed by a comment at the top of each: `backend/main.py`, `components/HandoutsList.js`, `components/LessonPath.js`. Splitting them is the owner's decision
 - `keep-awake.yml` was invalid YAML, so the Supabase ping could not run. Fixed on this branch; it only takes effect once on the default branch
-- Coding kit, open: the `setup` step (`_config/stack.md` placeholders, the `tests` check in `_config/checks.json` and CI, and the Python dependency audit, which looks for `requirements.txt` in the root while this project has `backend/requirements.txt`)
+- Coding kit: `setup` is done. `app-tests` and `server-tests` are in `_config/checks.json` (so also in the pre-push hook) and in CI. Both were seen passing and failing on a broken test. The new CI steps have not run on GitHub yet
+- Coding kit, open: the Python dependency audit looks for `requirements.txt` in the root, while this project has `backend/requirements.txt`, so it is skipped here and in CI
 
 ## The owner's 12 points, and where each stands
 
@@ -66,3 +67,13 @@ One stored lesson per module: small teaching cards, each followed by an exercise
 
 | Bug | First reported | Times reported | Root cause found? | Test that guards it |
 |-----|----------------|----------------|-------------------|---------------------|
+
+<!-- auto-resume:start -->
+<!-- state dependency-fixes|8afd8ce Refresh the lessons list| -->
+## Auto resume point (written when the session ended, 2026-12-27 19:50 UTC)
+
+If this is newer than the Resume point above, the last session ended without a handoff: check these first.
+- Branch: dependency-fixes
+- Last commit: 8afd8ce Refresh the lessons list
+- Not committed: nothing
+<!-- auto-resume:end -->

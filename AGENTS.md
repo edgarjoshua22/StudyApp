@@ -40,8 +40,8 @@ Run the `handoff` skill, or by hand: rewrite the "Resume point" in `_meta/HANDOF
 ## Commands
 
 - Lint + format: `npx --yes @biomejs/biome@2.6.12 ci .` (JS), `ruff check .` and `ruff format --check .` (Python)
-- Tests: `npm test` (app); `python -m pytest -q` from `backend/` (server)
-- Every check at once: `node tools/run-checks.mjs` (the pre-push hook runs it too). It does not run the app or server tests yet, so run those yourself
+- Tests: `npm test` (app); `python -m pytest backend/tests` (server)
+- Every check at once: `node tools/run-checks.mjs` (the pre-push hook runs it too). It includes the app and server tests
 - Rule check: `node tools/check-rules.mjs` (also runs in the git hooks and in CI)
 - Kit tool tests: `node --test "tools/*.test.mjs"`
 - Find earlier work: `node tools/recall.mjs "<words>"`
