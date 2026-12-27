@@ -3,7 +3,7 @@
     "name": "StudyApp",
     "slug": "StudyApp",
     "scheme": "studyapp",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -28,7 +28,7 @@
       "edgeToEdgeEnabled": true,
       "package": "com.edgarjoshua22.studyapp",
       "permissions": ["READ_CALENDAR", "WRITE_CALENDAR", "RECORD_AUDIO", "CAMERA"],
-      "versionCode": 5
+      "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png"

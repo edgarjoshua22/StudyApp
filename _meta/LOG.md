@@ -12,3 +12,5 @@ One line per session, newest last. Format:
 2026-12-28 04:22 | Claude Code / Opus 5.6 | branch fix/python-security-updates: pypdf 7.2.0, FastAPI 0.169.0, 6 new server tests | not run in Docker, not deployed | fix the flashcard answer grading request, then the 1.0.5 design
 2026-12-28 04:30 | Claude Code / Opus 5.6 | branch fix/flashcard-grading: AI grading of typed answers, no repeated setup without internet; PC packages updated | not run on a phone | the 1.0.5 design
 2026-12-28 04:49 | Claude Code / Opus 5.6 | pull request 1: Semgrep command fixed for Windows, server container no longer runs as root, .env kept out of local images | not run on a phone, not deployed | owner merges, then the 1.0.5 design
+2026-12-27 20:50 | auto (session end) | 0 file(s) not committed, last commit 4abb925 | not checked | read the Auto resume point in _meta/HANDOFF.md
+2026-12-28 06:04 | Claude Code / Opus 5.6 | 1.0.5 T1-T8 on feat/guided-lessons, not pushed | no lesson from the real AI, no real phone, SQL not run | T9: owner makes one real lesson with backend/try_lesson.py
