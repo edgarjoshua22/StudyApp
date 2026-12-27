@@ -31,6 +31,11 @@ test('Filipino words are respelled as one flowing word', () => {
     'bahrangais had a dahtoo. The bahrangai, two dahtoos.',
   );
   assert.equal(sayable('update the data'), 'update the data');
+  assert.equal(
+    sayable('The caches and the cache of yachts, in width.'),
+    'The cashes and the cash of yots, in widdth.',
+  );
+  assert.equal(sayable('Bandwidth and cached choirs'), 'Bandwidth and cached kwires');
 });
 
 test('every old saved voice becomes a natural one', () => {
